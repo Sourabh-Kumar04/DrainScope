@@ -1047,9 +1047,9 @@ class CatchmentEngine:
                 )
             if paths:
                 resp = FlowPathsResponse(catchment_slug=slug, source="dem_d8", paths=paths)
-        if hasattr(self, '_flow_paths_cache'):
-            self._flow_paths_cache[slug] = resp
-        return resp
+                if hasattr(self, '_flow_paths_cache'):
+                    self._flow_paths_cache[slug] = resp
+                return resp
 
         # 2. Instant fallback: synthesize downhill flow paths from zone perimeters -> centroids -> nearest drains + drain channels
         feats = self._load_zones(slug)
