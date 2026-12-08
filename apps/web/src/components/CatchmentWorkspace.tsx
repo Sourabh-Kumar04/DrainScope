@@ -69,6 +69,7 @@ export default function CatchmentWorkspace() {
   const [showDrains, setShowDrains] = useState<boolean>(true);
   const [showParks, setShowParks] = useState<boolean>(false);
   const [showIncidents, setShowIncidents] = useState<boolean>(false);
+  const [showUnderpasses, setShowUnderpasses] = useState(false);
   const [showMicroDrains, setShowMicroDrains] = useState<boolean>(true);
 
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
@@ -241,6 +242,7 @@ export default function CatchmentWorkspace() {
         showDrains={showDrains}
         showParks={showParks}
         showIncidents={showIncidents}
+        showUnderpasses={showUnderpasses}
         showMicroDrains={showMicroDrains}
         selectedZone={selectedZone}
         flyTarget={flyTarget}
@@ -282,7 +284,9 @@ export default function CatchmentWorkspace() {
         showParks={showParks}
         onToggleParks={() => setShowParks((v) => !v)}
         showIncidents={showIncidents}
+        showUnderpasses={showUnderpasses}
         onToggleIncidents={() => setShowIncidents((v) => !v)}
+        onToggleUnderpasses={() => setShowUnderpasses((v) => !v)}
         incidentCount={incidents?.features.length ?? 0}
         showMicroDrains={showMicroDrains}
         onToggleMicroDrains={() => setShowMicroDrains((v) => !v)}

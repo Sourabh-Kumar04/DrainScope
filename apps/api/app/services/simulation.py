@@ -112,9 +112,17 @@ def _resolve_rainfall(req: SimulationRequest) -> tuple[float, StormReturnPeriod]
     return mm, period
 
 
-def _rainfall_to_scalar(mm_hr: float) -> float:
+def _rainfall_to_scalar_base(mm_hr: float) -> float:
     return float(min(1.0, max(0.10, (mm_hr / 110.0) ** 0.75)))
 
+
+def _rainfall_to_scalar(mm_hr: float) -> float:
+    """Preserves 10-100 mm/hr calibration exactly; extends smoothly above 100 mm/hr
+    so +5/+10 yr stress multipliers never flatline between 100 and 150 mm/hr."""
+    if mm_hr <= 100.0:
+        return _rainfall_to_scalar_base(mm_hr)
+    at_100 = _rainfall_to_scalar_base(100.0)
+    return min(1.40, at_100 + 0.28 * ((mm_hr - 100.0) / 80.0))
 
 def _rain_to_flood_mm(static_wsi: float, rain_mult: float, threshold: float = 0.52) -> float:
     """Analytical inverse of storm_scalar: mm/hr required to cross High susceptibility (WSI >= 0.52)."""

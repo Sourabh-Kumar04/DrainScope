@@ -80,6 +80,7 @@ export default function SiteScreenerPage() {
     setParseWarnings(warnings);
     const sites = parsed.valid;
     if (sites.length === 0) {
+      setResult(null);
       setError("No valid rows found. Use format: Site Name,lat,lng (e.g., Moolchand,28.5644,77.2342).");
       return;
     }
@@ -95,6 +96,7 @@ export default function SiteScreenerPage() {
       });
       setResult(res);
     } catch (err) {
+      setResult(null);
       setError(err instanceof Error ? err.message : "Screening failed");
     } finally {
       setLoading(false);

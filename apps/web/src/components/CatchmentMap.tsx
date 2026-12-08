@@ -40,6 +40,7 @@ interface CatchmentMapProps {
   showDrains: boolean;
   showParks: boolean;
   showIncidents: boolean;
+  showUnderpasses?: boolean;
   showMicroDrains: boolean;
   selectedZone: ZoneProperties | null;
   flyTarget: LandmarkTarget | null;
@@ -209,6 +210,7 @@ export default function CatchmentMap({
   showDrains,
   showParks,
   showIncidents,
+  showUnderpasses = false,
   showMicroDrains,
   selectedZone,
   flyTarget,
@@ -234,6 +236,8 @@ export default function CatchmentMap({
   parksRef.current = parks;
   const underpassesRef = useRef(underpasses);
   underpassesRef.current = underpasses;
+  const showUnderpassesRef = useRef(showUnderpasses);
+  showUnderpassesRef.current = showUnderpasses;
   const incidentsRef = useRef(incidents);
   incidentsRef.current = incidents;
   const microDrainsRef = useRef(microDrains);
@@ -558,6 +562,7 @@ export default function CatchmentMap({
         id: "ds-underpasses-pts",
         type: "circle",
         source: "ds-underpasses",
+        layout: { visibility: showUnderpassesRef.current ? "visible" : "none" },
         paint: {
           "circle-radius": 4.5,
           "circle-color": "#fb7185",
@@ -661,7 +666,7 @@ export default function CatchmentMap({
     });
 
     const handleZoneClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const topLayers = ["ds-incidents-pts", "ds-micro-drains-pts"].filter((id) => Boolean(map.getLayer(id)));
+      const topLayers = ["ds-incidents-pts", "ds-micro-drains-pts", "ds-underpasses-pts"].filter((id) => Boolean(map.getLayer(id)));
       if (topLayers.length > 0) {
         const hitBox: [[number, number], [number, number]] = [
           [e.point.x - 8, e.point.y - 8],
@@ -735,6 +740,29 @@ export default function CatchmentMap({
       map.getCanvas().style.cursor = "pointer";
     });
     map.on("mouseleave", "ds-incidents-pts", () => {
+      map.getCanvas().style.cursor = "";
+    });
+
+    map.on("click", "ds-underpasses-pts", (e: maplibregl.MapLayerMouseEvent) => {
+      e.originalEvent?.stopPropagation();
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = (f.properties ?? {}) as Record<string, unknown>;
+      const title = String(p.name || "Sunken Road Underpass / DEM Dip");
+      new maplibregl.Popup({ closeButton: true, maxWidth: "240px" })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="background:#111925;color:#E5E7EB;padding:8px 10px;border-radius:6px;font-size:11px;line-height:1.4;">
+            <div style="font-weight:700;color:#FB7185;">${title}</div>
+            <div style="color:#94A3B8;margin-top:2px;">Road Underpass / Low-Lying Dip (OSM / DEM)</div>
+          </div>`
+        )
+        .addTo(map);
+    });
+    map.on("mouseenter", "ds-underpasses-pts", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "ds-underpasses-pts", () => {
       map.getCanvas().style.cursor = "";
     });
 
@@ -814,6 +842,7 @@ export default function CatchmentMap({
     setVis("ds-parks-fill", showParks);
     setVis("ds-parks-outline", showParks);
     setVis("ds-incidents-pts", showIncidents);
+    setVis("ds-underpasses-pts", showUnderpasses);
     setVis("ds-micro-drains-pts", showMicroDrains);
     setVis("ds-flow-beds-line", showFlow);
     setVis("ds-flow-pulses-glow", showFlow);
@@ -844,6 +873,7 @@ export default function CatchmentMap({
     showDrains,
     showParks,
     showIncidents,
+    showUnderpasses,
     showMicroDrains,
     showFlow,
     contourOpacity,

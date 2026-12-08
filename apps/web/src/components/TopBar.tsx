@@ -50,7 +50,9 @@ interface TopBarProps {
   showParks: boolean;
   onToggleParks: () => void;
   showIncidents: boolean;
+  showUnderpasses?: boolean;
   onToggleIncidents: () => void;
+  onToggleUnderpasses?: () => void;
   incidentCount: number;
   showMicroDrains?: boolean;
   onToggleMicroDrains?: () => void;
@@ -83,7 +85,9 @@ export default function TopBar({
   showParks,
   onToggleParks,
   showIncidents,
+  showUnderpasses = false,
   onToggleIncidents,
+  onToggleUnderpasses,
   incidentCount,
   showMicroDrains = true,
   onToggleMicroDrains,
