@@ -448,6 +448,13 @@ export default function TopBar({
                   onClick: onToggleIncidents,
                   dot: "bg-[#FBBF24]",
                 },
+                {
+                  label: "Underpass Dips",
+                  active: showUnderpasses,
+                  onClick: onToggleUnderpasses,
+                  dot: "bg-rose-400",
+                  hidden: !onToggleUnderpasses,
+                },
               ]
                 .filter((i) => !i.hidden)
                 .map((item) => (
