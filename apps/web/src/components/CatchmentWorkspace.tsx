@@ -58,7 +58,7 @@ export default function CatchmentWorkspace() {
   const [basemap, setBasemap] = useState<BasemapMode>("dark");
   const [is3D, setIs3D] = useState<boolean>(true);
   const [showFlow, setShowFlow] = useState<boolean>(true);
-  const [stormMinute, setStormMinute] = useState<number>(60);
+  const [stormMinute, setStormMinute] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [contourOpacity, setContourOpacity] = useState<number>(0.85);
   const [rainfallMmHr, setRainfallMmHr] = useState<number>(initialRain);
@@ -245,6 +245,7 @@ export default function CatchmentWorkspace() {
         showUnderpasses={showUnderpasses}
         showMicroDrains={showMicroDrains}
         selectedZone={selectedZone}
+        rightPanelOpen={Boolean(selectedZone || selectedMicroDrain)}
         flyTarget={flyTarget}
         onSelectZone={(z) => {
           setFlyTarget(null);

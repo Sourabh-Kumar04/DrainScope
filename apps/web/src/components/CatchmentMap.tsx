@@ -43,6 +43,7 @@ interface CatchmentMapProps {
   showUnderpasses?: boolean;
   showMicroDrains: boolean;
   selectedZone: ZoneProperties | null;
+  rightPanelOpen?: boolean;
   flyTarget: LandmarkTarget | null;
   onSelectZone: (zone: ZoneProperties) => void;
   onSelectMicroDrain?: (drain: MicroDrainProperties) => void;
@@ -213,6 +214,7 @@ export default function CatchmentMap({
   showUnderpasses = false,
   showMicroDrains,
   selectedZone,
+  rightPanelOpen = false,
   flyTarget,
   onSelectZone,
   onSelectMicroDrain,
@@ -467,13 +469,13 @@ export default function CatchmentMap({
           type: "line",
           source: "ds-flow-beds",
           paint: {
-            "line-color": ["match", ["get", "kind"], "road", "#67e8f9", "drain", "#e0f2fe", "#a5f3fc"],
+            "line-color": ["match", ["get", "kind"], "road", "#22d3ee", "drain", "#ffffff", "#67e8f9"],
             "line-dasharray": [2.5, 2],
-            "line-width": ["match", ["get", "kind"], "road", 2.4, 1.6],
-            "line-opacity": ["match", ["get", "kind"], "road", 0.85, 0.72],
+            "line-width": ["match", ["get", "kind"], "road", 2.8, 2.0],
+            "line-opacity": ["match", ["get", "kind"], "road", 0.95, 0.85],
           },
         },
-        firstSymbolId
+        undefined
       );
     }
     if (!map.getSource("ds-flow-pulses")) {
@@ -491,7 +493,7 @@ export default function CatchmentMap({
             "line-blur": 2.2,
           },
         },
-        firstSymbolId
+        undefined
       );
       map.addLayer(
         {
@@ -505,7 +507,7 @@ export default function CatchmentMap({
             "line-opacity": 0.95,
           },
         },
-        firstSymbolId
+        undefined
       );
     }
 
@@ -654,7 +656,7 @@ export default function CatchmentMap({
       antialias: true,
       attributionControl: {
         compact: false,
-        customAttribution: "Copernicus GLO-30 · AWS Terrarium 3D · OpenFreeMap 3D · © OpenStreetMap contributors",
+        customAttribution: "Copernicus GLO-30 · AWS Terrarium 3D · OpenFreeMap 3D",
       },
     });
 
@@ -665,106 +667,115 @@ export default function CatchmentMap({
       setStyleVersion((v) => v + 1);
     });
 
-    const handleZoneClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const topLayers = ["ds-incidents-pts", "ds-micro-drains-pts", "ds-underpasses-pts"].filter((id) => Boolean(map.getLayer(id)));
-      if (topLayers.length > 0) {
-        const hitBox: [[number, number], [number, number]] = [
-          [e.point.x - 8, e.point.y - 8],
-          [e.point.x + 8, e.point.y + 8],
-        ];
-        if (map.queryRenderedFeatures(hitBox, { layers: topLayers }).length > 0) return;
-      }
-      const zid = e.features?.[0]?.properties?.zone_id;
-      if (typeof zid === "string") {
-        const full = zonesByIdRef.current.get(zid);
-        if (full) onSelectZoneRef.current(full);
+    // Unified priority click & hover dispatcher (fixes 3D-pitch marker misses & fall-through)
+    const activePopupRef = { current: null as maplibregl.Popup | null };
+    const closePopup = () => {
+      if (activePopupRef.current) {
+        activePopupRef.current.remove();
+        activePopupRef.current = null;
       }
     };
-    const handleZoneMove = (e: maplibregl.MapLayerMouseEvent) => {
-      const zid = e.features?.[0]?.properties?.zone_id;
-      if (typeof zid === "string") {
-        const full = zonesByIdRef.current.get(zid);
-        if (full) {
-          map.getCanvas().style.cursor = "pointer";
-          setHoverInfo({ x: e.point.x, y: e.point.y, zone: full });
-          return;
+
+    const queryPriorityFeature = (pt: maplibregl.Point, pad: number) => {
+      const box: [[number, number], [number, number]] = [
+        [pt.x - pad, pt.y - pad],
+        [pt.x + pad, pt.y + pad],
+      ];
+      for (const layerId of ["ds-micro-drains-pts", "ds-incidents-pts", "ds-underpasses-pts"] as const) {
+        if (!map.getLayer(layerId)) continue;
+        if (map.getLayoutProperty(layerId, "visibility") === "none") continue;
+        const hits = map.queryRenderedFeatures(box, { layers: [layerId] });
+        if (hits.length > 0) return { layerId, feature: hits[0] };
+      }
+      if (map.getLayer("ds-zones-fill") && map.getLayoutProperty("ds-zones-fill", "visibility") !== "none") {
+        const zHits = map.queryRenderedFeatures(pt, { layers: ["ds-zones-fill"] });
+        if (zHits.length > 0) return { layerId: "ds-zones-fill" as const, feature: zHits[0] };
+      }
+      return null;
+    };
+
+    map.on("click", (e: maplibregl.MapMouseEvent) => {
+      setHoverInfo(null);
+      const hit = queryPriorityFeature(e.point, 12);
+      if (!hit) {
+        closePopup();
+        return;
+      }
+      if (hit.layerId === "ds-micro-drains-pts") {
+        closePopup();
+        const mdId = hit.feature.properties?.id;
+        if (typeof mdId === "string") {
+          const full = microDrainsByIdRef.current.get(mdId);
+          if (full && onSelectMicroDrainRef.current) onSelectMicroDrainRef.current(full);
+        }
+        return;
+      }
+      if (hit.layerId === "ds-incidents-pts") {
+        closePopup();
+        const p = (hit.feature.properties ?? {}) as Record<string, unknown>;
+        const title = String(p.name || p.location || p.locality || "Historical Waterlogging Incident");
+        const source = String(p.source || p.agency || "Public Monsoon Record");
+        const date = p.date ? ` · ${String(p.date)}` : "";
+        activePopupRef.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "260px" })
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;">
+              <div style="font-weight:700;color:#FBBF24;">${title}</div>
+              <div style="color:#94A3B8;margin-top:2px;">Source: ${source}${date}</div>
+            </div>`
+          )
+          .addTo(map);
+        return;
+      }
+      if (hit.layerId === "ds-underpasses-pts") {
+        closePopup();
+        const p = (hit.feature.properties ?? {}) as Record<string, unknown>;
+        const title = String(p.name || "Sunken Road Underpass / DEM Dip");
+        activePopupRef.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "240px" })
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;">
+              <div style="font-weight:700;color:#FB7185;">${title}</div>
+              <div style="color:#94A3B8;margin-top:2px;">Road Underpass / Low-Lying Dip (OSM / DEM)</div>
+            </div>`
+          )
+          .addTo(map);
+        return;
+      }
+      if (hit.layerId === "ds-zones-fill") {
+        closePopup();
+        const zid = hit.feature.properties?.zone_id;
+        if (typeof zid === "string") {
+          const full = zonesByIdRef.current.get(zid);
+          if (full) onSelectZoneRef.current(full);
         }
       }
-      map.getCanvas().style.cursor = "";
-      setHoverInfo(null);
-    };
-    const handleZoneLeave = () => {
-      map.getCanvas().style.cursor = "";
-      setHoverInfo(null);
-    };
+    });
 
-    map.on("click", "ds-zones-fill", handleZoneClick);
-    map.on("mousemove", "ds-zones-fill", handleZoneMove);
-    map.on("mouseleave", "ds-zones-fill", handleZoneLeave);
-
-    map.on("click", "ds-micro-drains-pts", (e: maplibregl.MapLayerMouseEvent) => {
-      const mdId = e.features?.[0]?.properties?.id;
-      if (typeof mdId === "string") {
-        const full = microDrainsByIdRef.current.get(mdId);
-        if (full && onSelectMicroDrainRef.current) {
-          onSelectMicroDrainRef.current(full);
+    map.on("mousemove", (e: maplibregl.MapMouseEvent) => {
+      const hit = queryPriorityFeature(e.point, 10);
+      if (!hit) {
+        map.getCanvas().style.cursor = "";
+        setHoverInfo(null);
+        return;
+      }
+      map.getCanvas().style.cursor = "pointer";
+      if (hit.layerId === "ds-zones-fill") {
+        const zid = hit.feature.properties?.zone_id;
+        if (typeof zid === "string") {
+          const full = zonesByIdRef.current.get(zid);
+          if (full) {
+            setHoverInfo({ x: e.point.x, y: e.point.y, zone: full });
+            return;
+          }
         }
       }
-    });
-    map.on("mouseenter", "ds-micro-drains-pts", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "ds-micro-drains-pts", () => {
-      map.getCanvas().style.cursor = "";
+      setHoverInfo(null);
     });
 
-    map.on("click", "ds-incidents-pts", (e: maplibregl.MapLayerMouseEvent) => {
-      e.originalEvent?.stopPropagation();
-      const f = e.features?.[0];
-      if (!f) return;
-      const p = (f.properties ?? {}) as Record<string, unknown>;
-      const title = String(p.name || p.location || p.locality || "Historical Waterlogging Incident");
-      const source = String(p.source || p.agency || "Public Monsoon Record");
-      const date = p.date ? ` · ${String(p.date)}` : "";
-      new maplibregl.Popup({ closeButton: true, maxWidth: "260px" })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="background:#111925;color:#E5E7EB;padding:8px 10px;border-radius:6px;font-size:11px;line-height:1.4;">
-            <div style="font-weight:700;color:#FBBF24;">${title}</div>
-            <div style="color:#94A3B8;margin-top:2px;">Source: ${source}${date}</div>
-          </div>`
-        )
-        .addTo(map);
-    });
-    map.on("mouseenter", "ds-incidents-pts", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "ds-incidents-pts", () => {
-      map.getCanvas().style.cursor = "";
-    });
-
-    map.on("click", "ds-underpasses-pts", (e: maplibregl.MapLayerMouseEvent) => {
-      e.originalEvent?.stopPropagation();
-      const f = e.features?.[0];
-      if (!f) return;
-      const p = (f.properties ?? {}) as Record<string, unknown>;
-      const title = String(p.name || "Sunken Road Underpass / DEM Dip");
-      new maplibregl.Popup({ closeButton: true, maxWidth: "240px" })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="background:#111925;color:#E5E7EB;padding:8px 10px;border-radius:6px;font-size:11px;line-height:1.4;">
-            <div style="font-weight:700;color:#FB7185;">${title}</div>
-            <div style="color:#94A3B8;margin-top:2px;">Road Underpass / Low-Lying Dip (OSM / DEM)</div>
-          </div>`
-        )
-        .addTo(map);
-    });
-    map.on("mouseenter", "ds-underpasses-pts", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "ds-underpasses-pts", () => {
-      map.getCanvas().style.cursor = "";
-    });
+    map.on("dragstart", () => setHoverInfo(null));
+    map.on("zoomstart", () => setHoverInfo(null));
+    map.getCanvas().addEventListener("mouseleave", () => setHoverInfo(null));
 
     mapRef.current = map;
 
@@ -892,6 +903,7 @@ export default function CatchmentMap({
     (map.getSource("ds-incidents") as GeoJSONSource | undefined)?.setData((incidents ?? EMPTY_FC) as FeatureCollection);
     (map.getSource("ds-micro-drains") as GeoJSONSource | undefined)?.setData((microDrains ?? EMPTY_FC) as FeatureCollection);
     (map.getSource("ds-flow-beds") as GeoJSONSource | undefined)?.setData(buildFlowBedsFC(flowPaths));
+    (map.getSource("ds-flow-pulses") as GeoJSONSource | undefined)?.setData(buildFlowPulsesFC(flowPaths, 0));
   }, [styleVersion, zones, drains, parks, underpasses, incidents, microDrains, flowPaths]);
 
   // Sync selected zone connectors
@@ -1024,7 +1036,7 @@ export default function CatchmentMap({
   }, [displayMode, deckLayers]);
 
   return (
-    <div className="relative h-full w-full">
+    <div className={`relative h-full w-full ${(rightPanelOpen || Boolean(selectedZone)) ? "[&_.maplibregl-ctrl-bottom-right]:mr-[332px] xl:[&_.maplibregl-ctrl-bottom-right]:mr-[392px]" : ""}`}>
       <div ref={containerRef} className="h-full w-full" />
       {hoverInfo && displayMode === "contours" && (
         <div

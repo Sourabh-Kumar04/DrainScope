@@ -323,6 +323,7 @@ class CatchmentEngine:
         self.data_dir = Path(data_dir)
         self._cache: dict[str, pd.DataFrame] = {}
         self._zones_cache: dict[str, list[dict]] = {}
+        self._flow_paths_cache: dict[str, FlowPathsResponse] = {}
         self._drain_anchors_cache: dict[str, list[dict]] = {}
         self._park_anchors_cache: dict[str, list[dict]] = {}
         self._underpass_anchors_cache: dict[str, list[dict]] = {}
@@ -995,6 +996,8 @@ class CatchmentEngine:
 
     def get_flow_paths(self, slug: str) -> FlowPathsResponse:
         slug = _validate_slug(slug)
+        if hasattr(self, '_flow_paths_cache') and slug in self._flow_paths_cache:
+            return self._flow_paths_cache[slug]
         fp_path = self.data_dir / f"{slug}_flow_paths.geojson"
         road_path = self.data_dir / f"{slug}_road_flow.geojson"
         paths: list[FlowPathItem] = []
@@ -1043,7 +1046,10 @@ class CatchmentEngine:
                     )
                 )
             if paths:
-                return FlowPathsResponse(catchment_slug=slug, source="dem_d8", paths=paths)
+                resp = FlowPathsResponse(catchment_slug=slug, source="dem_d8", paths=paths)
+        if hasattr(self, '_flow_paths_cache'):
+            self._flow_paths_cache[slug] = resp
+        return resp
 
         # 2. Instant fallback: synthesize downhill flow paths from zone perimeters -> centroids -> nearest drains + drain channels
         feats = self._load_zones(slug)
@@ -1104,7 +1110,10 @@ class CatchmentEngine:
                     )
                 )
 
-        return FlowPathsResponse(catchment_slug=slug, source="topology_synthesized", paths=paths)
+        resp = FlowPathsResponse(catchment_slug=slug, source="topology_synthesized", paths=paths)
+        if hasattr(self, '_flow_paths_cache'):
+            self._flow_paths_cache[slug] = resp
+        return resp
 
     def get_terrain_patch(self, slug: str, zone_id: str, grid_size: int = 48) -> TerrainPatchResponse:
         slug = _validate_slug(slug)
