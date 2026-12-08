@@ -58,7 +58,7 @@ export default function HexInspector({
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
-    <aside className="absolute bottom-0 right-0 top-12 z-20 flex w-[380px] flex-col border-l border-[#263445] bg-[#111925] text-[#E5E7EB] shadow-xl">
+    <aside className="absolute bottom-0 right-0 top-12 z-20 flex w-[320px] xl:w-[380px] flex-col border-l border-[#263445] bg-[#111925] text-[#E5E7EB] shadow-xl">
       {/* 1. Zone Overview Header */}
       <div className="shrink-0 border-b border-[#263445] bg-[#0B1018] px-4 py-3">
         <div className="flex items-start justify-between gap-2">

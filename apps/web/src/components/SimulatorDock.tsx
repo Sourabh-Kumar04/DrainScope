@@ -54,7 +54,7 @@ export default function SimulatorDock({
   const activeScenario = SCENARIOS.find((t) => t.yr === projectionYears) ?? SCENARIOS[0];
 
   return (
-    <div className="absolute bottom-4 left-4 z-20 max-h-[48vh] w-[330px] overflow-y-auto rounded-md border border-[#263445] bg-[#151D29] p-3 shadow-lg">
+    <div className="absolute bottom-4 left-4 z-20 max-h-[48vh] w-[304px] xl:w-[330px] overflow-y-auto rounded-md border border-[#263445] bg-[#151D29] p-3 shadow-lg">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E5E7EB]">

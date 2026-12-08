@@ -69,9 +69,9 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
   const mapillaryUrl = `https://www.mapillary.com/app/?pKey=${encodeURIComponent(drain.image_id)}&focus=photo`;
 
   return (
-    <aside className="absolute right-0 top-14 z-30 flex w-[360px] flex-col border-b border-l border-[#242B38] bg-[#11151C] text-slate-200 shadow-lg">
+    <aside className="absolute right-0 top-12 z-30 flex w-[320px] xl:w-[360px] flex-col border-b border-l border-[#263445] bg-[#111925] text-[#E5E7EB] shadow-xl">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#242B38] px-4 py-3">
+      <div className="flex items-center justify-between border-b border-[#263445] px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-white">{drain.id}</span>
@@ -92,7 +92,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
       </div>
 
       {/* Street Photo + Exact SVG Detection Box */}
-      <div className="relative aspect-[16/10] w-full border-b border-[#242B38] bg-[#0B0E14]">
+      <div className="relative aspect-[16/10] w-full border-b border-[#263445] bg-[#0B1018]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imgSrc}
@@ -119,7 +119,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
       </div>
 
       {/* Tabular Telemetry Grid */}
-      <div className="grid grid-cols-3 divide-x divide-[#242B38] border-b border-[#242B38] bg-[#0E1117]">
+      <div className="grid grid-cols-3 divide-x divide-[#263445] border-b border-[#263445] bg-[#0B1018]">
         <div className="px-3 py-2">
           <p className="text-[10px] uppercase tracking-wider text-slate-500">Status</p>
           <p className={`mt-0.5 flex items-center gap-1.5 text-[11px] font-medium ${meta.text}`}>
@@ -150,7 +150,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           )}
         </div>
         <p className="text-[11px] leading-relaxed text-slate-400">{drain.condition_note}</p>
-        <div className="flex items-center justify-between border-t border-[#242B38] pt-2.5 text-[11px] text-slate-500">
+        <div className="flex items-center justify-between border-t border-[#263445] pt-2.5 text-[11px] text-slate-500">
           <span className="truncate pr-2">{drain.detector || "Offline CV Micro-Drain Inventory"}</span>
           <a
             href={mapillaryUrl}

@@ -51,7 +51,7 @@ export default function KpiStrip({ summary, loading }: KpiStripProps) {
       {cards.map((kpi) => (
         <div
           key={kpi.label}
-          className={`min-w-[144px] rounded-md border border-[#263445] bg-[#151D29]/95 px-3 py-2 shadow-md transition-opacity ${
+          className={`min-w-[118px] lg:min-w-[144px] rounded-md border border-[#263445] bg-[#151D29]/95 px-2.5 py-1.5 lg:px-3 lg:py-2 shadow-md transition-opacity ${
             loading ? "opacity-70" : "opacity-100"
           }`}
         >
@@ -67,7 +67,7 @@ export default function KpiStrip({ summary, loading }: KpiStripProps) {
               </span>
             )}
           </div>
-          <p className="text-[10px] text-[#64748B]">{kpi.sub}</p>
+          <p className="hidden text-[10px] text-[#64748B] lg:block">{kpi.sub}</p>
         </div>
       ))}
     </div>

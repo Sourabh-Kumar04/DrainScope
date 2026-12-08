@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Crosshair, Download, ExternalLink, Play, Sparkles } from "lucide-react";
+import { Crosshair, Download, ExternalLink, Play } from "lucide-react";
 import { screenPortfolioSites } from "@/lib/api";
 import { downloadFile, toCsv } from "@/lib/export";
 import type { PortfolioScreenResponse, ProjectionYear, RiskTier, ScreenSiteInput } from "@/lib/types";

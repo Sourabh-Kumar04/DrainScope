@@ -129,8 +129,11 @@ export default function TopBar({
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold tracking-[0.12em] text-[#E5E7EB]">DRAINSCOPE</span>
           <span className="text-[#263445]">/</span>
-          <span className="truncate text-xs font-medium text-[#94A3B8]">
+          <span className="hidden truncate text-xs font-medium text-[#94A3B8] xl:inline">
             Barapullah Sub-Catchment · South Delhi
+          </span>
+          <span className="truncate text-xs font-medium text-[#94A3B8] xl:hidden">
+            Barapullah
           </span>
         </div>
         <span className="hidden items-center gap-1.5 rounded border border-[#263445] bg-[#151D29] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8] lg:inline-flex">
@@ -140,7 +143,7 @@ export default function TopBar({
         {selectedZoneId && (
           <button
             onClick={onBackToBasin}
-            className="flex items-center gap-1 rounded border border-[#263445] bg-[#151D29] px-2 py-1 text-[11px] font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] hover:text-[#22C5E5]"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[#263445] bg-[#151D29] px-2 py-1 text-[11px] font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] hover:text-[#22C5E5]"
           >
             <ArrowLeft className="h-3 w-3" />
             Basin View
@@ -149,7 +152,7 @@ export default function TopBar({
       </div>
 
       {/* Center: Search by Zone, Hotspot, or Landmark */}
-      <div className="relative mx-3 hidden w-full max-w-[300px] md:block">
+      <div className="relative mx-2 hidden w-full max-w-[190px] lg:max-w-[240px] xl:max-w-[300px] md:block">
         <div className="flex items-center gap-2 rounded-md border border-[#263445] bg-[#111925] px-2.5 py-1.5 text-xs focus-within:border-[#22C5E5]">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
           <input

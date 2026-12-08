@@ -24,7 +24,7 @@ export default function StormPlaybackBar({
   rainfallMmHr,
 }: StormPlaybackBarProps) {
   return (
-    <div className="absolute bottom-9 xl:bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-md border border-[#263445] bg-[#151D29] px-3.5 py-2 shadow-lg">
+    <div className="absolute bottom-[82px] left-4 z-10 flex items-center gap-2.5 rounded-md border border-[#263445] bg-[#151D29] px-3 py-2 shadow-lg xl:bottom-4 xl:left-1/2 xl:z-20 xl:-translate-x-1/2 xl:gap-3 xl:px-3.5">
       <button
         onClick={onTogglePlay}
         title={isPlaying ? "Pause storm playback" : "Play 0–60 min storm rise"}
@@ -33,7 +33,7 @@ export default function StormPlaybackBar({
         {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
       </button>
 
-      <div className="flex w-[190px] flex-col">
+      <div className="flex w-[132px] xl:w-[190px] flex-col">
         <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
           <span className="font-semibold text-[#E5E7EB]">T+{Math.round(stormMinute)} min</span>
           <span className="text-[#94A3B8]">
