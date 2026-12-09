@@ -199,6 +199,7 @@ function AnalyticsRoiPage() {
             className="rounded-xl border border-white/10 bg-[#0C121A] px-3 py-2 text-white outline-none"
           >
             <option value={0}>Baseline (0 Yr)</option>
+            <option value={0}>Baseline (0 Yr)</option>
             <option value={2}>+2 Yr Stress</option>
             <option value={5}>+5 Yr Stress</option>
             <option value={10}>+10 Yr Stress</option>
