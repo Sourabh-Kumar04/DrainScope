@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
