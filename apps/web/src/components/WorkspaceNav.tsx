@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { href: "/methodology", label: "Data & Methodology", icon: BookOpen },
 ];
 
-export default function WorkspaceNav() {
+function WorkspaceNavInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const scenarioQuery = (() => {
@@ -116,5 +116,13 @@ export default function WorkspaceNav() {
         </Link>
       </div>
     </aside>
+  );
+}
+
+export default function WorkspaceNav() {
+  return (
+    <Suspense fallback={<aside className="z-30 h-screen w-[56px] shrink-0 border-r border-[#263445] bg-[#0B1018]" />}>
+      <WorkspaceNavInner />
+    </Suspense>
   );
 }
