@@ -35,12 +35,94 @@ interface AblationReportData {
   notes: string;
 }
 
+interface CalibrateResult {
+  normalized_weights: Record<string, number>;
+  baseline_roc_auc: number;
+  calibrated_roc_auc: number;
+  delta_roc_auc: number;
+  calibrated_pr_auc: number;
+  baseline_lift_10_pct: number;
+  calibrated_lift_10_pct: number;
+  hit_rate_top_20_pct: number;
+  incident_count: number;
+}
+
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 export default function MethodologyPage() {
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [methodology, setMethodology] = useState<MethodologyReport | null>(null);
   const [ablation, setAblation] = useState<AblationReportData | null>(null);
+
+  // Empirical Weight Calibration State
+  const [wTerrain, setWTerrain] = useState(0.10);
+  const [wImpervious, setWImpervious] = useState(0.45);
+  const [wDrainGap, setWDrainGap] = useState(0.10);
+  const [wUnderpass, setWUnderpass] = useState(0.35);
+  const [calResult, setCalResult] = useState<CalibrateResult | null>(null);
+  const [calLoading, setCalLoading] = useState(false);
+
+  // Field Incident Reporting Loop State
+  const [repLocation, setRepLocation] = useState("");
+  const [repLat, setRepLat] = useState("28.5642");
+  const [repLng, setRepLng] = useState("77.2342");
+  const [repDepth, setRepDepth] = useState(35);
+  const [repDriver, setRepDriver] = useState("Silted Roadside Grate");
+  const [repStatus, setRepStatus] = useState<string | null>(null);
+  const [repSubmitting, setRepSubmitting] = useState(false);
+
+  const runCalibration = (wt: number, wi: number, wd: number, wu: number) => {
+    setCalLoading(true);
+    fetch(`${API_BASE}/v1/catchments/barapullah/calibrate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        w_terrain: wt,
+        w_impervious: wi,
+        w_drain_gap: wd,
+        w_underpass: wu,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: CalibrateResult | null) => {
+        if (d) setCalResult(d);
+      })
+      .catch(() => {})
+      .finally(() => setCalLoading(false));
+  };
+
+  useEffect(() => {
+    runCalibration(0.10, 0.45, 0.10, 0.35);
+  }, []);
+
+  const submitFieldIncident = async () => {
+    if (!repLocation.trim()) return;
+    setRepSubmitting(true);
+    setRepStatus(null);
+    try {
+      const res = await fetch(`${API_BASE}/v1/catchments/barapullah/incidents/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          location: repLocation.trim(),
+          lat: Number(repLat),
+          lng: Number(repLng),
+          observed_depth_cm: repDepth,
+          driver_tag: repDriver,
+          reporter_note: "Logged via DrainScope Field Verification Console",
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const saved = await res.json();
+      setRepStatus(`Logged ${saved.id} (${saved.location}) — live map overlay & calibration updated.`);
+      setRepLocation("");
+      runCalibration(wTerrain, wImpervious, wDrainGap, wUnderpass);
+    } catch (err) {
+      setRepStatus(`Error: ${err instanceof Error ? err.message : "Failed to log incident"}`);
+    } finally {
+      setRepSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -220,8 +302,187 @@ export default function MethodologyPage() {
               </section>
             )}
 
+            {/* 6. Interactive Empirical Weight Calibration Explorer */}
+            <section className="rounded-2xl border border-[#22C5E5]/30 bg-[#0C121A] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-white">
+                    6. Empirical Weight Calibration &amp; Sensitivity Explorer
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Phase 3 ablation showed 10m imperviousness (-0.141) and underpass traps (-0.077) drive empirical
+                    discrimination. Test calibrated vs. heuristic weights live across all 716 cells:
+                  </p>
+                </div>
+                <div className="flex gap-2 font-mono text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWTerrain(0.35);
+                      setWImpervious(0.25);
+                      setWDrainGap(0.25);
+                      setWUnderpass(0.15);
+                      runCalibration(0.35, 0.25, 0.25, 0.15);
+                    }}
+                    className="rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1 text-slate-300 hover:text-white"
+                  >
+                    Heuristic Preset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWTerrain(0.10);
+                      setWImpervious(0.45);
+                      setWDrainGap(0.10);
+                      setWUnderpass(0.35);
+                      runCalibration(0.10, 0.45, 0.10, 0.35);
+                    }}
+                    className="rounded-lg border border-[#22C5E5]/50 bg-[#22C5E5]/15 px-2.5 py-1 font-semibold text-[#22C5E5] hover:bg-[#22C5E5]/25"
+                  >
+                    Empirical Preset
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-4 font-mono text-xs">
+                {[
+                  ["Terrain (30m DEM)", wTerrain, setWTerrain],
+                  ["Impervious (10m)", wImpervious, setWImpervious],
+                  ["OSM Drain Gap", wDrainGap, setWDrainGap],
+                  ["Underpass Trap", wUnderpass, setWUnderpass],
+                ].map(([lbl, val, setter]) => (
+                  <div key={lbl as string} className="rounded-xl border border-white/10 bg-[#080B10]/70 p-3">
+                    <div className="flex justify-between text-[11px] text-slate-300">
+                      <span className="font-sans">{lbl as string}</span>
+                      <span className="text-[#22C5E5]">{(val as number).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={val as number}
+                      onChange={(e) => {
+                        const nv = Number(e.target.value);
+                        (setter as (v: number) => void)(nv);
+                        const next = {
+                          t: lbl === "Terrain (30m DEM)" ? nv : wTerrain,
+                          i: lbl === "Impervious (10m)" ? nv : wImpervious,
+                          d: lbl === "OSM Drain Gap" ? nv : wDrainGap,
+                          u: lbl === "Underpass Trap" ? nv : wUnderpass,
+                        };
+                        runCalibration(next.t, next.i, next.d, next.u);
+                      }}
+                      className="mt-2 w-full cursor-pointer"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {calResult && (
+                <div className="mt-4 grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
+                  <div className="rounded-xl border border-white/10 bg-[#080B10]/70 p-3">
+                    <p className="font-sans text-[10px] text-slate-400">Calibrated ROC-AUC</p>
+                    <p className="mt-0.5 text-base font-bold text-white">
+                      {calResult.calibrated_roc_auc.toFixed(3)}{" "}
+                      <span
+                        className={`text-xs ${
+                          calResult.delta_roc_auc >= 0 ? "text-emerald-300" : "text-rose-300"
+                        }`}
+                      >
+                        ({calResult.delta_roc_auc >= 0 ? `+${calResult.delta_roc_auc.toFixed(3)}` : calResult.delta_roc_auc.toFixed(3)})
+                      </span>
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#080B10]/70 p-3">
+                    <p className="font-sans text-[10px] text-slate-400">Calibrated PR-AUC</p>
+                    <p className="mt-0.5 text-base font-bold text-[#22C5E5]">{calResult.calibrated_pr_auc.toFixed(3)}</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#080B10]/70 p-3">
+                    <p className="font-sans text-[10px] text-slate-400">Top-10% Lift</p>
+                    <p className="mt-0.5 text-base font-bold text-emerald-300">
+                      {calResult.calibrated_lift_10_pct.toFixed(2)}x
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#080B10]/70 p-3">
+                    <p className="font-sans text-[10px] text-slate-400">Top-20% Hit Rate</p>
+                    <p className="mt-0.5 text-base font-bold text-white">
+                      {calResult.hit_rate_top_20_pct}% {calLoading ? "…" : ""}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 7. Municipal Field Incident & Grate-Audit Reporting Flywheel */}
             <section className="rounded-2xl border border-white/10 bg-[#0C121A] p-5">
-              <h2 className="text-sm font-bold text-white">6. Commercial Data &amp; Basemap Licensing</h2>
+              <h2 className="text-sm font-bold text-white">
+                7. Field Incident &amp; Grate-Audit Reporting Loop
+              </h2>
+              <p className="mt-1.5 text-xs text-slate-400">
+                Log verified pre-monsoon grate blockages or waterlogging observations in Barapullah (28.51–28.62°N,
+                77.18–77.29°E) to append directly to the live workspace overlay and validation corpus:
+              </p>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-5 text-xs">
+                <input
+                  type="text"
+                  value={repLocation}
+                  onChange={(e) => setRepLocation(e.target.value)}
+                  placeholder="Corridor / junction name..."
+                  className="sm:col-span-2 rounded-lg border border-white/10 bg-[#080B10] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#22C5E5]"
+                />
+                <input
+                  type="text"
+                  value={repLat}
+                  onChange={(e) => setRepLat(e.target.value)}
+                  placeholder="Lat (e.g. 28.5642)"
+                  className="rounded-lg border border-white/10 bg-[#080B10] px-3 py-2 font-mono text-white outline-none focus:border-[#22C5E5]"
+                />
+                <input
+                  type="text"
+                  value={repLng}
+                  onChange={(e) => setRepLng(e.target.value)}
+                  placeholder="Lng (e.g. 77.2342)"
+                  className="rounded-lg border border-white/10 bg-[#080B10] px-3 py-2 font-mono text-white outline-none focus:border-[#22C5E5]"
+                />
+                <button
+                  type="button"
+                  onClick={() => void submitFieldIncident()}
+                  disabled={repSubmitting || !repLocation.trim()}
+                  className="rounded-lg bg-[#22C5E5] px-3 py-2 font-semibold text-[#080B10] transition hover:brightness-110 disabled:opacity-50"
+                >
+                  {repSubmitting ? "Logging…" : "Log Field Incident"}
+                </button>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                <label className="flex items-center gap-1.5">
+                  <span>Observed Ponding:</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={250}
+                    value={repDepth}
+                    onChange={(e) => setRepDepth(Number(e.target.value))}
+                    className="w-16 rounded border border-white/10 bg-[#080B10] px-2 py-1 font-mono text-white"
+                  />
+                  <span>cm</span>
+                </label>
+                <select
+                  value={repDriver}
+                  onChange={(e) => setRepDriver(e.target.value)}
+                  className="rounded border border-white/10 bg-[#080B10] px-2.5 py-1 text-white"
+                >
+                  <option value="Silted Roadside Grate">Silted Roadside Grate</option>
+                  <option value="Underpass Sump Overflow">Underpass Sump Overflow</option>
+                  <option value="Trunk Nallah Backwater">Trunk Nallah Backwater</option>
+                  <option value="Carriageway Crown Dip">Carriageway Crown Dip</option>
+                </select>
+                {repStatus && <span className="font-mono text-[11px] text-emerald-300">{repStatus}</span>}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-white/10 bg-[#0C121A] p-5">
+              <h2 className="text-sm font-bold text-white">8. Commercial Data &amp; Basemap Licensing</h2>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs text-slate-300">
                 <li>{methodology.dem_license_note}</li>
                 <li>Land Cover: ESA WorldCover 10m 2021 (CC BY 4.0 — commercial use permitted with attribution).</li>

@@ -321,3 +321,48 @@ class AblationReport(BaseModel):
     ablations: list[AblationRow]
     spatial_blocks: list[SpatialBlockFold]
     notes: str
+
+
+class CalibrateWeightsRequest(BaseModel):
+    w_terrain: float = Field(default=0.35, ge=0.0, le=1.0)
+    w_impervious: float = Field(default=0.25, ge=0.0, le=1.0)
+    w_drain_gap: float = Field(default=0.25, ge=0.0, le=1.0)
+    w_underpass: float = Field(default=0.15, ge=0.0, le=1.0)
+
+
+class CalibrateWeightsResponse(BaseModel):
+    catchment_slug: str
+    normalized_weights: dict[str, float]
+    baseline_roc_auc: float
+    calibrated_roc_auc: float
+    delta_roc_auc: float
+    calibrated_pr_auc: float
+    baseline_lift_10_pct: float
+    calibrated_lift_10_pct: float
+    hit_rate_top_20_pct: float
+    incident_count: int
+    total_cells: int
+
+
+class FieldIncidentCreate(BaseModel):
+    location: str = Field(min_length=2, max_length=120)
+    lat: float = Field(ge=28.40, le=28.85)
+    lng: float = Field(ge=76.95, le=77.45)
+    observed_depth_cm: int = Field(default=30, ge=5, le=250)
+    driver_tag: str = Field(default="Silted Roadside Grate", max_length=64)
+    reporter_note: str = Field(default="", max_length=280)
+
+
+class FieldIncidentRecord(FieldIncidentCreate):
+    id: str
+    catchment_slug: str
+    reported_at_utc: str
+
+
+class BasinRegistryEntry(BaseModel):
+    slug: str
+    name: str
+    area_km2: float
+    status: Literal["active_pilot", "schema_ready"]
+    dem_source: str
+    notes: str

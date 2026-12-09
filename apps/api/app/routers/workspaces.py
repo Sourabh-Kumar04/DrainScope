@@ -2,7 +2,8 @@
 
 from functools import lru_cache
 from fastapi import APIRouter, HTTPException, Query
-from app.schemas import SavedScenario, SavedScenarioCreate
+from app.dependencies import get_engine
+from app.schemas import BasinRegistryEntry, SavedScenario, SavedScenarioCreate
 from app.services.scenario_store import ScenarioStore
 
 router = APIRouter(prefix="/v1/workspaces", tags=["Workspaces"])
@@ -11,6 +12,11 @@ router = APIRouter(prefix="/v1/workspaces", tags=["Workspaces"])
 @lru_cache
 def get_scenario_store() -> ScenarioStore:
     return ScenarioStore()
+
+
+@router.get("/basins/registry", response_model=list[BasinRegistryEntry])
+def get_basin_registry():
+    return get_engine().list_basin_registry()
 
 
 @router.get("/{workspace_id}/scenarios", response_model=list[SavedScenario])

@@ -8,7 +8,7 @@ import tempfile
 import threading
 import uuid
 from pathlib import Path
-from app.schemas import SavedScenario, SavedScenarioCreate
+from app.schemas import FieldIncidentCreate, FieldIncidentRecord, SavedScenario, SavedScenarioCreate
 
 _WS_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
@@ -53,6 +53,18 @@ class ScenarioStore:
             )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_ws_scenarios_ws ON workspace_scenarios(workspace_id, created_at_utc DESC);"
+            )
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS field_incident_reports ("
+                "id TEXT PRIMARY KEY, "
+                "catchment_slug TEXT NOT NULL, "
+                "location TEXT NOT NULL, "
+                "lat REAL NOT NULL, "
+                "lng REAL NOT NULL, "
+                "observed_depth_cm INTEGER NOT NULL, "
+                "driver_tag TEXT NOT NULL, "
+                "reporter_note TEXT NOT NULL, "
+                "reported_at_utc TEXT NOT NULL);"
             )
 
     def list_scenarios(self, workspace_id: str, catchment_slug: str | None = None) -> list[SavedScenario]:
@@ -129,3 +141,57 @@ class ScenarioStore:
                 (ws, scenario_id),
             )
             return cur.rowcount > 0
+
+    def list_field_incidents(self, catchment_slug: str) -> list[FieldIncidentRecord]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM field_incident_reports WHERE catchment_slug = ? ORDER BY reported_at_utc DESC LIMIT 200",
+                (catchment_slug,),
+            ).fetchall()
+        return [
+            FieldIncidentRecord(
+                id=r["id"],
+                catchment_slug=r["catchment_slug"],
+                location=r["location"],
+                lat=float(r["lat"]),
+                lng=float(r["lng"]),
+                observed_depth_cm=int(r["observed_depth_cm"]),
+                driver_tag=r["driver_tag"],
+                reporter_note=r["reporter_note"],
+                reported_at_utc=r["reported_at_utc"],
+            )
+            for r in rows
+        ]
+
+    def add_field_incident(self, catchment_slug: str, req: FieldIncidentCreate) -> FieldIncidentRecord:
+        rep_id = f"FLD-{uuid.uuid4().hex[:6].upper()}"
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO field_incident_reports ("
+                "id, catchment_slug, location, lat, lng, observed_depth_cm, "
+                "driver_tag, reporter_note, reported_at_utc"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    rep_id,
+                    catchment_slug,
+                    req.location.strip(),
+                    req.lat,
+                    req.lng,
+                    req.observed_depth_cm,
+                    req.driver_tag.strip(),
+                    req.reporter_note.strip(),
+                    now_iso,
+                ),
+            )
+        return FieldIncidentRecord(
+            id=rep_id,
+            catchment_slug=catchment_slug,
+            location=req.location.strip(),
+            lat=req.lat,
+            lng=req.lng,
+            observed_depth_cm=req.observed_depth_cm,
+            driver_tag=req.driver_tag.strip(),
+            reporter_note=req.reporter_note.strip(),
+            reported_at_utc=now_iso,
+        )

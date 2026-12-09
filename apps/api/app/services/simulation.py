@@ -23,7 +23,12 @@ from app.schemas import (
     StormReturnPeriod,
     TerrainPatchResponse,
     AblationReport,
+    BasinRegistryEntry,
+    CalibrateWeightsRequest,
+    CalibrateWeightsResponse,
     CatchmentForecastResponse,
+    FieldIncidentCreate,
+    FieldIncidentRecord,
     ZoneBriefRequest,
     ZoneBriefResponse,
     ValidationReport,
@@ -435,7 +440,75 @@ class CatchmentEngine:
 
         return compute_ablation_report(self.data_dir, slug)
 
+    def calibrate_weights(self, slug: str, req: CalibrateWeightsRequest) -> CalibrateWeightsResponse:
+        slug = _validate_slug(slug)
+        from app.routers.workspaces import get_scenario_store
+        from app.services.calibration import evaluate_calibrated_weights
+
+        extra = [(r.lat, r.lng) for r in get_scenario_store().list_field_incidents(slug)]
+        return evaluate_calibrated_weights(self.data_dir, slug, req, extra_points=extra)
+
+    def report_field_incident(self, slug: str, req: FieldIncidentCreate) -> FieldIncidentRecord:
+        slug = _validate_slug(slug)
+        from app.routers.workspaces import get_scenario_store
+
+        return get_scenario_store().add_field_incident(slug, req)
+
+    def list_basin_registry(self) -> list[BasinRegistryEntry]:
+        return [
+            BasinRegistryEntry(
+                slug="barapullah",
+                name="Barapullah Sub-Catchment (South Delhi)",
+                area_km2=78.0,
+                status="active_pilot",
+                dem_source="Copernicus GLO-30 (30m) + ESA WorldCover (10m)",
+                notes="716 H3 Res-9 cells, 65+ validated monsoon incidents, 376 mapped parks.",
+            ),
+            BasinRegistryEntry(
+                slug="najafgarh",
+                name="Najafgarh Drain Basin (West / South-West Delhi)",
+                area_km2=340.0,
+                status="schema_ready",
+                dem_source="Copernicus GLO-30 (30m) + ESA WorldCover (10m)",
+                notes="Pipeline configuration ready for H3 Res-9 tiling and MCD West Zone incident ingestion.",
+            ),
+            BasinRegistryEntry(
+                slug="shahdara",
+                name="Shahdara Outfall Basin (East Delhi)",
+                area_km2=112.0,
+                status="schema_ready",
+                dem_source="Copernicus GLO-30 (30m) + ESA WorldCover (10m)",
+                notes="Pipeline configuration ready for Yamuna floodplain backwater & underpass screening.",
+            ),
+        ]
+
     def get_incidents_geojson(self, slug: str) -> GeoJSONFeatureCollection:
+        base_fc = self._base_incidents_geojson(slug)
+        try:
+            from app.routers.workspaces import get_scenario_store
+
+            reports = get_scenario_store().list_field_incidents(slug)
+        except Exception:
+            reports = []
+        if not reports:
+            return base_fc
+        extra_features = [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [r.lng, r.lat]},
+                "properties": {
+                    "id": r.id,
+                    "location": r.location,
+                    "date": r.reported_at_utc[:10],
+                    "source": f"Field Report ({r.driver_tag}, ~{r.observed_depth_cm} cm)",
+                    "note": r.reporter_note,
+                },
+            }
+            for r in reports
+        ]
+        return GeoJSONFeatureCollection(features=[*extra_features, *base_fc.features])
+
+    def _base_incidents_geojson(self, slug: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)
         # Prefer explicit GeoJSON if present
         gj_path = self.data_dir / f"{slug}_incidents.geojson"

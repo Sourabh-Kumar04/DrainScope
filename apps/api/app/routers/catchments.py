@@ -18,7 +18,11 @@ from app.schemas import (
     TerrainPatchResponse,
     ValidationReport,
     AblationReport,
+    CalibrateWeightsRequest,
+    CalibrateWeightsResponse,
     CatchmentForecastResponse,
+    FieldIncidentCreate,
+    FieldIncidentRecord,
     ZoneBriefRequest,
     ZoneBriefResponse,
 )
@@ -61,6 +65,32 @@ def get_catchment_forecast_route(slug: str, engine: CatchmentEngine = Depends(ge
 def get_catchment_ablation_route(slug: str, engine: CatchmentEngine = Depends(get_engine)):
     try:
         return engine.get_ablation_report(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/{slug}/calibrate", response_model=CalibrateWeightsResponse)
+def calibrate_catchment_weights_route(
+    slug: str,
+    req: CalibrateWeightsRequest,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        return engine.calibrate_weights(slug, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/{slug}/incidents/report", response_model=FieldIncidentRecord)
+def report_field_incident_route(
+    slug: str,
+    req: FieldIncidentCreate,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        return engine.report_field_incident(slug, req)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
