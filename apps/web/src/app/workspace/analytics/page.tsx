@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, ArrowUpDown, BarChart3, IndianRupee, Trees } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
@@ -52,11 +53,24 @@ const SEED_NBS_SUMMARY: CatchmentSummary = {
   park_detention_enabled: true,
 };
 
-export default function AnalyticsRoiPage() {
-  const [rain, setRain] = useState(60);
-  const [stressYr, setStressYr] = useState<ProjectionYear>(5);
-  const [nbsPct, setNbsPct] = useState(25);
-  const [parkDetention, setParkDetention] = useState(false);
+function parseYear(raw: string | null): ProjectionYear {
+  const n = Number(raw);
+  if (n === 2 || n === 5 || n === 10) return n;
+  return 0;
+}
+
+function AnalyticsRoiPage() {
+  const searchParams = useSearchParams();
+  const [rain, setRain] = useState(() => Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60)));
+  const [stressYr, setStressYr] = useState<ProjectionYear>(() => {
+    const v = searchParams.get("yr");
+    return v === null ? 5 : parseYear(v);
+  });
+  const [nbsPct, setNbsPct] = useState(() => {
+    const v = searchParams.get("nbs");
+    return v === null ? 25 : Math.min(40, Math.max(0, Number(v) || 0));
+  });
+  const [parkDetention, setParkDetention] = useState(() => searchParams.get("park") === "1");
   const [costInput, setCostInput] = useState("3200");
   const parsedCost = Number(costInput);
   const isCostValid = costInput.trim() !== "" && Number.isFinite(parsedCost) && parsedCost >= 500 && parsedCost <= 50000;
@@ -340,5 +354,19 @@ export default function AnalyticsRoiPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function AnalyticsRoiPageWithSuspense() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-screen w-full items-center justify-center bg-[#080B10] font-mono text-xs text-slate-400">
+          Loading Analytics & ROI…
+        </div>
+      }
+    >
+      <AnalyticsRoiPage />
+    </Suspense>
   );
 }

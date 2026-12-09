@@ -106,14 +106,18 @@ export default function CatchmentWorkspace() {
       .sort((a, b) => b[metric] - a[metric]);
   }, [zones, metric]);
 
-  // 0 -> 60 min rising flood playback timer
+  // 0 -> 60 min rising flood playback timer (holds at T+60 until Reset/Resume)
   useEffect(() => {
     if (!isPlaying) return;
     const id = window.setInterval(() => {
-      setStormMinute((prev) => (prev >= 60 ? 0 : prev + 1));
+      setStormMinute((prev) => Math.min(60, prev + 1));
     }, 160);
     return () => window.clearInterval(id);
   }, [isPlaying]);
+
+  useEffect(() => {
+    if (stormMinute >= 60 && isPlaying) setIsPlaying(false);
+  }, [stormMinute, isPlaying]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -352,10 +356,12 @@ export default function CatchmentWorkspace() {
         }}
         isPlaying={isPlaying}
         onTogglePlay={() => {
-          setIsPlaying((prev) => {
-            if (!prev && stormMinute >= 60) setStormMinute(0);
-            return !prev;
-          });
+          if (isPlaying) {
+            setIsPlaying(false);
+          } else {
+            if (stormMinute >= 60) setStormMinute(0);
+            setIsPlaying(true);
+          }
         }}
         showFlow={showFlow}
         onToggleFlow={() => setShowFlow((v) => !v)}

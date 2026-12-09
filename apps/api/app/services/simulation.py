@@ -653,7 +653,7 @@ class CatchmentEngine:
             tier = _risk_tier(sim_wsi)
             rain_to_flood = _rain_to_flood_mm(static_wsi, rain_mult, threshold=0.52)
 
-            if sim_wsi < display_cutoff and (target_set is None or zone_id not in target_set):
+            if sim_wsi < display_cutoff and not req.include_below_cutoff_zones and (target_set is None or zone_id not in target_set):
                 tier_counts["Low"] += 1
                 continue
 
@@ -776,6 +776,7 @@ class CatchmentEngine:
                 projection_years=req.projection_years,
                 nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
                 park_detention_enabled=req.park_detention_enabled,
+                include_below_cutoff_zones=True,
             ),
             workspace_id=workspace_id,
         )

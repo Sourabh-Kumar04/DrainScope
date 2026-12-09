@@ -576,10 +576,11 @@ export default function CatchmentMap({
         source: "ds-underpasses",
         layout: { visibility: showUnderpassesRef.current ? "visible" : "none" },
         paint: {
-          "circle-radius": 4.5,
+          "circle-radius": 5.5,
           "circle-color": "#fb7185",
-          "circle-stroke-width": 1.5,
-          "circle-stroke-color": "#ffffff",
+          "circle-opacity": 0.25,
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": "#fb7185",
         },
       });
     }
@@ -660,6 +661,7 @@ export default function CatchmentMap({
       style: resolveBasemapStyle(basemapInitRef.current),
       center: [77.232, 28.562],
       zoom: 13.5,
+      maxZoom: 17,
       pitch: is3DRef.current ? 56 : 0,
       bearing: is3DRef.current ? -20 : 0,
       maxPitch: 75,
@@ -726,7 +728,7 @@ export default function CatchmentMap({
         const title = String(p.name || p.location || p.locality || "Historical Waterlogging Incident");
         const source = String(p.source || p.agency || "Public Monsoon Record");
         const date = p.date ? ` · ${String(p.date)}` : "";
-        activePopupRef.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "260px" })
+        activePopupRef.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "260px", className: "ds-map-popup" })
           .setLngLat(e.lngLat)
           .setHTML(
             `<div style="background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;">
@@ -741,7 +743,7 @@ export default function CatchmentMap({
         closePopup();
         const p = (hit.feature.properties ?? {}) as Record<string, unknown>;
         const title = String(p.name || "Sunken Road Underpass / DEM Dip");
-        activePopupRef.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "240px" })
+        activePopupRef.current = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "240px", className: "ds-map-popup" })
           .setLngLat(e.lngLat)
           .setHTML(
             `<div style="background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;">
@@ -789,7 +791,13 @@ export default function CatchmentMap({
 
     mapRef.current = map;
 
+    const onEscapeKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePopup();
+    };
+    window.addEventListener("keydown", onEscapeKey);
+
     return () => {
+      window.removeEventListener("keydown", onEscapeKey);
       if (overlayRef.current) {
         try {
           map.removeControl(overlayRef.current as unknown as maplibregl.IControl);

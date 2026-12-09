@@ -131,6 +131,7 @@ export default function FlowSandbox3DModal({
     const MAX_STORM_MIN = 60.0;
     let bioswaleCount = 0;
     let pumpCount = 0;
+    let peakMaxDepthM = 0;
 
     // ------------------------------------------------------------------
     // 2. Three.js Scene, Camera, Lighting, Terrain, Water & Buildings
@@ -553,6 +554,7 @@ export default function FlowSandbox3DModal({
           }
         }
       }
+      if (maxW > peakMaxDepthM) peakMaxDepthM = maxW;
       wPos.needsUpdate = true;
       (waterGeo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
       waterGeo.computeVertexNormals();
@@ -561,7 +563,7 @@ export default function FlowSandbox3DModal({
       if (frameCounter % 12 === 0) {
         setStats({
           simMinutes: Math.round(simElapsedMin),
-          maxDepthCm: Math.round(maxW * 100),
+          maxDepthCm: Math.round(peakMaxDepthM * 100),
           floodedAreaPct: Math.round((100 * floodedCells) / totalCells),
           waterVolumeKl: Math.round(totalVolM3),
           drainedKl: Math.round(drainedTotalM3),

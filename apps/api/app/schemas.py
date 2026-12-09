@@ -73,6 +73,10 @@ class SimulationRequest(BaseModel):
         default=False,
         description="Apply detention credit for zones within 350m of a mapped >=0.25 ha park.",
     )
+    include_below_cutoff_zones: bool = Field(
+        default=False,
+        description="Internal: include zones below the display WSI cutoff (0.38) in the response so screener matches stay locked to the same zone under NbS.",
+    )
     target_h3_ids: list[str] | None = Field(
         default=None,
         description="Optional subset of H3 IDs for localized simulation; None applies catchment-wide.",

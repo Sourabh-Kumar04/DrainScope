@@ -455,7 +455,6 @@ export default function TopBar({
                   active: showUnderpasses,
                   onClick: onToggleUnderpasses,
                   dot: "bg-rose-400",
-                  hidden: !onToggleUnderpasses,
                 },
               ]
                 .filter((i) => !i.hidden)

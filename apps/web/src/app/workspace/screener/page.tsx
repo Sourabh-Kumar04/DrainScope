@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Crosshair, Download, ExternalLink, Play } from "lucide-react";
 import { screenPortfolioSites } from "@/lib/api";
@@ -61,11 +62,18 @@ function parseSitesCsv(text: string): ParseResult {
   return { valid: valid.slice(0, 100), errors, truncatedCount };
 }
 
-export default function SiteScreenerPage() {
+function parseYear(raw: string | null): ProjectionYear {
+  const n = Number(raw);
+  if (n === 2 || n === 5 || n === 10) return n;
+  return 0;
+}
+
+function SiteScreenerPage() {
+  const searchParams = useSearchParams();
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
-  const [rain, setRain] = useState(60);
-  const [yr, setYr] = useState<ProjectionYear>(0);
-  const [nbsPct, setNbsPct] = useState(0);
+  const [rain, setRain] = useState(() => Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60)));
+  const [yr, setYr] = useState<ProjectionYear>(() => parseYear(searchParams.get("yr")));
+  const [nbsPct, setNbsPct] = useState(() => Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0)));
   const [result, setResult] = useState<PortfolioScreenResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -342,5 +350,19 @@ export default function SiteScreenerPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SiteScreenerPageWithSuspense() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-screen w-full items-center justify-center bg-[#080B10] font-mono text-xs text-slate-400">
+          Loading Site Screener…
+        </div>
+      }
+    >
+      <SiteScreenerPage />
+    </Suspense>
   );
 }

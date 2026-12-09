@@ -22,18 +22,50 @@ async function handleJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const zonesCache = new Map<string, { at: number; data: OrganicZonesResponse }>();
+const zonesInflight = new Map<string, Promise<OrganicZonesResponse>>();
+const ZONES_CACHE_TTL_MS = 60_000;
+
+function zonesCacheKey(slug: string, params: SimulationParams): string {
+  return `${slug}:${JSON.stringify(params, Object.keys(params).sort())}`;
+}
+
 export async function simulateOrganicZones(
   slug: string,
   params: SimulationParams,
   signal?: AbortSignal
 ): Promise<OrganicZonesResponse> {
-  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/zones/simulate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
-    signal,
-  });
-  return handleJson<OrganicZonesResponse>(res);
+  const key = zonesCacheKey(slug, params);
+  const hit = zonesCache.get(key);
+  if (hit && Date.now() - hit.at < ZONES_CACHE_TTL_MS) return hit.data;
+  const pending = zonesInflight.get(key);
+  if (pending) return pending;
+  const req = (async () => {
+    const res = await fetch(`${API_BASE}/v1/catchments/${slug}/zones/simulate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+      signal,
+    });
+    const data = await handleJson<OrganicZonesResponse>(res);
+    zonesCache.set(key, { at: Date.now(), data });
+    return data;
+  })();
+  zonesInflight.set(key, req);
+  try {
+    return await req;
+  } finally {
+    zonesInflight.delete(key);
+  }
+}
+
+if (typeof window !== "undefined") {
+  void simulateOrganicZones("barapullah", {
+    rainfall_mm_hr: 60,
+    projection_years: 0,
+    nbs_impervious_reduction_pct: 0,
+    park_detention_enabled: false,
+  }).catch(() => {});
 }
 
 export async function simulateH3Grid(

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpDown, Download, ExternalLink, Filter, Search } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
@@ -16,9 +17,16 @@ const TIER_PILL: Record<RiskTier, string> = {
   Low: "border-emerald-400/50 bg-emerald-500/20 text-emerald-300",
 };
 
-export default function HotspotsRegisterPage() {
-  const [rain, setRain] = useState(60);
-  const [yr, setYr] = useState<ProjectionYear>(0);
+function parseYear(raw: string | null): ProjectionYear {
+  const n = Number(raw);
+  if (n === 2 || n === 5 || n === 10) return n;
+  return 0;
+}
+
+function HotspotsRegisterPage() {
+  const searchParams = useSearchParams();
+  const [rain, setRain] = useState(() => Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60)));
+  const [yr, setYr] = useState<ProjectionYear>(() => parseYear(searchParams.get("yr")));
   const [zonesFc, setZonesFc] = useState<ZoneFeatureCollection | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -300,5 +308,19 @@ export default function HotspotsRegisterPage() {
         </table>
       </div>
     </div>
+  );
+}
+
+export default function HotspotsRegisterPageWithSuspense() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-screen w-full items-center justify-center bg-[#080B10] font-mono text-xs text-slate-400">
+          Loading Hotspots Register…
+        </div>
+      }
+    >
+      <HotspotsRegisterPage />
+    </Suspense>
   );
 }
