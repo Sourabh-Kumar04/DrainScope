@@ -600,13 +600,13 @@ export default function FlowSandbox3DModal({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C8FF00]/15 text-[#C8FF00] ring-1 ring-[#C8FF00]/40">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#22C5E5]/15 text-[#22C5E5] ring-1 ring-[#22C5E5]/40">
               <Box className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-white">
-                  3D Shallow-Water Flow Sandbox · <span className="font-mono text-[#C8FF00]">{zone.zone_id}</span>
+                  3D Shallow-Water Flow Sandbox · <span className="font-mono text-[#22C5E5]">{zone.zone_id}</span>
                 </h2>
                 <span className="rounded-full bg-cyan-400/15 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
                   {patch ? `${patch.grid_size}×${patch.grid_size} Illustrative 1-Hr Flow` : "Loading DEM…"}
@@ -659,7 +659,7 @@ export default function FlowSandbox3DModal({
               </div>
               <div className="rounded-xl border border-white/10 bg-[#0C121A]/90 px-3 py-2 backdrop-blur-md">
                 <p className="font-sans text-[10px] text-slate-400">Drained / Absorbed</p>
-                <p className="text-sm font-bold text-[#C8FF00]">{stats.drainedKl.toLocaleString()} KL</p>
+                <p className="text-sm font-bold text-[#22C5E5]">{stats.drainedKl.toLocaleString()} KL</p>
               </div>
             </div>
 
@@ -680,7 +680,7 @@ export default function FlowSandbox3DModal({
               <div className="flex gap-2">
                 <button
                   onClick={() => setIsPlaying((v) => !v)}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C8FF00] py-2 text-xs font-bold text-[#080B10] transition hover:brightness-105"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#22C5E5] py-2 text-xs font-bold text-[#080B10] transition hover:brightness-105"
                 >
                   {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   {isPlaying ? "Pause Flow" : "Resume Flow"}
@@ -714,7 +714,7 @@ export default function FlowSandbox3DModal({
                         onClick={() => setToolMode(t.id)}
                         className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
                           toolMode === t.id
-                            ? "border-[#C8FF00]/60 bg-[#C8FF00]/15 text-[#DFFF66]"
+                            ? "border-[#22C5E5]/60 bg-[#22C5E5]/15 text-[#67E8F9]"
                             : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10"
                         }`}
                       >
@@ -730,10 +730,10 @@ export default function FlowSandbox3DModal({
               <div>
                 <div className="mb-1 flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-slate-300">
-                    <CloudRain className="h-3.5 w-3.5 text-[#C8FF00]" />
+                    <CloudRain className="h-3.5 w-3.5 text-[#22C5E5]" />
                     Live Rainfall
                   </span>
-                  <span className="font-mono font-bold text-[#C8FF00]">{rainfallMmHr} mm/hr</span>
+                  <span className="font-mono font-bold text-[#22C5E5]">{rainfallMmHr} mm/hr</span>
                 </div>
                 <input
                   type="range"

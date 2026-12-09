@@ -31,9 +31,10 @@ import KpiStrip from "./KpiStrip";
 import SimulatorDock from "./SimulatorDock";
 import HexInspector from "./HexInspector";
 import StormPlaybackBar from "./StormPlaybackBar";
-import StreetViewModal from "./StreetViewModal";
+const StreetViewModal = dynamic(() => import("./StreetViewModal"), { ssr: false });
 import MethodologyModal from "./MethodologyModal";
-import FlowSandbox3DModal from "./FlowSandbox3DModal";
+const FlowSandbox3DModal = dynamic(() => import("./FlowSandbox3DModal"), { ssr: false });
+const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false });
 import MicroDrainEvidenceCard from "./MicroDrainEvidenceCard";
 import RiskLegend from "./RiskLegend";
 
@@ -70,7 +71,7 @@ export default function CatchmentWorkspace() {
   const [showParks, setShowParks] = useState<boolean>(false);
   const [showIncidents, setShowIncidents] = useState<boolean>(false);
   const [showUnderpasses, setShowUnderpasses] = useState(false);
-  const [showMicroDrains, setShowMicroDrains] = useState<boolean>(true);
+  const [showMicroDrains, setShowMicroDrains] = useState<boolean>(false);
 
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
   const [hexes, setHexes] = useState<HexFeature[]>([]);
@@ -89,6 +90,7 @@ export default function CatchmentWorkspace() {
   const [flyTarget, setFlyTarget] = useState<LandmarkTarget | null>(null);
   const [streetViewOpen, setStreetViewOpen] = useState<boolean>(false);
   const [sandboxOpen, setSandboxOpen] = useState<boolean>(false);
+  const [briefOpen, setBriefOpen] = useState<boolean>(false);
   const [methodologyOpen, setMethodologyOpen] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
@@ -289,6 +291,7 @@ export default function CatchmentWorkspace() {
         onToggleIncidents={() => setShowIncidents((v) => !v)}
         onToggleUnderpasses={() => setShowUnderpasses((v) => !v)}
         incidentCount={incidents?.features.length ?? 0}
+        underpassCount={underpasses?.features.length ?? 0}
         showMicroDrains={showMicroDrains}
         onToggleMicroDrains={() => setShowMicroDrains((v) => !v)}
         microDrainCount={microDrains?.features.length ?? 0}
@@ -375,6 +378,7 @@ export default function CatchmentWorkspace() {
           onToggleZoneOnlyFix={() => setZoneOnlyFix((v) => !v)}
           onOpenStreetView={() => setStreetViewOpen(true)}
           onOpen3DSandbox={() => setSandboxOpen(true)}
+          onOpenZoneBrief={() => setBriefOpen(true)}
           onClose={() => {
             setSelectedZone(null);
             setZoneOnlyFix(false);
@@ -391,6 +395,17 @@ export default function CatchmentWorkspace() {
           zone={selectedZone}
           initialRainfallMmHr={rainfallMmHr}
           onClose={() => setSandboxOpen(false)}
+        />
+      )}
+
+      {briefOpen && selectedZone && (
+        <ZoneBriefModal
+          zone={selectedZone}
+          rainfallMmHr={rainfallMmHr}
+          projectionYears={projectionYears}
+          nbsPct={nbsPct}
+          parkDetention={parkDetention}
+          onClose={() => setBriefOpen(false)}
         />
       )}
 

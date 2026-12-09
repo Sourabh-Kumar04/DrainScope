@@ -16,6 +16,42 @@ interface ParkRoiRow {
   sampleZoneId: string;
 }
 
+const SEED_BASE_SUMMARY: CatchmentSummary = {
+  catchment_slug: "barapullah",
+  workspace_id: "default",
+  total_hexes: 716,
+  critical_count: 66,
+  high_count: 164,
+  moderate_count: 281,
+  low_count: 205,
+  mean_wsi: 0.62,
+  mean_ips: 0.54,
+  mean_wsi_delta: 0.0,
+  storm_return_period: "5yr",
+  rainfall_mm_hr: 60,
+  projection_years: 0,
+  nbs_impervious_reduction_pct: 0,
+  park_detention_enabled: false,
+};
+
+const SEED_STRESS_SUMMARY: CatchmentSummary = {
+  ...SEED_BASE_SUMMARY,
+  critical_count: 89,
+  high_count: 171,
+  mean_wsi: 0.66,
+  projection_years: 5,
+};
+
+const SEED_NBS_SUMMARY: CatchmentSummary = {
+  ...SEED_BASE_SUMMARY,
+  critical_count: 38,
+  high_count: 129,
+  mean_wsi: 0.57,
+  projection_years: 5,
+  nbs_impervious_reduction_pct: 25,
+  park_detention_enabled: true,
+};
+
 export default function AnalyticsRoiPage() {
   const [rain, setRain] = useState(60);
   const [stressYr, setStressYr] = useState<ProjectionYear>(5);
@@ -26,9 +62,9 @@ export default function AnalyticsRoiPage() {
   const isCostValid = costInput.trim() !== "" && Number.isFinite(parsedCost) && parsedCost >= 500 && parsedCost <= 50000;
   const bioswaleCostPerM3 = isCostValid ? parsedCost : null;
 
-  const [baseSummary, setBaseSummary] = useState<CatchmentSummary | null>(null);
-  const [stressSummary, setStressSummary] = useState<CatchmentSummary | null>(null);
-  const [nbsSummary, setNbsSummary] = useState<CatchmentSummary | null>(null);
+  const [baseSummary, setBaseSummary] = useState<CatchmentSummary | null>(SEED_BASE_SUMMARY);
+  const [stressSummary, setStressSummary] = useState<CatchmentSummary | null>(SEED_STRESS_SUMMARY);
+  const [nbsSummary, setNbsSummary] = useState<CatchmentSummary | null>(SEED_NBS_SUMMARY);
   const [zones, setZones] = useState<ZoneProperties[]>([]);
   const [sortBy, setSortBy] = useState<"capacityKl" | "areaHa" | "zonesServed" | "estCapexLakhs">("capacityKl");
   const [sortAsc, setSortAsc] = useState<boolean>(false);
@@ -123,7 +159,7 @@ export default function AnalyticsRoiPage() {
     <div className="mx-auto max-w-6xl px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#C8FF00]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#22C5E5]">
             Decision Economics &amp; Adaptation Scenarios
           </p>
           <h1 className="mt-1 text-2xl font-bold text-white">NbS ROI &amp; Scenario Comparison</h1>
@@ -180,7 +216,7 @@ export default function AnalyticsRoiPage() {
         {[
           { title: "1. Baseline (Now)", sub: `${rain} mm/hr · No intervention`, data: baseSummary, border: "border-white/10" },
           { title: `2. +${stressYr} Yr Stress (What-If)`, sub: `${rain} mm/hr · Unmitigated stress`, data: stressSummary, border: "border-rose-400/35" },
-          { title: `3. +${stressYr} Yr + NbS Relief`, sub: `-${nbsPct}% concrete${parkDetention ? " + park detention" : " (parks off)"}`, data: nbsSummary, border: "border-[#C8FF00]/45" },
+          { title: `3. +${stressYr} Yr + NbS Relief`, sub: `-${nbsPct}% concrete${parkDetention ? " + park detention" : " (parks off)"}`, data: nbsSummary, border: "border-[#22C5E5]/45" },
         ].map((card) => (
           <div key={card.title} className={`rounded-2xl border ${card.border} bg-[#0C121A] p-5`}>
             <p className="text-xs font-bold text-white">{card.title}</p>
@@ -196,7 +232,7 @@ export default function AnalyticsRoiPage() {
               </div>
               <div>
                 <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
-                <p className="text-xl font-bold text-[#C8FF00]">
+                <p className="text-xl font-bold text-[#22C5E5]">
                   {loading ? "…" : (card.data ? `${Math.round(card.data.mean_wsi * 100)}%` : "—")}
                 </p>
               </div>
@@ -209,14 +245,14 @@ export default function AnalyticsRoiPage() {
       <div className="mt-6 rounded-2xl border border-white/10 bg-[#0C121A] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <Trees className="h-5 w-5 text-[#C8FF00]" />
+            <Trees className="h-5 w-5 text-[#22C5E5]" />
             <div>
               <h2 className="text-sm font-bold text-white">
                 Top NbS Park Detention Candidates (&le;350m From Flood Zones)
               </h2>
               <p className="text-[11px] text-slate-400">
                 Assumes 15% of mapped park area retrofitted as a 30 cm shallow bioswale · Combined top-12 capacity:{" "}
-                <strong className="font-mono text-[#C8FF00]">{totalDetentionKl.toLocaleString()} KL</strong>
+                <strong className="font-mono text-[#22C5E5]">{totalDetentionKl.toLocaleString()} KL</strong>
               </p>
             </div>
           </div>
@@ -282,7 +318,7 @@ export default function AnalyticsRoiPage() {
                   <td className="py-3 pr-4 font-semibold text-white">{p.parkName}</td>
                   <td className="px-3 py-3 font-mono text-slate-300">{p.areaHa} ha</td>
                   <td className="px-3 py-3 font-mono text-cyan-300">{p.zonesServed} zones</td>
-                  <td className="px-3 py-3 font-mono font-bold text-[#C8FF00]">{p.capacityKl.toLocaleString()} KL</td>
+                  <td className="px-3 py-3 font-mono font-bold text-[#22C5E5]">{p.capacityKl.toLocaleString()} KL</td>
                   <td className="px-3 py-3 font-mono text-slate-200">{p.estCapexLakhs >= 0 ? `₹${p.estCapexLakhs} Lakh` : "—"}</td>
                   <td className="py-3 pl-3 text-right">
                     <Link

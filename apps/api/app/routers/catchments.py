@@ -15,6 +15,8 @@ from app.schemas import (
     StreetDepthResponse,
     TerrainPatchResponse,
     ValidationReport,
+    ZoneBriefRequest,
+    ZoneBriefResponse,
 )
 from app.services.simulation import CatchmentEngine
 from app.services.street_depth import compute_street_depth_flood_assets
@@ -184,3 +186,18 @@ def get_street_depth_flood(req: StreetDepthRequest):
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to process street depth map: {exc}")
+
+
+@router.post("/{slug}/zones/{zone_id}/brief", response_model=ZoneBriefResponse)
+def get_zone_brief(
+    slug: str,
+    zone_id: str,
+    req: ZoneBriefRequest,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        return engine.generate_zone_brief(slug, zone_id, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))

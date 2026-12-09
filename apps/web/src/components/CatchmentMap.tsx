@@ -284,6 +284,14 @@ export default function CatchmentMap({
   const selectedZoneId = selectedZone?.zone_id ?? null;
   const stormProgress = Math.max(0.08, Math.min(1.0, stormMinute / 60.0));
 
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setHoverInfo(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const installNative3DLayers = (map: maplibregl.Map) => {
     // Find first symbol (label) layer so draped floodwater & 3D buildings sit cleanly BELOW road/place labels
     const styleLayers = map.getStyle()?.layers ?? [];
@@ -918,33 +926,28 @@ export default function CatchmentMap({
     (map.getSource("ds-sel-pts") as GeoJSONSource | undefined)?.setData(points);
   }, [styleVersion, selectedZone, stormProgress, showFlow]);
 
-  // Real-Time Animated Downhill Water Flow Pulses
+  // Lightweight Paint-Property Dash Animation (avoids per-frame GeoJSONSource.setData GPU re-uploads)
   useEffect(() => {
-    if (styleVersion === 0) return;
-    let rafId = 0;
-    let lastUpdate = 0;
-    let phase = 0;
-
-    const tick = (now: number) => {
-      if (!showFlow || flowPaths.length === 0) return;
-      rafId = requestAnimationFrame(tick);
-      if (now - lastUpdate < 36) return;
-      const dt = Math.min(100, now - lastUpdate);
-      lastUpdate = now;
-      const speedMult = 0.45 + (rainfallRef.current / 60.0) * 0.75;
-      phase = (phase + dt * 0.00028 * speedMult) % 1.0;
-
-      const map = mapRef.current;
-      if (map) {
-        const src = map.getSource("ds-flow-pulses") as GeoJSONSource | undefined;
-        if (src) {
-          src.setData(buildFlowPulsesFC(flowPaths, phase));
-        }
+    const map = mapRef.current;
+    if (!map || !showFlow || flowPaths.length === 0 || styleVersion === 0) return;
+    const dashSteps: [number, number][] = [
+      [1.6, 1.4],
+      [1.2, 1.8],
+      [0.8, 2.2],
+      [1.4, 1.6],
+    ];
+    let step = 0;
+    const timer = window.setInterval(() => {
+      if (!map.getLayer("ds-flow-pulses-core")) return;
+      step = (step + 1) % dashSteps.length;
+      try {
+        map.setPaintProperty("ds-flow-pulses-core", "line-dasharray", dashSteps[step]);
+      } catch {
+        // ignore during style transitions
       }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [styleVersion, showFlow, flowPaths]);
+    }, 160);
+    return () => window.clearInterval(timer);
+  }, [styleVersion, showFlow, flowPaths.length]);
 
   // Camera zoom to selected zone or landmark
   useEffect(() => {
@@ -1044,12 +1047,22 @@ export default function CatchmentMap({
       <div ref={containerRef} className="h-full w-full" />
       {hoverInfo && displayMode === "contours" && (
         <div
-          style={{ left: hoverInfo.x + 14, top: hoverInfo.y + 14 }}
-          className="pointer-events-none absolute z-30 max-w-xs rounded-md border border-[#262E3D] bg-[#11151C] px-3 py-2 text-xs shadow-lg"
+          style={{ left: Math.min(hoverInfo.x + 14, 960), top: Math.max(56, hoverInfo.y + 14) }}
+          className="pointer-events-auto absolute z-30 max-w-xs rounded-md border border-[#263445] bg-[#111925]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md"
         >
-          <p className="font-semibold text-white">
-            {hoverInfo.zone.risk_tier} Susceptibility · <span className="font-mono text-sky-400">{hoverInfo.zone.zone_id}</span>
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-semibold text-white">
+              {hoverInfo.zone.risk_tier} Susceptibility · <span className="font-mono text-[#22C5E5]">{hoverInfo.zone.zone_id}</span>
+            </p>
+            <button
+              type="button"
+              aria-label="Close zone tooltip"
+              onClick={() => setHoverInfo(null)}
+              className="rounded px-1 text-[11px] leading-none text-[#94A3B8] hover:bg-[#151D29] hover:text-white"
+            >
+              ×
+            </button>
+          </div>
           <p className="mt-0.5 text-[11px] text-slate-300">{hoverInfo.zone.diagnosis_headline}</p>
           <p className="mt-1 font-mono text-[10px] tabular-nums text-slate-400">
             1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · Floods at &ge;{hoverInfo.zone.rain_to_flood_mm} mm/hr

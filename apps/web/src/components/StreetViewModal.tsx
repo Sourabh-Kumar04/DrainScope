@@ -445,12 +445,12 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
         {/* Header + Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C8FF00]/15 text-[#C8FF00] ring-1 ring-[#C8FF00]/40">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#22C5E5]/15 text-[#22C5E5] ring-1 ring-[#22C5E5]/40">
               <Eye className="h-4 w-4" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-white">
-                Depth-Aware 3D Street Flood · <span className="font-mono text-[#C8FF00]">{zone.zone_id}</span>
+                Depth-Aware 3D Street Flood · <span className="font-mono text-[#22C5E5]">{zone.zone_id}</span>
               </h2>
               <p className="text-[11px] text-slate-400">
                 {depthAssets
@@ -477,7 +477,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
                     onClick={() => setActiveTab(tab.id)}
                     className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       activeTab === tab.id
-                        ? "bg-[#C8FF00] text-[#080B10]"
+                        ? "bg-[#22C5E5] text-[#080B10]"
                         : "text-slate-300 hover:text-white"
                     }`}
                   >
@@ -536,7 +536,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
                 Depth-Masked Road Flood Level
               </p>
               <div className="mt-0.5 flex items-baseline gap-2">
-                <span className="font-mono text-2xl font-black text-[#C8FF00]">{currentDepthCm} cm</span>
+                <span className="font-mono text-2xl font-black text-[#22C5E5]">{currentDepthCm} cm</span>
                 <span className="text-xs font-semibold text-rose-300">{severityLabel}</span>
               </div>
               <p className="mt-1 text-[10px] text-slate-400">
@@ -552,13 +552,13 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
                 <p className="text-[10px] font-bold uppercase tracking-wider text-rose-300">Before (Current)</p>
                 <p className="font-mono text-lg font-black text-white">{floodedDepthCm} cm</p>
               </div>
-              <div className="pointer-events-none absolute right-4 top-4 z-20 rounded-xl border border-[#C8FF00]/40 bg-[#0C121A]/90 px-3.5 py-2 text-right backdrop-blur-md">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#C8FF00]">After NbS Relief</p>
+              <div className="pointer-events-none absolute right-4 top-4 z-20 rounded-xl border border-[#22C5E5]/40 bg-[#0C121A]/90 px-3.5 py-2 text-right backdrop-blur-md">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#22C5E5]">After NbS Relief</p>
                 <p className="font-mono text-lg font-black text-white">{nbsDepthCm} cm</p>
               </div>
               <div
                 style={{ left: `${splitX * 100}%` }}
-                className="pointer-events-none absolute top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#C8FF00] bg-[#080B10]/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#C8FF00] shadow-xl"
+                className="pointer-events-none absolute top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#22C5E5] bg-[#080B10]/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#22C5E5] shadow-xl"
               >
                 &harr; DRAG
               </div>
@@ -571,7 +571,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
               <span>Navigate along the street, then run Depth-Anything-V2 on this angle:</span>
               <button
                 onClick={() => setActiveTab("live_flood")}
-                className="rounded-full bg-[#C8FF00] px-3 py-1 text-[11px] font-bold text-[#080B10]"
+                className="rounded-full bg-[#22C5E5] px-3 py-1 text-[11px] font-bold text-[#080B10]"
               >
                 Simulate Flood Here
               </button>
@@ -582,10 +582,10 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           {!token && (
             <div className="absolute inset-0 z-20 flex items-center justify-center p-6">
               <div className="max-w-md rounded-3xl border border-white/15 bg-[#0C121A] p-6 text-center shadow-2xl">
-                <KeyRound className="mx-auto h-10 w-10 text-[#C8FF00]" />
+                <KeyRound className="mx-auto h-10 w-10 text-[#22C5E5]" />
                 <h3 className="mt-3 text-base font-bold text-white">Add Free Mapillary Token</h3>
                 <p className="mt-2 text-xs text-slate-400">
-                  Add <code className="text-[#C8FF00]">NEXT_PUBLIC_MAPILLARY_TOKEN=MLY|...</code> to{" "}
+                  Add <code className="text-[#22C5E5]">NEXT_PUBLIC_MAPILLARY_TOKEN=MLY|...</code> to{" "}
                   <code className="text-slate-200">apps/web/.env.local</code> and restart Next.js.
                 </p>
               </div>
@@ -595,7 +595,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           {/* Loading Mapillary or Running Depth-Anything-V2 */}
           {token && (status === "loading" || depthLoading) && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2.5 bg-[#080B10]/85 backdrop-blur-sm">
-              <Loader2 className="h-7 w-7 animate-spin text-[#C8FF00]" />
+              <Loader2 className="h-7 w-7 animate-spin text-[#22C5E5]" />
               <p className="font-mono text-xs text-slate-200">
                 {status === "loading"
                   ? "Finding nearest South Delhi street photo…"
@@ -614,7 +614,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
                   href={googleStreetViewUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#C8FF00] px-4 py-2 text-xs font-bold text-[#080B10]"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#22C5E5] px-4 py-2 text-xs font-bold text-[#080B10]"
                 >
                   Open in Google Street View <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -634,7 +634,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsPlaying((v) => !v)}
-              className="flex items-center gap-1.5 rounded-full bg-[#C8FF00] px-4 py-1.5 text-xs font-bold text-[#080B10] transition hover:brightness-105"
+              className="flex items-center gap-1.5 rounded-full bg-[#22C5E5] px-4 py-1.5 text-xs font-bold text-[#080B10] transition hover:brightness-105"
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               {isPlaying ? "Pause Flow" : "Play Flow"}
@@ -652,7 +652,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
                 onChange={(e) => setRainfallMmHr(Number(e.target.value))}
                 className="w-36 cursor-pointer"
               />
-              <span className="w-16 font-mono text-xs font-bold text-[#C8FF00]">{rainfallMmHr} mm/hr</span>
+              <span className="w-16 font-mono text-xs font-bold text-[#22C5E5]">{rainfallMmHr} mm/hr</span>
             </div>
           </div>
 
@@ -661,7 +661,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
               onClick={() => setNbsEnabled((v) => !v)}
               className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
                 nbsEnabled
-                  ? "border-[#C8FF00]/60 bg-[#C8FF00]/15 text-[#DFFF66]"
+                  ? "border-[#22C5E5]/60 bg-[#22C5E5]/15 text-[#67E8F9]"
                   : "border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/10"
               }`}
             >

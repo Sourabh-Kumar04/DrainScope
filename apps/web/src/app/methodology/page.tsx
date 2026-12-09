@@ -22,7 +22,7 @@ export default function MethodologyPage() {
       <header className="border-b border-white/10 bg-[#080B10]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2">
-            <Waves className="h-4 w-4 text-[#C8FF00]" />
+            <Waves className="h-4 w-4 text-[#22C5E5]" />
             <span className="text-xs font-bold tracking-[0.16em] text-white">DRAINSCOPE</span>
           </Link>
           <Link
@@ -37,7 +37,7 @@ export default function MethodologyPage() {
 
       <main className="mx-auto max-w-4xl space-y-6 px-6 py-10">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#C8FF00]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#22C5E5]">
             Scientific Transparency &amp; Commercial Compliance
           </p>
           <h1 className="mt-1 text-3xl font-bold text-white">Methodology, Validation &amp; Licenses</h1>

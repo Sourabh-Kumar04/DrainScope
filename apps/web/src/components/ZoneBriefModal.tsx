@@ -1,0 +1,207 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { CheckCircle2, FileText, Loader2, Printer, ShieldAlert, X } from "lucide-react";
+import type { ProjectionYear, ZoneProperties } from "@/lib/types";
+
+interface ZoneBriefData {
+  catchment_slug: string;
+  zone_id: string;
+  risk_tier: string;
+  headline: string;
+  executive_summary: string;
+  scenario_label: string;
+  est_ponding_cm: number;
+  runoff_volume_kl: number;
+  rain_to_flood_mm: number;
+  impervious_pct: number;
+  nearest_drain_name: string;
+  nearest_drain_m: number;
+  park_name: string;
+  park_capacity_kl: number;
+  field_checklist: string[];
+  provenance_disclaimer: string;
+  synthesis_mode: string;
+}
+
+interface ZoneBriefModalProps {
+  zone: ZoneProperties;
+  rainfallMmHr: number;
+  projectionYears: ProjectionYear;
+  nbsPct: number;
+  parkDetention: boolean;
+  onClose: () => void;
+}
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+
+export default function ZoneBriefModal({
+  zone,
+  rainfallMmHr,
+  projectionYears,
+  nbsPct,
+  parkDetention,
+  onClose,
+}: ZoneBriefModalProps) {
+  const [brief, setBrief] = useState<ZoneBriefData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetch(`${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        rainfall_mm_hr: rainfallMmHr,
+        projection_years: projectionYears,
+        nbs_impervious_reduction_pct: nbsPct,
+        park_detention_enabled: parkDetention,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Brief endpoint returned HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: ZoneBriefData) => setBrief(data))
+      .catch((err) => {
+        if (err.name !== "AbortError") setError(err.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:bg-white print:p-0">
+      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#263445] bg-[#111925] p-6 text-[#E5E7EB] shadow-2xl print:max-h-none print:border-0 print:bg-white print:text-black print:shadow-none">
+        <div className="mb-5 flex items-center justify-between border-b border-[#263445] pb-4 print:hidden">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-[#22C5E5]" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#22C5E5]">
+              1-Page Field Verification Zone Brief
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              disabled={!brief}
+              className="flex items-center gap-1.5 rounded-md bg-[#22C5E5] px-3 py-1.5 text-xs font-semibold text-[#0B1018] transition hover:brightness-110 disabled:opacity-50"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Print / Save 1-Page PDF
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-md border border-[#263445] p-1.5 text-[#94A3B8] hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {loading && (
+          <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#94A3B8]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#22C5E5]" />
+            Generating grounded zone verification brief...
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-md border border-rose-500/40 bg-rose-950/40 p-4 text-xs text-rose-200">
+            {error}
+          </div>
+        )}
+
+        {brief && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between border-b border-[#263445] pb-3 print:border-slate-300">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] print:text-slate-600">
+                  DrainScope · Barapullah Sub-Catchment · South Delhi
+                </p>
+                <h2 className="mt-1 font-mono text-xl font-bold text-white print:text-black">
+                  {brief.zone_id} — {brief.risk_tier} Flood Susceptibility
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-[#22C5E5] print:text-sky-700">
+                  {brief.headline} · Scenario: {brief.scenario_label}
+                </p>
+              </div>
+              <span className="rounded border border-[#263445] bg-[#151D29] px-2.5 py-1 font-mono text-[10px] text-[#94A3B8] print:border-slate-400 print:bg-slate-100 print:text-slate-800">
+                {brief.synthesis_mode.toUpperCase()}
+              </span>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#CBD5E1] print:text-slate-800">
+              {brief.executive_summary}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 font-mono tabular-nums">
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Est. Ponding</p>
+                <p className="mt-1 text-base font-bold text-white print:text-black">~{brief.est_ponding_cm} cm</p>
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">1-Hr Runoff</p>
+                <p className="mt-1 text-base font-bold text-white print:text-black">{brief.runoff_volume_kl.toLocaleString()} KL</p>
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Flood Onset</p>
+                <p className="mt-1 text-base font-bold text-[#22C5E5] print:text-sky-700">&ge;{brief.rain_to_flood_mm} mm/hr</p>
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Impervious Cover</p>
+                <p className="mt-1 text-base font-bold text-white print:text-black">{brief.impervious_pct}%</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] print:text-slate-600">
+                  Nearest Mapped Trunk Outfall
+                </p>
+                <p className="mt-1 font-semibold text-white print:text-black">{brief.nearest_drain_name}</p>
+                <p className="font-mono text-[11px] text-[#22C5E5] print:text-sky-700">{brief.nearest_drain_m} m distance</p>
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] print:text-slate-600">
+                  Nearby NbS Detention Candidate
+                </p>
+                <p className="mt-1 font-semibold text-white print:text-black">{brief.park_name}</p>
+                <p className="font-mono text-[11px] text-emerald-400 print:text-emerald-700">
+                  {brief.park_capacity_kl > 0 ? `~${brief.park_capacity_kl.toLocaleString()} KL storage` : "No >=0.25 ha park mapped <=350m"}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">
+                Pre-Monsoon Field Verification Checklist
+              </h3>
+              <ul className="space-y-2 text-xs text-[#CBD5E1] print:text-slate-800">
+                {brief.field_checklist.map((item, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22C5E5] print:text-sky-700" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex items-start gap-2 rounded border border-[#263445] bg-[#0B1018] p-3 text-[10px] leading-relaxed text-[#94A3B8] print:border-slate-300 print:bg-slate-100 print:text-slate-700">
+              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22C5E5] print:text-sky-700" />
+              <span>{brief.provenance_disclaimer}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

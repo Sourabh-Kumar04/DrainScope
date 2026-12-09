@@ -121,7 +121,7 @@ export default function HotspotsRegisterPage() {
     <div className="mx-auto max-w-7xl px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#C8FF00]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#22C5E5]">
             Triage &amp; Export Register
           </p>
           <h1 className="mt-1 text-2xl font-bold text-white">Barapullah Waterlogging Hotspots</h1>
@@ -136,7 +136,7 @@ export default function HotspotsRegisterPage() {
             disabled={rows.length === 0}
             className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-40"
           >
-            <Download className="h-3.5 w-3.5 text-[#C8FF00]" />
+            <Download className="h-3.5 w-3.5 text-[#22C5E5]" />
             Export CSV ({rows.length})
           </button>
           <button
@@ -170,7 +170,7 @@ export default function HotspotsRegisterPage() {
               key={t}
               onClick={() => setTierFilter(t)}
               className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                tierFilter === t ? "bg-[#C8FF00] text-[#080C12]" : "bg-white/[0.04] text-slate-300 hover:bg-white/10"
+                tierFilter === t ? "bg-[#22C5E5] text-[#080C12]" : "bg-white/[0.04] text-slate-300 hover:bg-white/10"
               }`}
             >
               {t}
@@ -275,7 +275,7 @@ export default function HotspotsRegisterPage() {
                   </td>
                   <td className="px-3 py-3 font-mono font-semibold text-white">{Math.round(z.ips_score * 100)}</td>
                   <td className="px-3 py-3 font-mono text-rose-300">~{z.est_ponding_cm} cm</td>
-                  <td className="px-3 py-3 font-mono text-[#C8FF00]">&ge;{z.rain_to_flood_mm} mm/hr</td>
+                  <td className="px-3 py-3 font-mono text-[#22C5E5]">&ge;{z.rain_to_flood_mm} mm/hr</td>
                   <td className="px-3 py-3">
                     <p className="font-medium text-slate-200">{z.nearest_drain_name}</p>
                     <p className="font-mono text-[10px] text-cyan-300">{z.nearest_drain_m} m</p>
@@ -287,7 +287,7 @@ export default function HotspotsRegisterPage() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       href={`/workspace?zone=${encodeURIComponent(z.zone_id)}&rain=${rain}&yr=${yr}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-3 py-1 text-[11px] font-semibold text-[#DFFF66] transition hover:bg-[#C8FF00]/25"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#22C5E5]/40 bg-[#22C5E5]/10 px-3 py-1 text-[11px] font-semibold text-[#67E8F9] transition hover:bg-[#22C5E5]/25"
                     >
                       Inspect
                       <ExternalLink className="h-3 w-3" />

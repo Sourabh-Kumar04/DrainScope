@@ -54,6 +54,7 @@ interface TopBarProps {
   onToggleIncidents: () => void;
   onToggleUnderpasses?: () => void;
   incidentCount: number;
+  underpassCount?: number;
   showMicroDrains?: boolean;
   onToggleMicroDrains?: () => void;
   microDrainCount?: number;
@@ -89,6 +90,7 @@ export default function TopBar({
   onToggleIncidents,
   onToggleUnderpasses,
   incidentCount,
+  underpassCount = 0,
   showMicroDrains = true,
   onToggleMicroDrains,
   microDrainCount = 0,
@@ -449,7 +451,7 @@ export default function TopBar({
                   dot: "bg-[#FBBF24]",
                 },
                 {
-                  label: "Underpass Dips",
+                  label: `Underpass Dips (${underpassCount})`,
                   active: showUnderpasses,
                   onClick: onToggleUnderpasses,
                   dot: "bg-rose-400",

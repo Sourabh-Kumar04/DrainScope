@@ -22,6 +22,8 @@ from app.schemas import (
     SimulationRequest,
     StormReturnPeriod,
     TerrainPatchResponse,
+    ZoneBriefRequest,
+    ZoneBriefResponse,
     ValidationReport,
 )
 
@@ -1240,4 +1242,86 @@ class CatchmentEngine:
             est_ponding_cm=int(target.get("est_ponding_cm", 25)),
             nearest_drain_name=str(target.get("nearest_drain_name", "Mapped Trunk Drain (OSM)")),
             dem_source=dem_source,
+        )
+
+    def generate_zone_brief(self, slug: str, zone_id: str, req: ZoneBriefRequest) -> ZoneBriefResponse:
+        slug = _validate_slug(slug)
+        sim_res = self.simulate_zones(
+            slug,
+            SimulationRequest(
+                rainfall_mm_hr=req.rainfall_mm_hr,
+                projection_years=req.projection_years,
+                nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
+                park_detention_enabled=req.park_detention_enabled,
+            ),
+        )
+        target = None
+        for feat in sim_res.zones_geojson.features:
+            props = feat.get("properties") or {}
+            if str(props.get("zone_id")) == zone_id:
+                target = props
+                break
+        if target is None:
+            raise KeyError(f"Zone '{zone_id}' not found in catchment '{slug}'")
+
+        tier = target["risk_tier"]
+        ponding_cm = int(target["est_ponding_cm"])
+        runoff_kl = float(target["runoff_volume_kl"])
+        onset_mm = float(target["rain_to_flood_mm"])
+        imp_pct = float(target["impervious_pct"])
+        drain_name = str(target["nearest_drain_name"])
+        drain_m = float(target["nearest_drain_m"])
+        park_name = str(target["park_name"])
+        park_kl = float(target["park_capacity_kl"])
+        headline = str(target["diagnosis_headline"])
+        actions = list(target.get("recommended_actions") or [])
+
+        scen_parts = [f"{int(req.rainfall_mm_hr)} mm/hr"]
+        if req.projection_years > 0:
+            scen_parts.append(f"+{req.projection_years} Yr Horizon")
+        if req.nbs_impervious_reduction_pct > 0:
+            scen_parts.append(f"-{int(req.nbs_impervious_reduction_pct)}% NbS Paved")
+        if req.park_detention_enabled:
+            scen_parts.append("Park Detention ON")
+        scenario_label = " · ".join(scen_parts)
+
+        exec_summary = (
+            f"Zone {zone_id} screens at {tier} pluvial flood risk ({headline.lower()}) under {scenario_label}, "
+            f"with ~{ponding_cm} cm estimated ponding depth, {runoff_kl:,.1f} KL 1-hour runoff volume, and a "
+            f"flood onset threshold of >={onset_mm:.0f} mm/hr across {imp_pct:.0f}% impervious cover. "
+            f"Nearest mapped trunk outfall is {drain_name} ({drain_m:.0f} m away)"
+            + (
+                f", with {park_name} offering ~{park_kl:,.0f} KL nearby detention potential."
+                if park_name != "None mapped" and park_kl > 0
+                else "; no adjacent >=0.25 ha park detention parcel is mapped within 350 m."
+            )
+        )
+
+        checklist = [
+            f"Inspect kerbside storm grates and lateral bell-mouths along arterial edges feeding {drain_name} ({drain_m:.0f} m).",
+            f"Verify local road-crown cross-fall and sunken carriageway dips where screening depth reaches ~{ponding_cm} cm.",
+            *actions[:2],
+        ]
+
+        return ZoneBriefResponse(
+            catchment_slug=slug,
+            zone_id=zone_id,
+            risk_tier=tier,
+            headline=headline,
+            executive_summary=exec_summary,
+            scenario_label=scenario_label,
+            est_ponding_cm=ponding_cm,
+            runoff_volume_kl=runoff_kl,
+            rain_to_flood_mm=onset_mm,
+            impervious_pct=imp_pct,
+            nearest_drain_name=drain_name,
+            nearest_drain_m=drain_m,
+            park_name=park_name,
+            park_capacity_kl=park_kl,
+            field_checklist=checklist,
+            provenance_disclaimer=(
+                "Screening brief derived from Copernicus GLO-30 (30m DEM), ESA WorldCover (10m), and OSM trunk drains. "
+                "Depths and runoff volumes are deterministic model estimates (+/-30m spatial tolerance) for pre-monsoon field verification."
+            ),
+            synthesis_mode="deterministic_grounded",
         )

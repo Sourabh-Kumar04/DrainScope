@@ -143,7 +143,7 @@ export default function SiteScreenerPage() {
             onClick={handleExport}
             className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
           >
-            <Download className="h-3.5 w-3.5 text-[#C8FF00]" />
+            <Download className="h-3.5 w-3.5 text-[#22C5E5]" />
             Export Screened CSV
           </button>
         )}
@@ -154,7 +154,7 @@ export default function SiteScreenerPage() {
         <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-5 lg:col-span-2">
           <div className="mb-2 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-bold text-white">
-              <Crosshair className="h-4 w-4 text-[#C8FF00]" />
+              <Crosshair className="h-4 w-4 text-[#22C5E5]" />
               Paste Sites (`Name,lat,lng` — one per line)
             </label>
             <button
@@ -188,7 +188,7 @@ export default function SiteScreenerPage() {
             <div>
               <div className="mb-1 flex justify-between text-xs">
                 <span className="text-slate-400">Rainfall Intensity</span>
-                <span className="font-mono font-bold text-[#C8FF00]">{rain} mm/hr</span>
+                <span className="font-mono font-bold text-[#22C5E5]">{rain} mm/hr</span>
               </div>
               <input
                 type="range"
@@ -221,7 +221,7 @@ export default function SiteScreenerPage() {
             <div>
               <div className="mb-1 flex justify-between text-xs">
                 <span className="text-slate-400">On-Site Bio-Retention</span>
-                <span className="font-mono text-[#C8FF00]">-{nbsPct}% concrete</span>
+                <span className="font-mono text-[#22C5E5]">-{nbsPct}% concrete</span>
               </div>
               <input
                 type="range"
@@ -238,7 +238,7 @@ export default function SiteScreenerPage() {
           <button
             onClick={handleRun}
             disabled={loading}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#C8FF00] py-2.5 text-xs font-bold text-[#080C12] shadow-[0_0_20px_rgba(200,255,0,0.3)] transition hover:brightness-105 disabled:opacity-50"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#22C5E5] py-2.5 text-xs font-bold text-[#080C12] shadow-[0_0_20px_rgba(34,197,229,0.3)] transition hover:brightness-105 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {loading ? "Screening Sites…" : "Run Portfolio Screen"}
@@ -252,7 +252,7 @@ export default function SiteScreenerPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-4">
               <p className="text-[11px] text-slate-400">In-Catchment Mean Score</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-[#C8FF00]">{result.mean_score_100} / 100</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-[#22C5E5]">{result.mean_score_100} / 100</p>
               {result.in_catchment_count < result.total_sites && (
                 <p className="mt-0.5 text-[10px] text-amber-300">
                   Excludes {result.total_sites - result.in_catchment_count} out-of-area site(s)
@@ -307,7 +307,7 @@ export default function SiteScreenerPage() {
                     <td className="px-3 py-3 font-mono text-rose-300">
                       {s.est_ponding_cm > 0 ? `~${s.est_ponding_cm} cm` : "0 cm"}
                     </td>
-                    <td className="px-3 py-3 font-mono text-[#C8FF00]">
+                    <td className="px-3 py-3 font-mono text-[#22C5E5]">
                       {s.rain_to_flood_mm ? `>=${s.rain_to_flood_mm} mm/hr` : "—"}
                     </td>
                     <td className="px-3 py-3 text-slate-300">{s.top_driver}</td>

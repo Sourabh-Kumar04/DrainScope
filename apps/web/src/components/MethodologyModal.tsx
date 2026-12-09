@@ -15,7 +15,7 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
       <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/15 bg-[#0C121A] p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <Info className="h-5 w-5 text-[#C8FF00]" />
+            <Info className="h-5 w-5 text-[#22C5E5]" />
             <div>
               <h2 className="text-base font-bold text-white">Methodology, Assumptions &amp; Data Licenses</h2>
               <p className="text-xs text-slate-400">

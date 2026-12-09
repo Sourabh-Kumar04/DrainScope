@@ -227,3 +227,30 @@ class StreetDepthResponse(BaseModel):
     model_used: str
     image_b64: str
     ground_mask_b64: str
+
+
+class ZoneBriefRequest(BaseModel):
+    rainfall_mm_hr: float = Field(default=60.0, ge=10.0, le=150.0)
+    projection_years: ProjectionYear = Field(default=0)
+    nbs_impervious_reduction_pct: float = Field(default=0.0, ge=0.0, le=40.0)
+    park_detention_enabled: bool = Field(default=False)
+
+
+class ZoneBriefResponse(BaseModel):
+    catchment_slug: str
+    zone_id: str
+    risk_tier: RiskTier
+    headline: str
+    executive_summary: str
+    scenario_label: str
+    est_ponding_cm: int
+    runoff_volume_kl: float
+    rain_to_flood_mm: float
+    impervious_pct: float
+    nearest_drain_name: str
+    nearest_drain_m: float
+    park_name: str
+    park_capacity_kl: float
+    field_checklist: list[str]
+    provenance_disclaimer: str
+    synthesis_mode: Literal["deterministic_grounded", "gemini_grounded"]

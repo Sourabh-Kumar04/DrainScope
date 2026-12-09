@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Droplets,
   Eye,
+  FileText,
   ShieldCheck,
   Wrench,
   X,
@@ -21,6 +22,7 @@ interface HexInspectorProps {
   onToggleZoneOnlyFix: () => void;
   onOpenStreetView: () => void;
   onOpen3DSandbox: () => void;
+  onOpenZoneBrief?: () => void;
   onClose: () => void;
 }
 
@@ -44,6 +46,7 @@ export default function HexInspector({
   onToggleZoneOnlyFix,
   onOpenStreetView,
   onOpen3DSandbox,
+  onOpenZoneBrief,
   onClose,
 }: HexInspectorProps) {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -99,8 +102,18 @@ export default function HexInspector({
             className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#263445] bg-[#151D29] py-1.5 text-[11px] font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] hover:text-[#22C5E5]"
           >
             <Box className="h-3.5 w-3.5" />
-            3D Fluid Sandbox
+            Fluid 3D
           </button>
+          {onOpenZoneBrief && (
+            <button
+              onClick={onOpenZoneBrief}
+              title="Open 1-Page Printable Zone Brief"
+              className="flex items-center justify-center gap-1 rounded-md border border-[#22C5E5]/50 bg-[#22C5E5]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#22C5E5] transition hover:bg-[#22C5E5]/20"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Brief
+            </button>
+          )}
         </div>
       </div>
 
