@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, FileText, Loader2, Printer, ShieldAlert, X } from "lucide-react";
+import { CheckCircle2, Download, FileText, Loader2, Printer, ShieldAlert, X } from "lucide-react";
 import type { ProjectionYear, ZoneProperties } from "@/lib/types";
 
 interface ZoneBriefData {
@@ -45,7 +45,41 @@ export default function ZoneBriefModal({
 }: ZoneBriefModalProps) {
   const [brief, setBrief] = useState<ZoneBriefData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const res = await fetch(
+        `${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            rainfall_mm_hr: rainfallMmHr,
+            projection_years: projectionYears,
+            nbs_impervious_reduction_pct: nbsPct,
+            park_detention_enabled: parkDetention,
+          }),
+        }
+      );
+      if (!res.ok) throw new Error(`PDF export failed (HTTP ${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `DrainScope_${zone.zone_id}_Brief.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to download PDF");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,12 +124,21 @@ export default function ZoneBriefModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => window.print()}
-              disabled={!brief}
+              onClick={() => void handleDownloadPdf()}
+              disabled={!brief || downloadingPdf}
               className="flex items-center gap-1.5 rounded-md bg-[#22C5E5] px-3 py-1.5 text-xs font-semibold text-[#0B1018] transition hover:brightness-110 disabled:opacity-50"
             >
+              <Download className="h-3.5 w-3.5" />
+              {downloadingPdf ? "Generating PDF…" : "Download PDF"}
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              disabled={!brief}
+              className="flex items-center gap-1.5 rounded-md border border-[#263445] bg-[#151D29] px-2.5 py-1.5 text-xs font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] disabled:opacity-50"
+            >
               <Printer className="h-3.5 w-3.5" />
-              Print / Save 1-Page PDF
+              Print
             </button>
             <button
               type="button"

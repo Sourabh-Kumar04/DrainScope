@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.dependencies import get_engine
 from app.routers.catchments import router as catchments_router
+from app.routers.workspaces import router as workspaces_router
 from app.schemas import HealthResponse
 
 settings = get_settings()
@@ -43,3 +44,4 @@ def health():
 
 
 app.include_router(catchments_router)
+app.include_router(workspaces.router)

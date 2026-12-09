@@ -1304,6 +1304,30 @@ class CatchmentEngine:
             *actions[:2],
         ]
 
+        synthesis_mode = "deterministic_grounded"
+        from app.services.gemini_brief import synthesize_gemini_brief
+
+        gemini_out = synthesize_gemini_brief(
+            {
+                "zone_id": zone_id,
+                "risk_tier": tier,
+                "headline": headline,
+                "scenario": scenario_label,
+                "est_ponding_cm": ponding_cm,
+                "runoff_volume_kl": runoff_kl,
+                "rain_to_flood_mm": onset_mm,
+                "impervious_pct": imp_pct,
+                "nearest_drain_name": drain_name,
+                "nearest_drain_m": drain_m,
+                "park_name": park_name,
+                "park_capacity_kl": park_kl,
+                "deterministic_actions": actions,
+            }
+        )
+        if gemini_out is not None:
+            exec_summary, checklist = gemini_out
+            synthesis_mode = "gemini_grounded"
+
         return ZoneBriefResponse(
             catchment_slug=slug,
             zone_id=zone_id,
@@ -1324,5 +1348,5 @@ class CatchmentEngine:
                 "Screening brief derived from Copernicus GLO-30 (30m DEM), ESA WorldCover (10m), and OSM trunk drains. "
                 "Depths and runoff volumes are deterministic model estimates (+/-30m spatial tolerance) for pre-monsoon field verification."
             ),
-            synthesis_mode="deterministic_grounded",
+            synthesis_mode=synthesis_mode,
         )

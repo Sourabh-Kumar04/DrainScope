@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+from app.services.pdf_brief import render_zone_brief_pdf
 from app.dependencies import get_engine, get_workspace_id
 from app.schemas import (
     CatchmentMeta,
@@ -197,6 +199,29 @@ def get_zone_brief(
 ):
     try:
         return engine.generate_zone_brief(slug, zone_id, req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/{slug}/zones/{zone_id}/brief/pdf")
+def get_zone_brief_pdf(
+    slug: str,
+    zone_id: str,
+    req: ZoneBriefRequest,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        brief = engine.generate_zone_brief(slug, zone_id, req)
+        pdf_bytes = render_zone_brief_pdf(brief)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="DrainScope_{brief.zone_id}_Brief.pdf"'
+            },
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except KeyError as exc:

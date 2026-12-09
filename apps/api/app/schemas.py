@@ -258,3 +258,19 @@ class ZoneBriefResponse(BaseModel):
     field_checklist: list[str]
     provenance_disclaimer: str
     synthesis_mode: Literal["deterministic_grounded", "gemini_grounded"]
+
+
+class SavedScenarioCreate(BaseModel):
+    catchment_slug: str = Field(default="barapullah", min_length=2, max_length=64)
+    name: str = Field(min_length=1, max_length=80)
+    rainfall_mm_hr: float = Field(default=60.0, ge=10.0, le=150.0)
+    projection_years: ProjectionYear = Field(default=0)
+    nbs_impervious_reduction_pct: float = Field(default=0.0, ge=0.0, le=40.0)
+    park_detention_enabled: bool = Field(default=False)
+    target_zone_id: str | None = Field(default=None, max_length=32)
+
+
+class SavedScenario(SavedScenarioCreate):
+    id: str
+    workspace_id: str
+    created_at_utc: str

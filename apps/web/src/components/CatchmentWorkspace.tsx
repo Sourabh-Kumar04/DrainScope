@@ -54,6 +54,7 @@ export default function CatchmentWorkspace() {
   const initialNbs = Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0));
   const initialPark = searchParams.get("park") === "1";
   const initialZoneParam = searchParams.get("zone");
+  const workspaceId = (searchParams.get("workspace") || "default").trim() || "default";
 
   const [metric, setMetric] = useState<MetricMode>("ips_score");
   const [displayMode, setDisplayMode] = useState<DisplayMode>("contours");
@@ -327,6 +328,13 @@ export default function CatchmentWorkspace() {
       <KpiStrip summary={summary} loading={loading} />
 
       <SimulatorDock
+        workspaceId={workspaceId}
+        onApplySavedScenario={(s) => {
+          setRainfallMmHr(s.rainfall_mm_hr);
+          setProjectionYears(s.projection_years);
+          setNbsPct(s.nbs_impervious_reduction_pct);
+          setParkDetention(s.park_detention_enabled);
+        }}
         rainfallMmHr={rainfallMmHr}
         onRainfallChange={setRainfallMmHr}
         projectionYears={projectionYears}

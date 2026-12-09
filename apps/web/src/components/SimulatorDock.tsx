@@ -1,8 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarClock, ChevronDown, ChevronUp, CloudRain, Info, RotateCcw, Trees } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bookmark, CalendarClock, ChevronDown, ChevronUp, CloudRain, Info, RotateCcw, Trash2, Trees } from "lucide-react";
 import type { ProjectionYear } from "@/lib/types";
+
+export interface SavedScenarioItem {
+  id: string;
+  workspace_id: string;
+  catchment_slug: string;
+  name: string;
+  rainfall_mm_hr: number;
+  projection_years: ProjectionYear;
+  nbs_impervious_reduction_pct: number;
+  park_detention_enabled: boolean;
+  target_zone_id?: string | null;
+}
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 interface SimulatorDockProps {
   rainfallMmHr: number;
@@ -15,6 +29,8 @@ interface SimulatorDockProps {
   onToggleParkDetention: () => void;
   zoneOnlyFix: boolean;
   selectedZoneId: string | null;
+  workspaceId?: string;
+  onApplySavedScenario?: (s: SavedScenarioItem) => void;
   onReset: () => void;
   onOpenMethodology: () => void;
   loading: boolean;
@@ -45,11 +61,68 @@ export default function SimulatorDock({
   onToggleParkDetention,
   zoneOnlyFix,
   selectedZoneId,
+  workspaceId = "default",
+  onApplySavedScenario,
   onReset,
   onOpenMethodology,
   loading,
 }: SimulatorDockProps) {
   const [collapsed, setCollapsed] = useState(true);
+  const [savedList, setSavedList] = useState<SavedScenarioItem[]>([]);
+  const [scenarioName, setScenarioName] = useState("");
+  const [savingScenario, setSavingScenario] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(
+      `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
+      { signal: controller.signal }
+    )
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: SavedScenarioItem[]) => {
+        if (Array.isArray(rows)) setSavedList(rows);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [workspaceId]);
+
+  const handleSaveScenario = async () => {
+    const trimmed = scenarioName.trim() || `${activeScenario.label} · ${rainfallMmHr}mm · -${nbsPct}% NbS`;
+    setSavingScenario(true);
+    try {
+      const res = await fetch(
+        `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            catchment_slug: "barapullah",
+            name: trimmed,
+            rainfall_mm_hr: rainfallMmHr,
+            projection_years: projectionYears,
+            nbs_impervious_reduction_pct: nbsPct,
+            park_detention_enabled: parkDetention,
+            target_zone_id: zoneOnlyFix ? selectedZoneId : null,
+          }),
+        }
+      );
+      if (res.ok) {
+        const created: SavedScenarioItem = await res.json();
+        setSavedList((prev) => [created, ...prev]);
+        setScenarioName("");
+      }
+    } finally {
+      setSavingScenario(false);
+    }
+  };
+
+  const handleDeleteScenario = async (id: string) => {
+    setSavedList((prev) => prev.filter((item) => item.id !== id));
+    await fetch(
+      `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios/${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    ).catch(() => {});
+  };
   const isModified = rainfallMmHr !== 60 || projectionYears !== 0 || nbsPct !== 0 || parkDetention;
   const activeScenario = SCENARIOS.find((t) => t.yr === projectionYears) ?? SCENARIOS[0];
 
@@ -195,6 +268,61 @@ export default function SimulatorDock({
               <span>Park Bioswale Detention</span>
               <span className="font-mono text-[10px]">{parkDetention ? "ENABLED" : "OFF"}</span>
             </button>
+          </div>
+
+          {/* 4. Multi-Tenant Saved Scenarios */}
+          <div className="border-t border-[#263445] pt-3">
+            <div className="mb-1.5 flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 font-medium text-[#CBD5E1]">
+                <Bookmark className="h-3.5 w-3.5 text-[#22C5E5]" />
+                Saved Scenarios
+              </span>
+              <span className="font-mono text-[10px] text-[#64748B]">{workspaceId}</span>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={scenarioName}
+                onChange={(e) => setScenarioName(e.target.value)}
+                placeholder="Name scenario..."
+                className="min-w-0 flex-1 rounded border border-[#263445] bg-[#0B1018] px-2 py-1 text-[11px] text-[#E5E7EB] placeholder-[#64748B] outline-none focus:border-[#22C5E5]"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSaveScenario()}
+                disabled={savingScenario}
+                className="rounded border border-[#22C5E5]/50 bg-[#22C5E5]/15 px-2.5 py-1 text-[11px] font-semibold text-[#22C5E5] transition hover:bg-[#22C5E5]/25 disabled:opacity-50"
+              >
+                {savingScenario ? "…" : "Save"}
+              </button>
+            </div>
+            {savedList.length > 0 && (
+              <div className="mt-2 max-h-24 space-y-1 overflow-y-auto">
+                {savedList.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-1 rounded border border-[#263445] bg-[#0B1018] px-2 py-1 text-[10px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onApplySavedScenario?.(s)}
+                      className="min-w-0 flex-1 truncate text-left font-medium text-[#E5E7EB] hover:text-[#22C5E5]"
+                      title={`${s.rainfall_mm_hr} mm/hr · +${s.projection_years} Yr · -${s.nbs_impervious_reduction_pct}% NbS`}
+                    >
+                      {s.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteScenario(s.id)}
+                      aria-label={`Delete ${s.name}`}
+                      className="text-[#64748B] hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
