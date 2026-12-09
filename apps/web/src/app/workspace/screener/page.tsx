@@ -289,7 +289,7 @@ export default function SiteScreenerPage() {
                   <th className="px-4 py-3 text-right">Map</th>
                 </tr>
               </thead>
-              <tbody key={`${runSeq}-${rain}-${yr}-${nbsPct}-${parkDetention}`} className="divide-y divide-white/[0.06]">
+              <tbody key={`${runSeq}-${rain}-${yr}-${nbsPct}`} className="divide-y divide-white/[0.06]">
                 {result.sites.map((s, idx) => (
                   <tr key={`${s.name}-${idx}`} className="hover:bg-white/[0.03]">
                     <td className="px-4 py-3">
