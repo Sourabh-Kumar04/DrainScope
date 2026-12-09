@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
@@ -25,6 +25,16 @@ const NAV_ITEMS = [
 
 export default function WorkspaceNav() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const scenarioQuery = (() => {
+    const params = new URLSearchParams();
+    for (const k of ["rain", "yr", "nbs", "park"]) {
+      const v = searchParams.get(k);
+      if (v !== null && v !== "") params.set(k, v);
+    }
+    const qs = params.toString();
+    return qs ? `?${qs}` : "";
+  })();
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -59,7 +69,7 @@ export default function WorkspaceNav() {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={item.href.startsWith("/workspace") ? `${item.href}${scenarioQuery}` : item.href}
                 title={item.label}
                 className={`group relative flex items-center rounded-md transition ${
                   expanded ? "gap-2.5 px-2.5 py-2 text-xs font-medium" : "h-9 w-9 justify-center"

@@ -57,7 +57,7 @@ export default function CatchmentWorkspace() {
   const [displayMode, setDisplayMode] = useState<DisplayMode>("contours");
   const [basemap, setBasemap] = useState<BasemapMode>("dark");
   const [is3D, setIs3D] = useState<boolean>(true);
-  const [showFlow, setShowFlow] = useState<boolean>(true);
+  const [showFlow, setShowFlow] = useState<boolean>(false);
   const [stormMinute, setStormMinute] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [contourOpacity, setContourOpacity] = useState<number>(0.85);

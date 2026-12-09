@@ -240,6 +240,8 @@ export default function CatchmentMap({
   underpassesRef.current = underpasses;
   const showUnderpassesRef = useRef(showUnderpasses);
   showUnderpassesRef.current = showUnderpasses;
+  const showFlowRef = useRef(showFlow);
+  showFlowRef.current = showFlow;
   const incidentsRef = useRef(incidents);
   incidentsRef.current = incidents;
   const microDrainsRef = useRef(microDrains);
@@ -696,7 +698,7 @@ export default function CatchmentMap({
 
     map.on("click", (e: maplibregl.MapMouseEvent) => {
       setHoverInfo(null);
-      const hit = queryPriorityFeature(e.point, 12);
+      const hit = queryPriorityFeature(e.point, 16);
       if (!hit) {
         closePopup();
         return;
@@ -911,18 +913,20 @@ export default function CatchmentMap({
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
     const { lines, points } = buildSelectionOverlay(selectedZone, stormProgress);
-    (map.getSource("ds-sel-lines") as GeoJSONSource | undefined)?.setData(lines);
+    const flowLines = showFlow ? lines : ({ type: "FeatureCollection", features: [] } as FeatureCollection<LineString>);
+    (map.getSource("ds-sel-lines") as GeoJSONSource | undefined)?.setData(flowLines);
     (map.getSource("ds-sel-pts") as GeoJSONSource | undefined)?.setData(points);
-  }, [styleVersion, selectedZone, stormProgress]);
+  }, [styleVersion, selectedZone, stormProgress, showFlow]);
 
   // Real-Time Animated Downhill Water Flow Pulses
   useEffect(() => {
-    if (!showFlow || flowPaths.length === 0 || styleVersion === 0) return;
+    if (styleVersion === 0) return;
     let rafId = 0;
     let lastUpdate = 0;
     let phase = 0;
 
     const tick = (now: number) => {
+      if (!showFlow || flowPaths.length === 0) return;
       rafId = requestAnimationFrame(tick);
       if (now - lastUpdate < 36) return;
       const dt = Math.min(100, now - lastUpdate);

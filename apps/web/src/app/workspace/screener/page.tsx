@@ -70,6 +70,7 @@ export default function SiteScreenerPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
+  const [runSeq, setRunSeq] = useState(0);
 
   const handleRun = async () => {
     const parsed = parseSitesCsv(csvText);
@@ -94,7 +95,8 @@ export default function SiteScreenerPage() {
         nbs_impervious_reduction_pct: nbsPct,
         park_detention_enabled: nbsPct > 0,
       });
-      setResult(res);
+      setResult({ ...res, sites: res.sites.map((item) => ({ ...item })) });
+      setRunSeq((n) => n + 1);
     } catch (err) {
       setResult(null);
       setError(err instanceof Error ? err.message : "Screening failed");
@@ -287,7 +289,7 @@ export default function SiteScreenerPage() {
                   <th className="px-4 py-3 text-right">Map</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody key={`${runSeq}-${rain}-${yr}-${nbsPct}-${parkDetention}`} className="divide-y divide-white/[0.06]">
                 {result.sites.map((s, idx) => (
                   <tr key={`${s.name}-${idx}`} className="hover:bg-white/[0.03]">
                     <td className="px-4 py-3">
