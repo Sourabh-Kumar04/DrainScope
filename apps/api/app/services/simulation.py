@@ -22,6 +22,8 @@ from app.schemas import (
     SimulationRequest,
     StormReturnPeriod,
     TerrainPatchResponse,
+    AblationReport,
+    CatchmentForecastResponse,
     ZoneBriefRequest,
     ZoneBriefResponse,
     ValidationReport,
@@ -420,6 +422,18 @@ class CatchmentEngine:
             wsi_weights=cfg.get("weights_wsi") or DEFAULT_WSI_WEIGHTS,
             stress_scenarios=self._get_scenarios(slug),
         )
+
+    def get_forecast(self, slug: str) -> CatchmentForecastResponse:
+        slug = _validate_slug(slug)
+        from app.services.forecast import get_catchment_forecast
+
+        return get_catchment_forecast(slug)
+
+    def get_ablation_report(self, slug: str) -> AblationReport:
+        slug = _validate_slug(slug)
+        from app.services.ablation import compute_ablation_report
+
+        return compute_ablation_report(self.data_dir, slug)
 
     def get_incidents_geojson(self, slug: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)

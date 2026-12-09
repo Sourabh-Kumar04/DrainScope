@@ -17,6 +17,8 @@ from app.schemas import (
     StreetDepthResponse,
     TerrainPatchResponse,
     ValidationReport,
+    AblationReport,
+    CatchmentForecastResponse,
     ZoneBriefRequest,
     ZoneBriefResponse,
 )
@@ -43,6 +45,22 @@ def get_validation(slug: str, engine: CatchmentEngine = Depends(get_engine)):
 def get_methodology(slug: str, engine: CatchmentEngine = Depends(get_engine)):
     try:
         return engine.get_methodology_report(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/{slug}/forecast", response_model=CatchmentForecastResponse)
+def get_catchment_forecast_route(slug: str, engine: CatchmentEngine = Depends(get_engine)):
+    try:
+        return engine.get_forecast(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/{slug}/ablation", response_model=AblationReport)
+def get_catchment_ablation_route(slug: str, engine: CatchmentEngine = Depends(get_engine)):
+    try:
+        return engine.get_ablation_report(slug)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

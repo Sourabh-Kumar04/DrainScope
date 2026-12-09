@@ -274,3 +274,50 @@ class SavedScenario(SavedScenarioCreate):
     id: str
     workspace_id: str
     created_at_utc: str
+
+
+class ForecastHourPoint(BaseModel):
+    time_ist: str
+    precip_mm_hr: float
+
+
+class CatchmentForecastResponse(BaseModel):
+    catchment_slug: str
+    location_label: str
+    source: Literal["open_meteo_live", "fallback_monsoon_reference"]
+    antecedent_72h_mm: float
+    moisture_regime: Literal["Dry", "Moderate", "Saturated"]
+    forecast_72h_total_mm: float
+    peak_1h_mm_hr: float
+    recommended_sim_rain_mm_hr: int
+    peak_timestamp_ist: str
+    hourly_preview: list[ForecastHourPoint]
+
+
+class AblationRow(BaseModel):
+    removed_factor: str
+    nominal_weight: str
+    ablated_roc_auc: float
+    delta_roc_auc: float
+    ablated_lift_10_pct: float
+    delta_lift_10_pct: float
+
+
+class SpatialBlockFold(BaseModel):
+    quadrant: str
+    cell_count: int
+    positive_cells: int
+    roc_auc: float
+    lift_top_10_pct: float
+
+
+class AblationReport(BaseModel):
+    catchment_slug: str
+    baseline_roc_auc: float
+    baseline_pr_auc: float
+    baseline_lift_10_pct: float
+    incident_count: int
+    total_cells: int
+    ablations: list[AblationRow]
+    spatial_blocks: list[SpatialBlockFold]
+    notes: str

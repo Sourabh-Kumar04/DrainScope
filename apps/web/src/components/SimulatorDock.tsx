@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bookmark, CalendarClock, ChevronDown, ChevronUp, CloudRain, Info, RotateCcw, Trash2, Trees } from "lucide-react";
+import { Bookmark, CalendarClock, ChevronDown, ChevronUp, CloudLightning, CloudRain, Info, RotateCcw, Trash2, Trees } from "lucide-react";
 import type { ProjectionYear } from "@/lib/types";
 
 export interface SavedScenarioItem {
@@ -14,6 +14,18 @@ export interface SavedScenarioItem {
   nbs_impervious_reduction_pct: number;
   park_detention_enabled: boolean;
   target_zone_id?: string | null;
+}
+
+interface CatchmentForecastData {
+  catchment_slug: string;
+  location_label: string;
+  source: "open_meteo_live" | "fallback_monsoon_reference";
+  antecedent_72h_mm: number;
+  moisture_regime: "Dry" | "Moderate" | "Saturated";
+  forecast_72h_total_mm: number;
+  peak_1h_mm_hr: number;
+  recommended_sim_rain_mm_hr: number;
+  peak_timestamp_ist: string;
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
@@ -71,6 +83,18 @@ export default function SimulatorDock({
   const [savedList, setSavedList] = useState<SavedScenarioItem[]>([]);
   const [scenarioName, setScenarioName] = useState("");
   const [savingScenario, setSavingScenario] = useState(false);
+  const [forecast, setForecast] = useState<CatchmentForecastData | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/v1/catchments/barapullah/forecast`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: CatchmentForecastData | null) => {
+        if (data) setForecast(data);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,6 +261,42 @@ export default function SimulatorDock({
               ))}
             </div>
           </div>
+
+          {/* 2b. Live 72-Hr South Delhi Rainfall Outlook */}
+          {forecast && (
+            <div className="rounded-md border border-[#263445] bg-[#0B1018] p-2.5 text-[10px]">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 font-semibold text-[#E5E7EB]">
+                  <CloudLightning className="h-3.5 w-3.5 text-[#22C5E5]" />
+                  72-Hr South Delhi Outlook
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
+                    forecast.moisture_regime === "Saturated"
+                      ? "bg-rose-500/15 text-rose-300"
+                      : forecast.moisture_regime === "Moderate"
+                      ? "bg-amber-500/15 text-amber-300"
+                      : "bg-emerald-500/15 text-emerald-300"
+                  }`}
+                >
+                  {forecast.moisture_regime} ({forecast.antecedent_72h_mm} mm/72h)
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[#94A3B8]">
+                <span className="font-mono tabular-nums">
+                  Peak: <strong className="text-white">{forecast.peak_1h_mm_hr} mm/hr</strong> · 72h:{" "}
+                  {forecast.forecast_72h_total_mm} mm
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRainfallChange(forecast.recommended_sim_rain_mm_hr)}
+                  className="shrink-0 rounded border border-[#22C5E5]/50 bg-[#22C5E5]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#22C5E5] transition hover:bg-[#22C5E5]/25"
+                >
+                  Apply {forecast.recommended_sim_rain_mm_hr} mm/hr
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 3. Nature-Based Solutions */}
           <div className="border-t border-[#263445] pt-3">

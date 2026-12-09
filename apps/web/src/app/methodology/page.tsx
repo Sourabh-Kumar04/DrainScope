@@ -6,14 +6,52 @@ import { ArrowLeft, ShieldAlert, ShieldCheck, Waves } from "lucide-react";
 import { fetchMethodology, fetchValidation } from "@/lib/api";
 import type { MethodologyReport, ValidationReport } from "@/lib/types";
 
+interface AblationRowItem {
+  removed_factor: string;
+  nominal_weight: string;
+  ablated_roc_auc: number;
+  delta_roc_auc: number;
+  ablated_lift_10_pct: number;
+  delta_lift_10_pct: number;
+}
+
+interface SpatialBlockItem {
+  quadrant: string;
+  cell_count: number;
+  positive_cells: number;
+  roc_auc: number;
+  lift_top_10_pct: number;
+}
+
+interface AblationReportData {
+  catchment_slug: string;
+  baseline_roc_auc: number;
+  baseline_pr_auc: number;
+  baseline_lift_10_pct: number;
+  incident_count: number;
+  total_cells: number;
+  ablations: AblationRowItem[];
+  spatial_blocks: SpatialBlockItem[];
+  notes: string;
+}
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+
 export default function MethodologyPage() {
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [methodology, setMethodology] = useState<MethodologyReport | null>(null);
+  const [ablation, setAblation] = useState<AblationReportData | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchValidation("barapullah", controller.signal).then(setValidation).catch(() => {});
     fetchMethodology("barapullah", controller.signal).then(setMethodology).catch(() => {});
+    fetch(`${API_BASE}/v1/catchments/barapullah/ablation`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: AblationReportData | null) => {
+        if (d) setAblation(d);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, []);
 
@@ -124,8 +162,66 @@ export default function MethodologyPage() {
               </div>
             </section>
 
+            {ablation && ablation.ablations.length > 0 && (
+              <section className="rounded-2xl border border-white/10 bg-[#0C121A] p-5">
+                <h2 className="text-sm font-bold text-white">
+                  5. Feature Ablation &amp; Spatial Block Cross-Validation
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{ablation.notes}</p>
+
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400">
+                      <tr>
+                        <th className="py-2 pr-3">Removed Physical Driver</th>
+                        <th className="px-3 py-2 font-mono">Weight</th>
+                        <th className="px-3 py-2 font-mono">Ablated ROC-AUC</th>
+                        <th className="px-3 py-2 font-mono">&Delta; ROC-AUC</th>
+                        <th className="px-3 py-2 font-mono">Top-10% Lift</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06] font-mono tabular-nums">
+                      {ablation.ablations.map((row) => (
+                        <tr key={row.removed_factor}>
+                          <td className="py-2.5 pr-3 font-sans text-slate-200">{row.removed_factor}</td>
+                          <td className="px-3 py-2.5 text-slate-400">{row.nominal_weight}</td>
+                          <td className="px-3 py-2.5 text-white">{row.ablated_roc_auc.toFixed(3)}</td>
+                          <td
+                            className={`px-3 py-2.5 font-semibold ${
+                              row.delta_roc_auc < 0 ? "text-rose-300" : "text-slate-300"
+                            }`}
+                          >
+                            {row.delta_roc_auc >= 0 ? `+${row.delta_roc_auc.toFixed(3)}` : row.delta_roc_auc.toFixed(3)}
+                          </td>
+                          <td className="px-3 py-2.5 text-[#22C5E5]">{row.ablated_lift_10_pct.toFixed(2)}x</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {ablation.spatial_blocks.length > 0 && (
+                  <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                    {ablation.spatial_blocks.map((blk) => (
+                      <div
+                        key={blk.quadrant}
+                        className="rounded-xl border border-white/[0.08] bg-[#080B10]/70 p-3 text-xs"
+                      >
+                        <p className="font-semibold text-white">{blk.quadrant}</p>
+                        <p className="mt-1 font-mono text-[11px] text-slate-400">
+                          {blk.cell_count} cells · {blk.positive_cells} incident cells · ROC-AUC{" "}
+                          <span className="text-[#22C5E5]">{blk.roc_auc.toFixed(3)}</span> · Lift{" "}
+                          <span className="text-emerald-300">{blk.lift_top_10_pct.toFixed(2)}x</span>
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             <section className="rounded-2xl border border-white/10 bg-[#0C121A] p-5">
-              <h2 className="text-sm font-bold text-white">5. Commercial Data &amp; Basemap Licensing</h2>
+              <h2 className="text-sm font-bold text-white">6. Commercial Data &amp; Basemap Licensing</h2>
               <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs text-slate-300">
                 <li>{methodology.dem_license_note}</li>
                 <li>Land Cover: ESA WorldCover 10m 2021 (CC BY 4.0 — commercial use permitted with attribution).</li>
