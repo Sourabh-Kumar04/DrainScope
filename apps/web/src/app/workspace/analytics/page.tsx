@@ -1,10 +1,10 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, ArrowUpDown, BarChart3, IndianRupee, Trees } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
+import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
 
 interface ParkRoiRow {
@@ -53,24 +53,8 @@ const SEED_NBS_SUMMARY: CatchmentSummary = {
   park_detention_enabled: true,
 };
 
-function parseYear(raw: string | null): ProjectionYear {
-  const n = Number(raw);
-  if (n === 2 || n === 5 || n === 10) return n;
-  return 0;
-}
-
 function AnalyticsRoiPage() {
-  const searchParams = useSearchParams();
-  const [rain, setRain] = useState(() => Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60)));
-  const [stressYr, setStressYr] = useState<ProjectionYear>(() => {
-    const v = searchParams.get("yr");
-    return v === null ? 5 : parseYear(v);
-  });
-  const [nbsPct, setNbsPct] = useState(() => {
-    const v = searchParams.get("nbs");
-    return v === null ? 25 : Math.min(40, Math.max(0, Number(v) || 0));
-  });
-  const [parkDetention, setParkDetention] = useState(() => searchParams.get("park") === "1");
+  const { rain, setRain, yr: stressYr, setYr: setStressYr, nbsPct, setNbsPct, parkDetention, setParkDetention } = useScenarioParams({ yr: 5, nbs: 25 });
   const [costInput, setCostInput] = useState("3200");
   const parsedCost = Number(costInput);
   const isCostValid = costInput.trim() !== "" && Number.isFinite(parsedCost) && parsedCost >= 500 && parsedCost <= 50000;

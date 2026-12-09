@@ -1,12 +1,12 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Crosshair, Download, ExternalLink, Play } from "lucide-react";
 import { screenPortfolioSites } from "@/lib/api";
+import { useScenarioParams } from "@/lib/useScenarioParams";
 import { downloadFile, toCsv } from "@/lib/export";
-import type { PortfolioScreenResponse, ProjectionYear, RiskTier, ScreenSiteInput } from "@/lib/types";
+import type { PortfolioScreenResponse, RiskTier, ScreenSiteInput } from "@/lib/types";
 
 const SAMPLE_CSV = `Moolchand Crossing,28.5644,77.2342
 Defence Colony Market,28.5714,77.2330
@@ -62,18 +62,9 @@ function parseSitesCsv(text: string): ParseResult {
   return { valid: valid.slice(0, 100), errors, truncatedCount };
 }
 
-function parseYear(raw: string | null): ProjectionYear {
-  const n = Number(raw);
-  if (n === 2 || n === 5 || n === 10) return n;
-  return 0;
-}
-
 function SiteScreenerPage() {
-  const searchParams = useSearchParams();
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
-  const [rain, setRain] = useState(() => Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60)));
-  const [yr, setYr] = useState<ProjectionYear>(() => parseYear(searchParams.get("yr")));
-  const [nbsPct, setNbsPct] = useState(() => Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0)));
+  const { rain, setRain, yr, setYr, nbsPct, setNbsPct } = useScenarioParams();
   const [result, setResult] = useState<PortfolioScreenResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

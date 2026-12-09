@@ -1,11 +1,11 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpDown, Download, ExternalLink, Filter, Search } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
 import { downloadFile, toCsv } from "@/lib/export";
+import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { ProjectionYear, RiskTier, ZoneFeatureCollection, ZoneProperties } from "@/lib/types";
 
 type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm" | "nearest_drain_m" | "park_offset_pct";
@@ -17,16 +17,8 @@ const TIER_PILL: Record<RiskTier, string> = {
   Low: "border-emerald-400/50 bg-emerald-500/20 text-emerald-300",
 };
 
-function parseYear(raw: string | null): ProjectionYear {
-  const n = Number(raw);
-  if (n === 2 || n === 5 || n === 10) return n;
-  return 0;
-}
-
 function HotspotsRegisterPage() {
-  const searchParams = useSearchParams();
-  const [rain, setRain] = useState(() => Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60)));
-  const [yr, setYr] = useState<ProjectionYear>(() => parseYear(searchParams.get("yr")));
+  const { rain, setRain, yr, setYr } = useScenarioParams();
   const [zonesFc, setZonesFc] = useState<ZoneFeatureCollection | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");

@@ -125,8 +125,6 @@ export default function FlowSandbox3DModal({
     }
 
     let drainedTotalM3 = 0;
-    let boundaryOutflowM3 = 0;
-    let rainInflowTotalM3 = 0;
     let simElapsedMin = 0;
     const MAX_STORM_MIN = 60.0;
     let bioswaleCount = 0;
@@ -416,7 +414,6 @@ export default function FlowSandbox3DModal({
           const runoffFactor = 0.25 + 0.60 * imp[i];
           const added = rainMPerStep * runoffFactor;
           water[i] += added;
-          rainInflowTotalM3 += added * cellAreaM2;
         }
         // Background soil infiltration + minor roadside drainage capacity
         const baseDrainRate = ((1.0 - imp[i]) * 0.00018 + 0.00012 * drainEfficiency);
@@ -499,7 +496,6 @@ export default function FlowSandbox3DModal({
           if (r === 0 || r === N - 1 || c === 0 || c === N - 1) {
             const lost = water[i] * 0.14;
             water[i] -= lost;
-            boundaryOutflowM3 += lost * cellAreaM2;
           }
         }
       }
