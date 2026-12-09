@@ -44,4 +44,4 @@ def health():
 
 
 app.include_router(catchments_router)
-app.include_router(workspaces.router)
+app.include_router(workspaces_router)
