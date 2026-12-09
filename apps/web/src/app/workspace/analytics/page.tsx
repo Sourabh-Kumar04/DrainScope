@@ -198,6 +198,7 @@ function AnalyticsRoiPage() {
             onChange={(e) => setStressYr(Number(e.target.value) as ProjectionYear)}
             className="rounded-xl border border-white/10 bg-[#0C121A] px-3 py-2 text-white outline-none"
           >
+            <option value={0}>Baseline (0 Yr)</option>
             <option value={2}>+2 Yr Stress</option>
             <option value={5}>+5 Yr Stress</option>
             <option value={10}>+10 Yr Stress</option>
@@ -230,7 +231,7 @@ function AnalyticsRoiPage() {
         {[
           { title: "1. Baseline (Now)", sub: `${rain} mm/hr · No intervention`, data: baseSummary, border: "border-white/10" },
           { title: `2. +${stressYr} Yr Stress (What-If)`, sub: `${rain} mm/hr · Unmitigated stress`, data: stressSummary, border: "border-rose-400/35" },
-          { title: `3. +${stressYr} Yr + NbS Relief`, sub: `-${nbsPct}% concrete${parkDetention ? " + park detention" : " (parks off)"}`, data: nbsSummary, border: "border-[#22C5E5]/45" },
+          { title: `3. ${stressYr === 0 ? "Baseline + NbS Relief" : `+${stressYr} Yr + NbS Relief`}`, sub: `-${nbsPct}% concrete${parkDetention ? " + park detention" : " (parks off)"}`, data: nbsSummary, border: "border-[#22C5E5]/45" },
         ].map((card) => (
           <div key={card.title} className={`rounded-2xl border ${card.border} bg-[#0C121A] p-5`}>
             <p className="text-xs font-bold text-white">{card.title}</p>
