@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
+import { Box, CloudRain, Droplets, Gauge, Layers, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
 import { fetchTerrainPatch } from "@/lib/api";
 import type { TerrainPatchResponse, ZoneProperties } from "@/lib/types";
 
@@ -13,23 +13,38 @@ interface FlowSandbox3DModalProps {
 }
 
 type ToolMode = "orbit" | "bioswale" | "pump";
+type SurfaceMapMode = "satellite" | "streets" | "elevation";
+
+function buildEsriMapTextureUrl(centerLat: number, centerLng: number, mode: "satellite" | "streets"): string {
+  const halfLat = 480.0 / 111132.0;
+  const halfLng = 480.0 / (111320.0 * Math.cos((centerLat * Math.PI) / 180.0));
+  const bbox = `${(centerLng - halfLng).toFixed(6)},${(centerLat - halfLat).toFixed(6)},${(centerLng + halfLng).toFixed(6)},${(centerLat + halfLat).toFixed(6)}`;
+  const svc = mode === "satellite" ? "World_Imagery" : "World_Street_Map";
+  return `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=1024,1024&format=jpg&f=image`;
+}
 
 export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose }: FlowSandbox3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const terrainMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const syncColorsRef = useRef<(() => void) | null>(null);
+  const activeTexRef = useRef<THREE.Texture | null>(null);
+
   const [patch, setPatch] = useState<TerrainPatchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [rainfallMmHr, setRainfallMmHr] = useState(initialRainfallMmHr);
   const [drainClogPct, setDrainClogPct] = useState(20);
   const [toolMode, setToolMode] = useState<ToolMode>("orbit");
+  const [surfaceMode, setSurfaceMode] = useState<SurfaceMapMode>("satellite");
+  const [texStatus, setTexStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [resetNonce, setResetNonce] = useState(0);
   const [stats, setStats] = useState({
     simMinutes: 0, liveMaxCm: 0, peakMaxCm: 0, floodedAreaPct: 0,
     rainInKl: 0, pondedKl: 0, drainedKl: 0, outflowKl: 0, bioswaleCount: 0, pumpCount: 0,
   });
 
-  const liveRef = useRef({ isPlaying, rainfallMmHr, drainClogPct, toolMode });
-  liveRef.current = { isPlaying, rainfallMmHr, drainClogPct, toolMode };
+  const liveRef = useRef({ isPlaying, rainfallMmHr, drainClogPct, toolMode, surfaceMode });
+  liveRef.current = { isPlaying, rainfallMmHr, drainClogPct, toolMode, surfaceMode };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +53,51 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); });
     return () => controller.abort();
   }, [zone.zone_id]);
+
+  // Dynamically drape Esri Satellite or Street Map onto the 3D terrain mesh without resetting fluid state
+  useEffect(() => {
+    const mat = terrainMatRef.current;
+    if (!patch || !mat) return;
+
+    if (surfaceMode === "elevation") {
+      if (activeTexRef.current) { activeTexRef.current.dispose(); activeTexRef.current = null; }
+      mat.map = null;
+      mat.needsUpdate = true;
+      setTexStatus("ready");
+      syncColorsRef.current?.();
+      return;
+    }
+
+    let cancelled = false;
+    setTexStatus("loading");
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    const url = buildEsriMapTextureUrl(patch.center_lat, patch.center_lng, surfaceMode);
+
+    loader.load(
+      url,
+      (tex) => {
+        if (cancelled) { tex.dispose(); return; }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        if (activeTexRef.current) activeTexRef.current.dispose();
+        activeTexRef.current = tex;
+        mat.map = tex;
+        mat.needsUpdate = true;
+        setTexStatus("ready");
+        syncColorsRef.current?.();
+      },
+      undefined,
+      () => {
+        if (cancelled) return;
+        mat.map = null;
+        mat.needsUpdate = true;
+        setTexStatus("fallback");
+        syncColorsRef.current?.();
+      },
+    );
+    return () => { cancelled = true; };
+  }, [patch, surfaceMode, resetNonce]);
 
   useEffect(() => {
     if (!patch || !mountRef.current) return;
@@ -48,7 +108,6 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     const cellAreaM2 = dx * dx;
     const WORLD_SIZE = 44;
 
-    // 1. Real-meter terrain elevations & physical state (NO elevation squashing)
     const bedZ = new Float32Array(totalCells);
     const imp = new Float32Array(totalCells);
     const water = new Float32Array(totalCells);
@@ -68,7 +127,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
       if (e > maxZ) maxZ = e;
     }
     const reliefSpan = Math.max(0.5, maxZ - minZ);
-    const visualVertScale = Math.min(2.2, Math.max(0.45, 3.6 / reliefSpan));
+    const visualVertScale = Math.min(2.2, Math.max(0.35, 3.4 / reliefSpan));
 
     for (let i = 0; i < totalCells; i++) {
       bedZ[i] = patch.elevations[i] - minZ;
@@ -80,10 +139,9 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     let rainInM3 = 0, drainedM3 = 0, outflowM3 = 0, simElapsedSec = 0;
     let bioswaleCount = 0, pumpCount = 0, peakMaxDepthM = 0;
 
-    // 2. Three.js Scene
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#06090F");
-    scene.fog = new THREE.FogExp2("#06090F", 0.008);
+    scene.fog = new THREE.FogExp2("#06090F", 0.0075);
 
     const width = container.clientWidth || 900;
     const height = container.clientHeight || 560;
@@ -91,11 +149,12 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    let theta = 0.72, phi = 0.92, radius = 56;
-    const target = new THREE.Vector3(0, 1.5, 0);
+    let theta = 0.65, phi = 0.88, radius = 54;
+    const target = new THREE.Vector3(0, 1.4, 0);
     const updateCamera = () => {
       camera.position.set(
         target.x + radius * Math.sin(phi) * Math.sin(theta),
@@ -106,10 +165,10 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     };
     updateCamera();
 
-    scene.add(new THREE.AmbientLight(0x94a3b8, 0.95));
-    const dirLight = new THREE.DirectionalLight(0xf8fafc, 1.4);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+    const dirLight = new THREE.DirectionalLight(0xf8fafc, 1.25);
     dirLight.position.set(28, 44, 24);
-    const rimLight = new THREE.DirectionalLight(0x22d3ee, 0.55);
+    const rimLight = new THREE.DirectionalLight(0x22d3ee, 0.45);
     rimLight.position.set(-30, 18, -26);
     const gridHelper = new THREE.GridHelper(WORLD_SIZE + 8, 24, 0x1e293b, 0x0f172a);
     gridHelper.position.y = -0.35;
@@ -120,38 +179,52 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     const tPos = terrainGeo.attributes.position as THREE.BufferAttribute;
     const tColors = new Float32Array(totalCells * 3);
 
+    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, metalness: 0.04 });
+    terrainMatRef.current = terrainMat;
+
     const syncTerrainMesh = () => {
+      const hasMap = Boolean(terrainMat.map) && liveRef.current.surfaceMode !== "elevation";
       for (let i = 0; i < totalCells; i++) {
         tPos.setY(i, bedZ[i] * visualVertScale);
-        const norm = Math.min(1, Math.max(0, bedZ[i] / reliefSpan));
-        const contour = Math.abs((bedZ[i] * 2.0) % 1.0) < 0.06 ? 0.05 : 0.0;
-        const [r, g, b] = isDrain[i]
-          ? [0.10, 0.78, 0.92]
-          : isBioswale[i]
-          ? [0.20, 0.84, 0.48]
-          : isUnderpass[i]
-          ? [0.76, 0.24, 0.36]
-          : imp[i] < 0.28
-          ? [0.10 + norm * 0.08, 0.32 + norm * 0.14, 0.18 + norm * 0.08]
-          : [0.12 + norm * 0.14 + contour, 0.15 + norm * 0.14 + contour, 0.20 + norm * 0.14 + contour];
-        tColors[i * 3] = r; tColors[i * 3 + 1] = g; tColors[i * 3 + 2] = b;
+        if (hasMap) {
+          const [r, g, b] = isDrain[i]
+            ? [0.40, 0.96, 1.0]
+            : isBioswale[i]
+            ? [0.38, 1.0, 0.55]
+            : isUnderpass[i]
+            ? [1.0, 0.48, 0.56]
+            : [0.88, 0.88, 0.90];
+          tColors[i * 3] = r; tColors[i * 3 + 1] = g; tColors[i * 3 + 2] = b;
+        } else {
+          const norm = Math.min(1, Math.max(0, bedZ[i] / reliefSpan));
+          const contour = Math.abs((bedZ[i] * 2.0) % 1.0) < 0.06 ? 0.05 : 0.0;
+          const [r, g, b] = isDrain[i]
+            ? [0.10, 0.78, 0.92]
+            : isBioswale[i]
+            ? [0.20, 0.84, 0.48]
+            : isUnderpass[i]
+            ? [0.76, 0.24, 0.36]
+            : imp[i] < 0.28
+            ? [0.10 + norm * 0.08, 0.32 + norm * 0.14, 0.18 + norm * 0.08]
+            : [0.12 + norm * 0.14 + contour, 0.15 + norm * 0.14 + contour, 0.20 + norm * 0.14 + contour];
+          tColors[i * 3] = r; tColors[i * 3 + 1] = g; tColors[i * 3 + 2] = b;
+        }
       }
       tPos.needsUpdate = true;
       terrainGeo.setAttribute("color", new THREE.BufferAttribute(tColors, 3));
       terrainGeo.computeVertexNormals();
     };
+    syncColorsRef.current = syncTerrainMesh;
     syncTerrainMesh();
 
-    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.06 });
     const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-
     const waterGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, N - 1, N - 1);
     waterGeo.rotateX(-Math.PI / 2);
     const wPos = waterGeo.attributes.position as THREE.BufferAttribute;
     const wColors = new Float32Array(totalCells * 3);
     waterGeo.setAttribute("color", new THREE.BufferAttribute(wColors, 3));
     const waterMat = new THREE.MeshPhongMaterial({
-      vertexColors: true, transparent: true, opacity: 0.80, shininess: 110, specular: new THREE.Color(0x67e8f9), side: THREE.DoubleSide,
+      vertexColors: true, transparent: true, opacity: 0.78, shininess: 115, specular: new THREE.Color(0x67e8f9), side: THREE.DoubleSide,
     });
     const pumpGroup = new THREE.Group();
     scene.add(terrainMesh, new THREE.Mesh(waterGeo, waterMat), pumpGroup);
@@ -169,7 +242,6 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     const rainPoints = new THREE.Points(rainGeo, rainMat);
     scene.add(rainPoints);
 
-    // 3. Orbit + Bioswale / 450 L/s Pump placement
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let dragging = false, lastX = 0, lastY = 0;
@@ -234,7 +306,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     dom.addEventListener("wheel", handleWheel, { passive: false });
     window.addEventListener("resize", handleResize);
 
-    // 4. Mass-Conserving Diffusive Manning Overland Flow Solver (SI units)
+    // Mass-Conserving Diffusive Manning Overland Flow Solver (SI units)
     let frameId = 0, frameCounter = 0;
     const DT_SEC = 4.0;
     const STORM_DURATION_SEC = 3600.0;
@@ -336,7 +408,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
         pondedM3 += d * cellAreaM2;
 
         if (d < 0.015) {
-          wPos.setY(i, bedZ[i] * visualVertScale - 0.12);
+          wPos.setY(i, bedZ[i] * visualVertScale - 0.14);
           wColors[i * 3] = 0.03; wColors[i * 3 + 1] = 0.16; wColors[i * 3 + 2] = 0.26;
         } else {
           wPos.setY(i, (bedZ[i] + Math.min(d * 1.4, 2.5)) * visualVertScale + 0.03);
@@ -380,6 +452,9 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
       window.removeEventListener("pointerup", handlePointerUp);
       dom.removeEventListener("wheel", handleWheel);
       window.removeEventListener("resize", handleResize);
+      if (activeTexRef.current) { activeTexRef.current.dispose(); activeTexRef.current = null; }
+      terrainMatRef.current = null;
+      syncColorsRef.current = null;
       for (const g of [terrainGeo, waterGeo, rainGeo]) g.dispose();
       for (const m of [terrainMat, waterMat, rainMat]) m.dispose();
       renderer.dispose();
@@ -400,15 +475,32 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
                   3D Runoff &amp; Ponding Sim · <span className="font-mono text-[#22D3EE]">{zone.zone_id}</span>
                 </h2>
                 <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                  {patch ? `${patch.grid_size}×${patch.grid_size} Diffusive Manning · Mass-Conserving` : "Loading patch…"}
+                  {patch ? `${patch.grid_size}×${patch.grid_size} Diffusive Manning · Real Map` : "Loading patch…"}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                {patch ? `${patch.dem_source} · Cell ${patch.cell_size_m}m · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m` : "Preparing terrain & drainage grid"}
+                {patch ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · Imagery © Esri` : "Preparing real terrain & satellite map"}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0B111B] p-1 text-[11px]">
+              <Layers className="ml-1.5 h-3.5 w-3.5 text-slate-400" />
+              {(["satellite", "streets", "elevation"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setSurfaceMode(m)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold capitalize transition ${
+                    surfaceMode === m ? "bg-[#22D3EE] text-[#06090F]" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <button onClick={onClose} className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+          </div>
         </div>
 
         <div className="relative flex flex-1 overflow-hidden">
@@ -434,9 +526,9 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
 
             <div className="pointer-events-none absolute bottom-4 left-4 rounded-xl border border-white/10 bg-[#0B111B]/85 px-3 py-1.5 text-[11px] text-slate-300 backdrop-blur-md">
               {toolMode === "orbit"
-                ? `Drag to orbit · Scroll to zoom · Peak: ${stats.peakMaxCm} cm · Edge Outflow: ${stats.outflowKl.toLocaleString()} KL`
+                ? `Drag to orbit · Scroll to zoom · Peak: ${stats.peakMaxCm} cm · Outflow: ${stats.outflowKl.toLocaleString()} KL${texStatus === "loading" ? " · Loading Esri map…" : ""}`
                 : toolMode === "bioswale"
-                ? "Click terrain to carve a 45 cm permeable bioswale (150 mm/hr gravel infiltration)"
+                ? "Click any street or park to carve a 45 cm bioswale (150 mm/hr infiltration)"
                 : "Click a flooded pocket to install a 450 L/s dewatering sump pump"}
             </div>
           </div>
@@ -484,7 +576,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
                   <span className="font-mono font-bold text-rose-300">{drainClogPct}% clogged</span>
                 </div>
                 <input type="range" min={0} max={100} step={10} value={drainClogPct} onChange={(e) => setDrainClogPct(Number(e.target.value))} className="w-full cursor-pointer" />
-                <p className="mt-1 text-[10px] text-slate-400">Cyan cells = mapped OSM drains; green = parks; rose = underpass dip.</p>
+                <p className="mt-1 text-[10px] text-slate-400">Cyan tint = mapped OSM drains; green = bioswales; rose = underpass dip.</p>
               </div>
             </div>
 

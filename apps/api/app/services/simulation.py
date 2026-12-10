@@ -325,6 +325,67 @@ def _build_diagnosis(
     return headline, summary, ranked, actions[:3]
 
 
+_TERRARIUM_TILE_CACHE: dict[tuple[int, int, int], np.ndarray] = {}
+
+
+def _fetch_terrarium_tile(z: int, x: int, y: int) -> np.ndarray | None:
+    key = (z, x, y)
+    if key in _TERRARIUM_TILE_CACHE:
+        return _TERRARIUM_TILE_CACHE[key]
+    try:
+        import io
+        import urllib.request
+        from PIL import Image
+
+        url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+        req = urllib.request.Request(url, headers={"User-Agent": "DrainScope/1.0"})
+        with urllib.request.urlopen(req, timeout=3.5) as resp:
+            raw = resp.read()
+        rgb = np.asarray(Image.open(io.BytesIO(raw)).convert("RGB"), dtype=np.float64)
+        elev = (rgb[:, :, 0] * 256.0 + rgb[:, :, 1] + rgb[:, :, 2] / 256.0) - 32768.0
+        _TERRARIUM_TILE_CACHE[key] = elev
+        return elev
+    except Exception:
+        return None
+
+
+def _sample_aws_terrarium_dem(min_lng: float, min_lat: float, max_lng: float, max_lat: float, n: int, z: int = 14) -> np.ndarray | None:
+    scale = (2 ** z) * 256.0
+    lats = np.linspace(max_lat, min_lat, n)
+    lngs = np.linspace(min_lng, max_lng, n)
+    lat_rads = np.radians(lats)
+    px = (lngs + 180.0) / 360.0 * scale
+    py = (1.0 - np.log(np.tan(lat_rads) + 1.0 / np.cos(lat_rads)) / math.pi) / 2.0 * scale
+
+    tx_min, tx_max = int(math.floor(px.min() / 256.0)), int(math.floor(px.max() / 256.0))
+    ty_min, ty_max = int(math.floor(py.min() / 256.0)), int(math.floor(py.max() / 256.0))
+    if (tx_max - tx_min + 1) * (ty_max - ty_min + 1) > 9:
+        return None
+
+    mosaic = np.zeros(((ty_max - ty_min + 1) * 256, (tx_max - tx_min + 1) * 256), dtype=np.float64)
+    for ty in range(ty_min, ty_max + 1):
+        for tx in range(tx_min, tx_max + 1):
+            tile = _fetch_terrarium_tile(z, tx, ty)
+            if tile is None:
+                return None
+            r0, c0 = (ty - ty_min) * 256, (tx - tx_min) * 256
+            mosaic[r0 : r0 + 256, c0 : c0 + 256] = tile
+
+    lx = np.clip(px - tx_min * 256.0, 0.0, mosaic.shape[1] - 1.001)
+    ly = np.clip(py - ty_min * 256.0, 0.0, mosaic.shape[0] - 1.001)
+    ix = np.floor(lx).astype(int)
+    iy = np.floor(ly).astype(int)
+    fx = (lx - ix)[None, :]
+    fy = (ly - iy)[:, None]
+
+    v00 = mosaic[np.ix_(iy, ix)]
+    v01 = mosaic[np.ix_(iy, ix + 1)]
+    v10 = mosaic[np.ix_(iy + 1, ix)]
+    v11 = mosaic[np.ix_(iy + 1, ix + 1)]
+    grid = (v00 * (1.0 - fx) + v01 * fx) * (1.0 - fy) + (v10 * (1.0 - fx) + v11 * fx) * fy
+    return grid if np.isfinite(grid).all() and (grid.max() - grid.min()) > 0.05 else None
+
+
 class CatchmentEngine:
     """Deterministic DuckDB + Pandas engine for screening susceptibility, NbS scenarios & site screening."""
 
@@ -1200,9 +1261,9 @@ class CatchmentEngine:
         n = int(min(64, max(24, grid_size)))
         center_lng = float(target["centroid_lng"])
         center_lat = float(target["centroid_lat"])
-        cell_size_m = round(960.0 / n, 1)  # ~960m x 960m local patch
-        half_lat = 0.00432  # ~480m
-        half_lng = 0.00492  # ~480m at 28.56N
+        cell_size_m = round(960.0 / n, 1)
+        half_lat = 480.0 / 111132.0
+        half_lng = 480.0 / (111320.0 * math.cos(math.radians(center_lat)))
         min_lng, max_lng = center_lng - half_lng, center_lng + half_lng
         min_lat, max_lat = center_lat - half_lat, center_lat + half_lat
 
@@ -1220,11 +1281,11 @@ class CatchmentEngine:
 
         elev_grid: np.ndarray | None = None
         imp_grid: np.ndarray | None = None
-        dem_source = "Parameterized Basin (30m Fallback)"
+        dem_source = "Parameterized Basin (Offline Fallback)"
         raw_dir = self.data_dir.parent / "raw"
         cfg = self._load_config(slug)
 
-        # 1. Sample real 30m DEM + 10m ESA WorldCover rasters if present
+        # 1a. Prefer local Copernicus/FABDEM 30m GeoTIFF + ESA WorldCover 10m GeoTIFF if present
         try:
             import rasterio
             from rasterio.enums import Resampling
@@ -1241,7 +1302,7 @@ class CatchmentEngine:
                     arr = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.bilinear).astype(np.float64)
                     if np.isfinite(arr).all() and (arr.max() - arr.min()) > 0.05:
                         elev_grid = arr
-                        dem_source = f"Copernicus/Local 30m DEM ({dem_path.name})"
+                        dem_source = f"Copernicus 30m DEM ({dem_path.name})"
 
             wc_candidates = [
                 raw_dir / cfg.get("rasters", {}).get("worldcover_filename", "worldcover_barapullah.tif"),
@@ -1252,7 +1313,6 @@ class CatchmentEngine:
                 with rasterio.open(wc_path) as src:
                     win = from_bounds(min_lng, min_lat, max_lng, max_lat, transform=src.transform)
                     wc = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.nearest)
-                    # ESA WorldCover: 50=Built-up(0.92), 60=Bare(0.55), 80=Water(0.95), veg/parks=0.14
                     mapped = np.full((n, n), 0.16, dtype=np.float64)
                     mapped[wc == 50] = 0.92
                     mapped[wc == 60] = 0.55
@@ -1261,13 +1321,19 @@ class CatchmentEngine:
         except Exception:
             pass
 
-        # 2. If DEM raster unavailable in runtime env, build smooth deterministic basin in true meters
-        yy, xx = np.mgrid[0:n, 0:n]
-        u = (xx - (n - 1) / 2.0) / (n / 2.0)
-        v = (yy - (n - 1) / 2.0) / (n / 2.0)
-        dist2 = u * u + v * v
-
+        # 1b. Fetch & decode REAL AWS Terrarium 30m DEM tiles (Zoom 14, true meters) if no local GeoTIFF
         if elev_grid is None:
+            terr = _sample_aws_terrarium_dem(min_lng, min_lat, max_lng, max_lat, n, z=14)
+            if terr is not None:
+                elev_grid = terr
+                dem_source = "AWS Terrarium 30m DEM (Live)"
+
+        # 2. Offline-only fallback if neither local GeoTIFF nor AWS Terrarium reachable
+        if elev_grid is None:
+            yy, xx = np.mgrid[0:n, 0:n]
+            u = (xx - (n - 1) / 2.0) / (n / 2.0)
+            v = (yy - (n - 1) / 2.0) / (n / 2.0)
+            dist2 = u * u + v * v
             if drain_coord:
                 dx_d = float(drain_coord[0]) - center_lng
                 dy_d = float(drain_coord[1]) - center_lat
@@ -1275,11 +1341,9 @@ class CatchmentEngine:
                 sx, sy = -(dx_d / norm), (dy_d / norm)
             else:
                 sx, sy = -0.7, -0.7
-            regional_slope = 1.4 * (u * sx + v * sy)
-            bowl = -(sink_m * 1.15) * np.exp(-dist2 * 3.8)
-            elev_grid = 216.0 + regional_slope + bowl
+            elev_grid = 216.0 + 1.4 * (u * sx + v * sy) - (sink_m * 1.15) * np.exp(-dist2 * 3.8)
 
-        # 3. Real spatial imperviousness (no synthetic sin*cos noise): zone baseline + rasterized OSM parks & zones
+        # 3. Spatial imperviousness from real zones + rasterized OSM parks (no synthetic sin*cos noise)
         if imp_grid is None:
             base_imp = min(0.95, max(0.15, imp_pct / 100.0))
             imp_grid = np.full((n, n), base_imp, dtype=np.float64)
@@ -1294,11 +1358,10 @@ class CatchmentEngine:
                 z_imp = min(0.96, max(0.15, float(zp.get("impervious_pct", imp_pct)) / 100.0))
                 r0, c0 = rc
                 rad = max(2, int(round(math.sqrt(max(0.5, float(zp.get("area_ha", 1.0))) * 10000.0 / math.pi) / cell_size_m)))
-                r_lo, r_hi = max(0, r0 - rad), min(n, r0 + rad + 1)
-                c_lo, c_hi = max(0, c0 - rad), min(n, c0 + rad + 1)
-                imp_grid[r_lo:r_hi, c_lo:c_hi] = 0.5 * imp_grid[r_lo:r_hi, c_lo:c_hi] + 0.5 * z_imp
+                imp_grid[max(0, r0 - rad) : min(n, r0 + rad + 1), max(0, c0 - rad) : min(n, c0 + rad + 1)] = (
+                    0.5 * imp_grid[max(0, r0 - rad) : min(n, r0 + rad + 1), max(0, c0 - rad) : min(n, c0 + rad + 1)] + 0.5 * z_imp
+                )
 
-        # Rasterize real OSM parks inside patch as permeable soil (0.12 impervious)
         parks_in_patch = 0
         for pf in self.get_parks_geojson(slug).features:
             geom = pf.get("geometry") or {}
@@ -1317,7 +1380,7 @@ class CatchmentEngine:
                     if _point_in_geom(lng_c, lat_r, geom):
                         imp_grid[rr, cc] = 0.12
 
-        # 4. Rasterize REAL OSM trunk drain polylines intersecting this 960m x 960m patch
+        # 4. Rasterize REAL OSM trunk drain polylines intersecting this patch
         drain_set: set[int] = set()
         for df in self.get_drains_geojson(slug).features:
             geom = df.get("geometry") or {}
@@ -1338,7 +1401,6 @@ class CatchmentEngine:
                             drain_set.add(rr * n + cc)
                             elev_grid[rr, cc] -= 0.35
 
-        # Fallback outfall only if no OSM trunk drain crosses the 960m patch
         if not drain_set:
             if drain_coord:
                 dlng, dlat = float(drain_coord[0]) - center_lng, float(drain_coord[1]) - center_lat
@@ -1352,7 +1414,7 @@ class CatchmentEngine:
                     drain_set.add(rr * n + cc)
                     elev_grid[rr, cc] -= 0.35
 
-        # 5. Rasterize REAL OSM underpass coordinates inside this patch
+        # 5. Rasterize REAL OSM underpasses inside this patch
         up_set: set[int] = set()
         for uf in self.get_underpasses_geojson(slug).features:
             _, uc = _geom_bbox_and_centroid(uf.get("geometry") or {})
