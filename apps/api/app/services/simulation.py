@@ -544,51 +544,36 @@ class CatchmentEngine:
                 return GeoJSONFeatureCollection(features=features)
         return GeoJSONFeatureCollection(features=[])
 
+    def _centroid_anchors(self, slug: str, layer: str, name_key: str, default_name: str, extra_fn=None) -> list[dict]:
+        out: list[dict] = []
+        for f in self._read_geojson_file(slug, layer).features:
+            props = f.get("properties", {}) or {}
+            _, centroid = _geom_bbox_and_centroid(f.get("geometry", {}))
+            item = {"coord": centroid, "name": str(props.get(name_key) or default_name)}
+            if extra_fn:
+                item.update(extra_fn(props))
+            out.append(item)
+        return out
+
     def _load_anchors(self, slug: str) -> tuple[list[dict], list[dict], list[dict]]:
         if slug not in self._drain_anchors_cache:
-            drains_fc = self.get_drains_geojson(slug)
             dpts: list[dict] = []
-            for f in drains_fc.features:
+            for f in self.get_drains_geojson(slug).features:
                 props = f.get("properties", {}) or {}
                 raw_name = props.get("name")
                 wtype = str(props.get("waterway") or "drain").title()
                 name = str(raw_name).strip() if raw_name and str(raw_name).lower() != "none" else f"Mapped {wtype} (OSM)"
                 pts = list(_iter_coords(f.get("geometry", {})))
-                step = max(1, len(pts) // 8)
-                for x, y in pts[::step]:
+                for x, y in pts[:: max(1, len(pts) // 8)]:
                     dpts.append({"coord": [round(float(x), 6), round(float(y), 6)], "name": name})
             self._drain_anchors_cache[slug] = dpts
-
         if slug not in self._park_anchors_cache:
-            parks_fc = self.get_parks_geojson(slug)
-            ppts: list[dict] = []
-            for f in parks_fc.features:
-                props = f.get("properties", {}) or {}
-                _, centroid = _geom_bbox_and_centroid(f.get("geometry", {}))
-                ppts.append({
-                    "coord": centroid,
-                    "name": str(props.get("park_name") or "Public Park"),
-                    "area_sqm": float(props.get("park_area_sqm") or 0.0),
-                })
-            self._park_anchors_cache[slug] = ppts
-
+            self._park_anchors_cache[slug] = self._centroid_anchors(
+                slug, "parks", "park_name", "Public Park", lambda p: {"area_sqm": float(p.get("park_area_sqm") or 0.0)}
+            )
         if slug not in self._underpass_anchors_cache:
-            up_fc = self.get_underpasses_geojson(slug)
-            upts: list[dict] = []
-            for f in up_fc.features:
-                props = f.get("properties", {}) or {}
-                _, centroid = _geom_bbox_and_centroid(f.get("geometry", {}))
-                upts.append({
-                    "coord": centroid,
-                    "name": str(props.get("name") or "Road Underpass Dip"),
-                })
-            self._underpass_anchors_cache[slug] = upts
-
-        return (
-            self._drain_anchors_cache[slug],
-            self._park_anchors_cache[slug],
-            self._underpass_anchors_cache[slug],
-        )
+            self._underpass_anchors_cache[slug] = self._centroid_anchors(slug, "underpasses", "name", "Road Underpass Dip")
+        return self._drain_anchors_cache[slug], self._park_anchors_cache[slug], self._underpass_anchors_cache[slug]
 
     def _load_catchment(self, slug: str) -> pd.DataFrame:
         slug = _validate_slug(slug)
