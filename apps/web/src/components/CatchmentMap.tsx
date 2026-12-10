@@ -77,6 +77,38 @@ function buildFlowBedsFC(paths: FlowPathItem[]): FeatureCollection<LineString> {
   };
 }
 
+function sampleSubPath(coords: [number, number][], tStart: number, tEnd: number): [number, number][] {
+  const n = coords.length;
+  if (n < 2) return coords;
+  const maxIdx = n - 1;
+  const interp = (t: number): [number, number] => {
+    const f = Math.max(0, Math.min(1, t)) * maxIdx;
+    const i = Math.min(maxIdx - 1, Math.floor(f));
+    const frac = f - i;
+    return [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * frac, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * frac];
+  };
+  const out: [number, number][] = [interp(tStart)];
+  for (let i = Math.ceil(tStart * maxIdx); i <= Math.floor(tEnd * maxIdx); i++) {
+    if (i > 0 && i < maxIdx) out.push(coords[i]);
+  }
+  out.push(interp(tEnd));
+  return out;
+}
+
+function buildFlowPulsesFC(paths: FlowPathItem[], phase: number): FeatureCollection<LineString> {
+  const features: Feature<LineString>[] = [];
+  for (let i = 0; i < paths.length; i++) {
+    const p = paths[i];
+    if (p.path.length < 2) continue;
+    const head = (phase + ((i * 0.371) % 1.0)) % 1.0;
+    const tail = Math.max(0, head - 0.22);
+    if (head - tail < 0.03) continue;
+    const seg = sampleSubPath(p.path, tail, head);
+    if (seg.length >= 2) features.push({ type: "Feature", geometry: { type: "LineString", coordinates: seg }, properties: { kind: p.kind } });
+  }
+  return { type: "FeatureCollection", features };
+}
+
 function buildSelectionOverlay(zone: ZoneProperties | null, stormProgress: number): { lines: FeatureCollection<LineString>; points: FeatureCollection<Point> } {
   if (!zone) return { lines: EMPTY_FC as FeatureCollection<LineString>, points: EMPTY_FC as FeatureCollection<Point> };
   const origin: [number, number] = [zone.centroid_lng, zone.centroid_lat];
@@ -193,7 +225,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-zones", (cur.zones ?? EMPTY_FC) as FeatureCollection],
       ["ds-drains", (cur.drains ?? EMPTY_FC) as FeatureCollection],
       ["ds-flow-beds", buildFlowBedsFC(cur.flowPaths)],
-      ["ds-flow-pulses", buildFlowBedsFC(cur.flowPaths)],
+      ["ds-flow-pulses", buildFlowPulsesFC(cur.flowPaths, 0)],
       ["ds-underpasses", (cur.underpasses ?? EMPTY_FC) as FeatureCollection],
       ["ds-incidents", (cur.incidents ?? EMPTY_FC) as FeatureCollection],
       ["ds-micro-drains", (cur.microDrains ?? EMPTY_FC) as FeatureCollection],
@@ -403,16 +435,27 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     for (const [id, vis] of Object.entries(visMap)) {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis ? "visible" : "none");
     }
+    const activeDepthExpr = ["*", ["coalesce", ["get", "est_ponding_cm"], 20], stormProgress];
+    const onsetThreshold = 10 + (1 - stormProgress) * 42;
+    const stormFilter: maplibregl.FilterSpecification | null =
+      stormMinute >= 59 ? null : [">=", ["coalesce", ["get", "est_ponding_cm"], 0], onsetThreshold];
+
     if (map.getLayer("ds-zones-fill")) {
-      map.setPaintProperty("ds-zones-fill", "fill-opacity", Math.max(0.18, Math.min(0.75, contourOpacity * (0.35 + 0.55 * stormProgress))));
+      map.setFilter("ds-zones-fill", stormFilter);
+      map.setPaintProperty("ds-zones-fill", "fill-color", [
+        "interpolate", ["linear"], activeDepthExpr,
+        8, "#0d9488", 24, "#1d4ed8", 48, "#d97706", 74, "#e11d48",
+      ]);
+      map.setPaintProperty("ds-zones-fill", "fill-opacity", Math.max(0.18, Math.min(0.72, contourOpacity * 0.72)));
     }
     if (map.getLayer("ds-zones-feather")) {
-      map.setPaintProperty("ds-zones-feather", "line-opacity", Math.max(0.15, Math.min(0.65, contourOpacity * (0.3 + 0.5 * stormProgress))));
+      map.setFilter("ds-zones-feather", stormFilter);
+      map.setPaintProperty("ds-zones-feather", "line-opacity", Math.max(0.2, Math.min(0.8, contourOpacity * 0.85)));
     }
     if (map.getLayer("ds-zones-selected-outline")) {
       map.setFilter("ds-zones-selected-outline", ["==", ["get", "zone_id"], selectedZoneId ?? "__none__"]);
     }
-  }, [styleVersion, is3D, displayMode, basemap, showDrains, showParks, showIncidents, showUnderpasses, showMicroDrains, showFlow, contourOpacity, stormProgress, selectedZoneId]);
+  }, [styleVersion, is3D, displayMode, basemap, showDrains, showParks, showIncidents, showUnderpasses, showMicroDrains, showFlow, contourOpacity, stormProgress, stormMinute, selectedZoneId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -425,7 +468,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-incidents", (incidents ?? EMPTY_FC) as FeatureCollection],
       ["ds-micro-drains", (microDrains ?? EMPTY_FC) as FeatureCollection],
       ["ds-flow-beds", buildFlowBedsFC(flowPaths)],
-      ["ds-flow-pulses", buildFlowBedsFC(flowPaths)],
+      ["ds-flow-pulses", buildFlowPulsesFC(flowPaths, 0)],
     ];
     for (const [id, data] of updates) (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
   }, [styleVersion, zones, drains, parks, underpasses, incidents, microDrains, flowPaths]);
@@ -441,15 +484,16 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !showFlow || flowPaths.length === 0 || styleVersion === 0) return;
-    const steps: [number, number][] = [[1.6, 1.4], [1.2, 1.8], [0.8, 2.2], [1.4, 1.6]];
-    let i = 0;
+    let phase = 0;
     const timer = window.setInterval(() => {
-      if (!map.getLayer("ds-flow-pulses-core")) return;
-      i = (i + 1) % steps.length;
-      try { map.setPaintProperty("ds-flow-pulses-core", "line-dasharray", steps[i]); } catch {}
-    }, 160);
+      if (document.hidden) return;
+      const src = map.getSource("ds-flow-pulses") as GeoJSONSource | undefined;
+      if (!src) return;
+      phase = (phase + 0.032) % 1.0;
+      src.setData(buildFlowPulsesFC(flowPaths, phase));
+    }, 100);
     return () => window.clearInterval(timer);
-  }, [styleVersion, showFlow, flowPaths.length]);
+  }, [styleVersion, showFlow, flowPaths]);
 
   useEffect(() => {
     const map = mapRef.current;

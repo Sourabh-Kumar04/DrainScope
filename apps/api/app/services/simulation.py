@@ -1200,102 +1200,181 @@ class CatchmentEngine:
         n = int(min(64, max(24, grid_size)))
         center_lng = float(target["centroid_lng"])
         center_lat = float(target["centroid_lat"])
-        cell_size_m = round(960.0 / n, 1)  # ~960m x 960m local sandbox patch
-        sink_m = max(0.45, float(target.get("sink_max_m", 0.8)))
+        cell_size_m = round(960.0 / n, 1)  # ~960m x 960m local patch
+        half_lat = 0.00432  # ~480m
+        half_lng = 0.00492  # ~480m at 28.56N
+        min_lng, max_lng = center_lng - half_lng, center_lng + half_lng
+        min_lat, max_lat = center_lat - half_lat, center_lat + half_lat
+
+        def to_rc(lng: float, lat: float) -> tuple[int, int] | None:
+            if not (min_lng <= lng <= max_lng and min_lat <= lat <= max_lat):
+                return None
+            c = int(round((lng - min_lng) / (max_lng - min_lng) * (n - 1)))
+            r = int(round((max_lat - lat) / (max_lat - min_lat) * (n - 1)))
+            return (max(0, min(n - 1, r)), max(0, min(n - 1, c)))
+
+        sink_m = max(0.35, float(target.get("sink_max_m", 0.7)))
         imp_pct = float(target.get("impervious_pct", 75.0))
         underpass = bool(target.get("underpass_trap", False))
         drain_coord = target.get("nearest_drain_coord")
 
         elev_grid: np.ndarray | None = None
-        dem_source = "Zone-Parameterized Micro-Terrain (30m Screening)"
+        imp_grid: np.ndarray | None = None
+        dem_source = "Parameterized Basin (30m Fallback)"
+        raw_dir = self.data_dir.parent / "raw"
+        cfg = self._load_config(slug)
 
-        # Attempt real DEM sampling if rasterio + local DEM raster are available
+        # 1. Sample real 30m DEM + 10m ESA WorldCover rasters if present
         try:
             import rasterio
             from rasterio.enums import Resampling
             from rasterio.windows import from_bounds
 
-            raw_dir = self.data_dir.parent / "raw"
-            cfg = self._load_config(slug)
             dem_candidates = [
                 raw_dir / cfg.get("rasters", {}).get("dem_filename", "copernicus_barapullah.tif"),
                 raw_dir / cfg.get("rasters", {}).get("dem_fallback_filename", "fabdem_barapullah.tif"),
             ]
             dem_path = next((p for p in dem_candidates if p.exists()), None)
             if dem_path is not None:
-                half_deg_lat = 0.0043  # ~480m
-                half_deg_lng = 0.0049
                 with rasterio.open(dem_path) as src:
-                    win = from_bounds(
-                        center_lng - half_deg_lng,
-                        center_lat - half_deg_lat,
-                        center_lng + half_deg_lng,
-                        center_lat + half_deg_lat,
-                        transform=src.transform,
-                    )
+                    win = from_bounds(min_lng, min_lat, max_lng, max_lat, transform=src.transform)
                     arr = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.bilinear).astype(np.float64)
                     if np.isfinite(arr).all() and (arr.max() - arr.min()) > 0.05:
                         elev_grid = arr
-                        dem_source = f"Real 30m DEM ({dem_path.name})"
-        except Exception:
-            elev_grid = None
+                        dem_source = f"Copernicus/Local 30m DEM ({dem_path.name})"
 
-        # Deterministic topographic basin seeded by the zone's real telemetry if DEM raster unavailable in API env
+            wc_candidates = [
+                raw_dir / cfg.get("rasters", {}).get("worldcover_filename", "worldcover_barapullah.tif"),
+                raw_dir / "esa_worldcover_barapullah.tif",
+            ]
+            wc_path = next((p for p in wc_candidates if p.exists()), None)
+            if wc_path is not None:
+                with rasterio.open(wc_path) as src:
+                    win = from_bounds(min_lng, min_lat, max_lng, max_lat, transform=src.transform)
+                    wc = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.nearest)
+                    # ESA WorldCover: 50=Built-up(0.92), 60=Bare(0.55), 80=Water(0.95), veg/parks=0.14
+                    mapped = np.full((n, n), 0.16, dtype=np.float64)
+                    mapped[wc == 50] = 0.92
+                    mapped[wc == 60] = 0.55
+                    mapped[wc == 80] = 0.95
+                    imp_grid = mapped
+        except Exception:
+            pass
+
+        # 2. If DEM raster unavailable in runtime env, build smooth deterministic basin in true meters
         yy, xx = np.mgrid[0:n, 0:n]
-        u = (xx - (n - 1) / 2.0) / (n / 2.0)  # -1..1
-        v = (yy - (n - 1) / 2.0) / (n / 2.0)  # -1..1
+        u = (xx - (n - 1) / 2.0) / (n / 2.0)
+        v = (yy - (n - 1) / 2.0) / (n / 2.0)
         dist2 = u * u + v * v
 
         if elev_grid is None:
-            seed = sum(ord(ch) for ch in zone_id)
-            ang = (seed % 360) * math.pi / 180.0
-            # Regional slope + central pooling depression + subtle road corridor
-            regional_slope = 1.8 * (u * math.cos(ang) + v * math.sin(ang))
-            bowl = -(sink_m * 1.35 + (1.2 if underpass else 0.0)) * np.exp(-dist2 * 3.2)
-            undulation = 0.35 * np.sin(u * 4.2 + seed) * np.cos(v * 3.8)
-            road_trough = -0.45 * np.exp(-((v - 0.15 * u) ** 2) * 28.0)
-            elev_grid = 216.0 + regional_slope + bowl + undulation + road_trough
-        else:
-            # Reinforce underpass dip if OSM layer=-1 is present (since 30m DSM smooths narrow underpasses)
-            if underpass:
-                elev_grid = elev_grid - 1.4 * np.exp(-dist2 * 14.0)
+            if drain_coord:
+                dx_d = float(drain_coord[0]) - center_lng
+                dy_d = float(drain_coord[1]) - center_lat
+                norm = math.hypot(dx_d, dy_d) or 1.0
+                sx, sy = -(dx_d / norm), (dy_d / norm)
+            else:
+                sx, sy = -0.7, -0.7
+            regional_slope = 1.4 * (u * sx + v * sy)
+            bowl = -(sink_m * 1.15) * np.exp(-dist2 * 3.8)
+            elev_grid = 216.0 + regional_slope + bowl
 
-        # Normalize to relative elevation above lowest point for clean 3D rendering
-        min_e = float(np.min(elev_grid))
-        max_e = float(np.max(elev_grid))
+        # 3. Real spatial imperviousness (no synthetic sin*cos noise): zone baseline + rasterized OSM parks & zones
+        if imp_grid is None:
+            base_imp = min(0.95, max(0.15, imp_pct / 100.0))
+            imp_grid = np.full((n, n), base_imp, dtype=np.float64)
+            for zf in self._load_zones(slug):
+                zp = zf.get("properties") or {}
+                zc = zp.get("_centroid")
+                if not zc:
+                    continue
+                rc = to_rc(float(zc[0]), float(zc[1]))
+                if rc is None:
+                    continue
+                z_imp = min(0.96, max(0.15, float(zp.get("impervious_pct", imp_pct)) / 100.0))
+                r0, c0 = rc
+                rad = max(2, int(round(math.sqrt(max(0.5, float(zp.get("area_ha", 1.0))) * 10000.0 / math.pi) / cell_size_m)))
+                r_lo, r_hi = max(0, r0 - rad), min(n, r0 + rad + 1)
+                c_lo, c_hi = max(0, c0 - rad), min(n, c0 + rad + 1)
+                imp_grid[r_lo:r_hi, c_lo:c_hi] = 0.5 * imp_grid[r_lo:r_hi, c_lo:c_hi] + 0.5 * z_imp
 
-        # Imperviousness mask (0..1): higher near urban core, lower near parks
-        rng = np.random.default_rng(sum(ord(c) for c in zone_id) + 42)
-        base_imp = min(0.95, max(0.15, imp_pct / 100.0))
-        imp_grid = np.clip(base_imp + 0.14 * np.sin(u * 5.0) * np.cos(v * 5.0) + rng.normal(0, 0.06, (n, n)), 0.05, 0.98)
+        # Rasterize real OSM parks inside patch as permeable soil (0.12 impervious)
+        parks_in_patch = 0
+        for pf in self.get_parks_geojson(slug).features:
+            geom = pf.get("geometry") or {}
+            bb, _ = _geom_bbox_and_centroid(geom)
+            if bb[2] < min_lng or bb[0] > max_lng or bb[3] < min_lat or bb[1] > max_lat:
+                continue
+            parks_in_patch += 1
+            c_lo = max(0, int(math.floor((bb[0] - min_lng) / (max_lng - min_lng) * (n - 1))))
+            c_hi = min(n - 1, int(math.ceil((bb[2] - min_lng) / (max_lng - min_lng) * (n - 1))))
+            r_lo = max(0, int(math.floor((max_lat - bb[3]) / (max_lat - min_lat) * (n - 1))))
+            r_hi = min(n - 1, int(math.ceil((max_lat - bb[1]) / (max_lat - min_lat) * (n - 1))))
+            for rr in range(r_lo, r_hi + 1):
+                lat_r = max_lat - (rr / (n - 1)) * (max_lat - min_lat)
+                for cc in range(c_lo, c_hi + 1):
+                    lng_c = min_lng + (cc / (n - 1)) * (max_lng - min_lng)
+                    if _point_in_geom(lng_c, lat_r, geom):
+                        imp_grid[rr, cc] = 0.12
 
-        # Locate drain outlet cells on the patch boundary/direction toward nearest OSM trunk drain
-        drain_cells: list[int] = []
-        if drain_coord:
-            dlng = float(drain_coord[0]) - center_lng
-            dlat = float(drain_coord[1]) - center_lat
-            norm = math.hypot(dlng, dlat) or 1.0
-            dc = int(round((n - 1) / 2.0 + (dlng / norm) * (n * 0.40)))
-            dr = int(round((n - 1) / 2.0 - (dlat / norm) * (n * 0.40)))
-        else:
-            dc, dr = n - 4, n - 4
-        dc = max(2, min(n - 3, dc))
-        dr = max(2, min(n - 3, dr))
-        for rr in range(dr - 1, dr + 2):
-            for cc in range(dc - 1, dc + 2):
-                drain_cells.append(int(rr * n + cc))
-                # Carve slight drain channel at outlet
-                elev_grid[rr, cc] = min(elev_grid[rr, cc], min_e + 0.15)
+        # 4. Rasterize REAL OSM trunk drain polylines intersecting this 960m x 960m patch
+        drain_set: set[int] = set()
+        for df in self.get_drains_geojson(slug).features:
+            geom = df.get("geometry") or {}
+            gtype = geom.get("type")
+            lines = [geom.get("coordinates", [])] if gtype == "LineString" else (geom.get("coordinates", []) if gtype == "MultiLineString" else [])
+            for line in lines:
+                for i in range(len(line) - 1):
+                    x0, y0 = float(line[i][0]), float(line[i][1])
+                    x1, y1 = float(line[i + 1][0]), float(line[i + 1][1])
+                    if max(x0, x1) < min_lng or min(x0, x1) > max_lng or max(y0, y1) < min_lat or min(y0, y1) > max_lat:
+                        continue
+                    steps = max(2, int(math.ceil(max(abs(x1 - x0) / (max_lng - min_lng), abs(y1 - y0) / (max_lat - min_lat)) * n * 1.5)))
+                    for s in range(steps + 1):
+                        t = s / steps
+                        rc = to_rc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+                        if rc is not None:
+                            rr, cc = rc
+                            drain_set.add(rr * n + cc)
+                            elev_grid[rr, cc] -= 0.35
 
-        min_e = float(np.min(elev_grid))
-        max_e = float(np.max(elev_grid))
+        # Fallback outfall only if no OSM trunk drain crosses the 960m patch
+        if not drain_set:
+            if drain_coord:
+                dlng, dlat = float(drain_coord[0]) - center_lng, float(drain_coord[1]) - center_lat
+                norm = math.hypot(dlng, dlat) or 1.0
+                dc = max(2, min(n - 3, int(round((n - 1) / 2.0 + (dlng / norm) * (n * 0.42)))))
+                dr = max(2, min(n - 3, int(round((n - 1) / 2.0 - (dlat / norm) * (n * 0.42)))))
+            else:
+                dc, dr = n - 4, n - 4
+            for rr in range(dr - 1, dr + 2):
+                for cc in range(dc - 1, dc + 2):
+                    drain_set.add(rr * n + cc)
+                    elev_grid[rr, cc] -= 0.35
 
-        underpass_cells: list[int] = []
-        if underpass:
+        # 5. Rasterize REAL OSM underpass coordinates inside this patch
+        up_set: set[int] = set()
+        for uf in self.get_underpasses_geojson(slug).features:
+            _, uc = _geom_bbox_and_centroid(uf.get("geometry") or {})
+            rc = to_rc(float(uc[0]), float(uc[1]))
+            if rc is not None:
+                r0, c0 = rc
+                for dr in range(-1, 2):
+                    for dc in range(-1, 2):
+                        rr, cc = r0 + dr, c0 + dc
+                        if 0 <= rr < n and 0 <= cc < n:
+                            up_set.add(rr * n + cc)
+                            elev_grid[rr, cc] -= 0.95 if (dr == 0 and dc == 0) else 0.55
+        if underpass and not up_set:
             c0 = n // 2
-            for rr in range(c0 - 2, c0 + 2):
-                for cc in range(c0 - 2, c0 + 2):
-                    underpass_cells.append(int(rr * n + cc))
+            for rr in range(c0 - 1, c0 + 2):
+                for cc in range(c0 - 1, c0 + 2):
+                    up_set.add(rr * n + cc)
+                    elev_grid[rr, cc] -= 0.85
+
+        min_e = float(np.min(elev_grid))
+        max_e = float(np.max(elev_grid))
+        source_tag = f"{dem_source} + OSM Drains ({len(drain_set)} cells)" + (f" + {parks_in_patch} Parks" if parks_in_patch else "")
 
         return TerrainPatchResponse(
             catchment_slug=slug,
@@ -1308,13 +1387,13 @@ class CatchmentEngine:
             max_elev_m=round(max_e, 2),
             elevations=[round(float(v), 3) for v in elev_grid.ravel()],
             impervious_mask=[round(float(v), 3) for v in imp_grid.ravel()],
-            drain_cells=drain_cells,
-            underpass_cells=underpass_cells,
+            drain_cells=sorted(drain_set),
+            underpass_cells=sorted(up_set),
             sink_max_m=round(sink_m, 2),
             impervious_pct=round(imp_pct, 1),
             est_ponding_cm=int(target.get("est_ponding_cm", 25)),
             nearest_drain_name=str(target.get("nearest_drain_name", "Mapped Trunk Drain (OSM)")),
-            dem_source=dem_source,
+            dem_source=source_tag,
         )
 
     def generate_zone_brief(self, slug: str, zone_id: str, req: ZoneBriefRequest) -> ZoneBriefResponse:
