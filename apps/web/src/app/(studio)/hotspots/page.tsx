@@ -122,7 +122,7 @@ function HotspotsRegisterPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#22C5E5]">
-            Triage &amp; Export Register
+            Priority Zones
           </p>
           <h1 className="mt-1 text-2xl font-bold text-white">Barapullah Waterlogging Hotspots</h1>
           <p className="mt-1 text-xs text-slate-400">
@@ -222,7 +222,7 @@ function HotspotsRegisterPage() {
               <th className="px-3 py-3">Tier</th>
               <th className="px-3 py-3">
                 <button onClick={() => toggleSort("ips_score")} className="inline-flex items-center gap-1 hover:text-white">
-                  Fix First <ArrowUpDown className="h-3 w-3" />
+                  Priority <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3">
@@ -237,12 +237,12 @@ function HotspotsRegisterPage() {
               </th>
               <th className="px-3 py-3">
                 <button onClick={() => toggleSort("nearest_drain_m")} className="inline-flex items-center gap-1 hover:text-white">
-                  OSM Trunk Drain <ArrowUpDown className="h-3 w-3" />
+                  Main Drain <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-3 py-3">
                 <button onClick={() => toggleSort("park_offset_pct")} className="inline-flex items-center gap-1 hover:text-white">
-                  NbS Park Relief <ArrowUpDown className="h-3 w-3" />
+                  Park Relief <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th className="px-4 py-3 text-right">Action</th>
@@ -286,7 +286,7 @@ function HotspotsRegisterPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link
-                      href={`/workspace?zone=${encodeURIComponent(z.zone_id)}&rain=${rain}&yr=${yr}`}
+                      href={`/map?zone=${encodeURIComponent(z.zone_id)}&rain=${rain}&yr=${yr}`}
                       className="inline-flex items-center gap-1 rounded-full border border-[#22C5E5]/40 bg-[#22C5E5]/10 px-3 py-1 text-[11px] font-semibold text-[#67E8F9] transition hover:bg-[#22C5E5]/25"
                     >
                       Inspect

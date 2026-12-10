@@ -42,7 +42,7 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
           >
             <div className="flex items-center gap-2 font-bold text-white">
               <ShieldAlert className={`h-4 w-4 ${validation?.validated ? "text-emerald-300" : "text-amber-300"}`} />
-              <span>{validation?.status_label || "Unvalidated Screening Susceptibility"}</span>
+              <span>{validation?.status_label || "Unvalidated Screening Flood Risk"}</span>
             </div>
             <p className="mt-1 text-[11px] text-slate-300">{validation?.notes}</p>
             {validation?.validated && (
@@ -56,7 +56,7 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
                   <strong className="text-emerald-300">{validation.pr_auc}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400">Top-10% Lift:</span>{" "}
+                  <span className="text-slate-400">Top 10% Gain:</span>{" "}
                   <strong className="text-emerald-300">{validation.lift_top_10_pct}x</strong>
                 </div>
                 <div>

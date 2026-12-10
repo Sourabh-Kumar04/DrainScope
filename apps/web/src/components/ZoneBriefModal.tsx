@@ -171,7 +171,7 @@ export default function ZoneBriefModal({
                   DrainScope · Barapullah Sub-Catchment · South Delhi
                 </p>
                 <h2 className="mt-1 font-mono text-xl font-bold text-white print:text-black">
-                  {brief.zone_id} — {brief.risk_tier} Flood Susceptibility
+                  {brief.zone_id} — {brief.risk_tier} Flood Flood Risk
                 </h2>
                 <p className="mt-0.5 text-xs font-medium text-[#22C5E5] print:text-sky-700">
                   {brief.headline} · Scenario: {brief.scenario_label}

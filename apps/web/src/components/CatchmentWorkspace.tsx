@@ -201,7 +201,7 @@ export default function CatchmentWorkspace() {
     qs.set("nbs", String(nbsPct));
     if (parkDetention) qs.set("park", "1");
     if (selectedZoneId) qs.set("zone", selectedZoneId);
-    const relativeUrl = `/workspace?${qs.toString()}`;
+    const relativeUrl = `/map?${qs.toString()}`;
     const fullUrl = `${window.location.origin}${relativeUrl}`;
     try {
       window.history.replaceState(null, "", relativeUrl);

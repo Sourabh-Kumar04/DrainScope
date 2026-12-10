@@ -61,13 +61,13 @@ export default function HexInspector({
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
-    <aside className="absolute bottom-0 right-0 top-12 z-20 flex w-[320px] xl:w-[380px] flex-col border-l border-[#263445] bg-[#111925] text-[#E5E7EB] shadow-xl">
+    <aside className="absolute bottom-0 right-0 top-12 z-20 flex w-[320px] xl:w-[368px] flex-col border-l border-white/[0.08] bg-[#0B111B]/92 text-slate-100 shadow-2xl backdrop-blur-xl">
       {/* 1. Zone Overview Header */}
       <div className="shrink-0 border-b border-[#263445] bg-[#0B1018] px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
-              Selected Risk Zone
+              Zone Snapshot
             </p>
             <div className="mt-1 flex items-center gap-2">
               <h2 className="font-mono text-base font-bold text-white">{zone.zone_id}</h2>
@@ -119,7 +119,7 @@ export default function HexInspector({
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto divide-y divide-[#263445]">
-        {/* 2. Hydrological Analysis */}
+        {/* 2. Flood Metrics */}
         <section className="p-4">
           <button
             onClick={() => toggle("hydro")}
@@ -127,7 +127,7 @@ export default function HexInspector({
           >
             <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB]">
               <Droplets className="h-3.5 w-3.5 text-[#22C5E5]" />
-              Hydrological Analysis
+              Flood Metrics
             </span>
             <div className="flex items-center gap-2">
               <span className="rounded bg-[#151D29] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#94A3B8]">
@@ -141,11 +141,11 @@ export default function HexInspector({
             <div className="mt-3 space-y-2.5">
               <div className="grid grid-cols-3 gap-2 rounded-md border border-[#263445] bg-[#151D29] p-2.5 font-mono tabular-nums">
                 <div>
-                  <p className="font-sans text-[10px] text-[#94A3B8]">Screening Depth</p>
+                  <p className="font-sans text-[10px] text-[#94A3B8]">Est. Depth</p>
                   <p className="mt-0.5 text-sm font-bold text-white">~{zone.est_ponding_cm} cm</p>
                 </div>
                 <div>
-                  <p className="font-sans text-[10px] text-[#94A3B8]">Runoff Vol.</p>
+                  <p className="font-sans text-[10px] text-[#94A3B8]">1-Hr Runoff</p>
                   <p className="mt-0.5 text-sm font-bold text-white">{zone.runoff_volume_kl} KL</p>
                 </div>
                 <div>
@@ -176,14 +176,14 @@ export default function HexInspector({
           )}
         </section>
 
-        {/* 3. Contributing Factors */}
+        {/* 3. Why It Floods */}
         <section className="p-4">
           <button
             onClick={() => toggle("factors")}
             className="flex w-full items-center justify-between text-left"
           >
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB]">
-              Contributing Factors
+              Why It Floods
             </span>
             {openSections.factors ? <ChevronDown className="h-3.5 w-3.5 text-[#94A3B8]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8]" />}
           </button>
@@ -208,14 +208,14 @@ export default function HexInspector({
           )}
         </section>
 
-        {/* 4. Drainage Infrastructure */}
+        {/* 4. Nearby Infrastructure */}
         <section className="p-4">
           <button
             onClick={() => toggle("infra")}
             className="flex w-full items-center justify-between text-left"
           >
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB]">
-              Drainage Infrastructure
+              Nearby Infrastructure
             </span>
             <div className="flex items-center gap-2">
               <span className="rounded bg-[#151D29] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#22C5E5]">
@@ -236,7 +236,7 @@ export default function HexInspector({
                 </div>
                 <p className="mt-0.5 font-medium text-[#E5E7EB]">{zone.nearest_drain_name}</p>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-[#94A3B8]">
-                  OSM primarily maps major trunk drains/nallahs; absence in OSM does not establish absence of local roadside storm grates.
+                  Covers major mapped drains; check local kerbside grates on-site.
                 </p>
               </div>
 
@@ -277,7 +277,7 @@ export default function HexInspector({
           >
             <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#22C5E5]" />
-              Evidence &amp; Confidence
+              Data Provenance
             </span>
             {openSections.evidence ? <ChevronDown className="h-3.5 w-3.5 text-[#94A3B8]" /> : <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8]" />}
           </button>
@@ -334,8 +334,8 @@ export default function HexInspector({
                 }`}
               >
                 {zoneOnlyFix
-                  ? `Isolating NbS Intervention to ${zone.zone_id} (Active)`
-                  : `Test Localized NbS Intervention on ${zone.zone_id}`}
+                  ? `Local Green Relief Active on ${zone.zone_id} (Active)`
+                  : `Test Green Relief on ${zone.zone_id}`}
               </button>
             </div>
           )}

@@ -129,30 +129,27 @@ export default function TopBar({
   }, [q]);
 
   return (
-    <header className="absolute inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-[#263445] bg-[#0B1018] px-4">
+    <header className="absolute inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-white/[0.08] bg-[#06090F]/82 px-4 backdrop-blur-xl">
       {/* Left: Brand & Catchment Context */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold tracking-[0.12em] text-[#E5E7EB]">DRAINSCOPE</span>
           <span className="text-[#263445]">/</span>
           <span className="hidden truncate text-xs font-medium text-[#94A3B8] xl:inline">
-            Barapullah Sub-Catchment · South Delhi
+            South Delhi · Barapullah
           </span>
           <span className="truncate text-xs font-medium text-[#94A3B8] xl:hidden">
             Barapullah
           </span>
         </div>
-        <span className="hidden items-center gap-1.5 rounded border border-[#263445] bg-[#151D29] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8] lg:inline-flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          30m DEM · Open Data
-        </span>
+
         {selectedZoneId && (
           <button
             onClick={onBackToBasin}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[#263445] bg-[#151D29] px-2 py-1 text-[11px] font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] hover:text-[#22C5E5]"
           >
             <ArrowLeft className="h-3 w-3" />
-            Basin View
+            Reset View
           </button>
         )}
       </div>
@@ -172,7 +169,7 @@ export default function TopBar({
               setQuery(e.target.value);
               setJumpOpen(true);
             }}
-            placeholder="Search zone ID, drain, or landmark..."
+            placeholder="Jump to zone or landmark…"
             className="w-full bg-transparent text-xs text-[#E5E7EB] placeholder-[#64748B] outline-none"
           />
           <button
@@ -297,7 +294,7 @@ export default function TopBar({
           className="hidden items-center gap-1.5 rounded-md border border-[#263445] bg-[#151D29] px-2.5 py-1 text-[11px] font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] hover:text-[#22C5E5] sm:flex"
         >
           <Eye className="h-3.5 w-3.5" />
-          Street 3D
+          Street
         </button>
 
         <button
@@ -306,7 +303,7 @@ export default function TopBar({
           className="hidden items-center gap-1.5 rounded-md border border-[#263445] bg-[#151D29] px-2.5 py-1 text-[11px] font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] hover:text-[#22C5E5] lg:flex"
         >
           <Waves className="h-3.5 w-3.5" />
-          Fluid Sim
+          3D Flow
         </button>
 
         <div className="mx-0.5 h-4 w-px bg-[#263445]" />
@@ -355,7 +352,7 @@ export default function TopBar({
                     metric === "ips_score" ? "bg-[#151D29] text-[#22C5E5]" : "text-[#94A3B8] hover:text-[#E5E7EB]"
                   }`}
                 >
-                  Fix First (IPS)
+                  Fix Priority
                 </button>
                 <button
                   onClick={() => onMetricChange("wsi_score")}
@@ -363,7 +360,7 @@ export default function TopBar({
                     metric === "wsi_score" ? "bg-[#151D29] text-[#22C5E5]" : "text-[#94A3B8] hover:text-[#E5E7EB]"
                   }`}
                 >
-                  Susceptibility
+                  Flood Risk
                 </button>
               </div>
             </div>
@@ -387,7 +384,7 @@ export default function TopBar({
                       displayMode === "h3" ? "bg-[#151D29] text-[#E5E7EB]" : "text-[#94A3B8]"
                     }`}
                   >
-                    H3 Grid
+                    Grid Cells
                   </button>
                 </div>
               </div>
@@ -435,17 +432,17 @@ export default function TopBar({
             <div className="space-y-1.5 border-t border-[#263445] pt-2.5 text-xs">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">Overlays</p>
               {[
-                { label: "OSM Trunk Drains", active: showDrains, onClick: onToggleDrains, dot: "bg-[#22C5E5]" },
+                { label: "Main Drains", active: showDrains, onClick: onToggleDrains, dot: "bg-[#22C5E5]" },
                 {
-                  label: `Street-Mapped Inlets (${microDrainCount})`,
+                  label: `Street Drains (${microDrainCount})`,
                   active: showMicroDrains,
                   onClick: onToggleMicroDrains,
                   dot: "bg-emerald-400",
                   hidden: !onToggleMicroDrains || microDrainCount === 0,
                 },
-                { label: "Parks & NbS Detention", active: showParks, onClick: onToggleParks, dot: "bg-emerald-500" },
+                { label: "Park Relief Zones", active: showParks, onClick: onToggleParks, dot: "bg-emerald-500" },
                 {
-                  label: `Historical Incidents (${incidentCount})`,
+                  label: `Past Flood Reports (${incidentCount})`,
                   active: showIncidents,
                   onClick: onToggleIncidents,
                   dot: "bg-[#FBBF24]",

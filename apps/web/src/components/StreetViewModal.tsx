@@ -373,7 +373,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           {activeTab === "live_flood" && (
             <button onClick={() => setNbsEnabled((v) => !v)} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${nbsEnabled ? "border-[#22C5E5]/60 bg-[#22C5E5]/15 text-[#67E8F9]" : "border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/10"}`}>
               <Trees className="h-3.5 w-3.5" />
-              {nbsEnabled ? "NbS Bio-Retention Active (-48% depth)" : "Test NbS Bio-Retention Relief"}
+              {nbsEnabled ? "Green & Park Relief Active (-48% depth)" : "Test Green & Park Relief"}
             </button>
           )}
         </div>

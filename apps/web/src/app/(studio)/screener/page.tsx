@@ -129,9 +129,9 @@ function SiteScreenerPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-300">
-            Property &amp; Portfolio Flood Screening
+            Address &amp; Portfolio Check
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-white">Site &amp; Portfolio Screener</h1>
+          <h1 className="mt-1 text-2xl font-bold text-white">Site Flood Check</h1>
           <p className="mt-1 text-xs text-slate-400">
             Screen up to 100 Barapullah coordinates at once for 0–100 flood susceptibility, Rain-to-Flood thresholds, and nearest drainage/NbS access.
           </p>
@@ -284,7 +284,7 @@ function SiteScreenerPage() {
                   <th className="px-3 py-3">Depth</th>
                   <th className="px-3 py-3">Floods At</th>
                   <th className="px-3 py-3">Top Driver</th>
-                  <th className="px-3 py-3">OSM Trunk Drain</th>
+                  <th className="px-3 py-3">Main Drain</th>
                   <th className="px-4 py-3 text-right">Map</th>
                 </tr>
               </thead>
@@ -316,7 +316,7 @@ function SiteScreenerPage() {
                     <td className="px-4 py-3 text-right">
                       {s.matched_zone_id ? (
                         <Link
-                          href={`/workspace?zone=${encodeURIComponent(s.matched_zone_id)}&rain=${rain}&yr=${yr}`}
+                          href={`/map?zone=${encodeURIComponent(s.matched_zone_id)}&rain=${rain}&yr=${yr}`}
                           className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-400/20"
                         >
                           {s.matched_zone_id}

@@ -358,7 +358,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-white">
-                  3D Shallow-Water Flow Sandbox · <span className="font-mono text-[#22C5E5]">{zone.zone_id}</span>
+                  3D Runoff & Ponding Sim · <span className="font-mono text-[#22C5E5]">{zone.zone_id}</span>
                 </h2>
                 <span className="rounded-full bg-cyan-400/15 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
                   {patch ? `${patch.grid_size}×${patch.grid_size} Illustrative 1-Hr Flow` : "Loading DEM…"}

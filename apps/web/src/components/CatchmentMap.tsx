@@ -212,18 +212,18 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     addSafe({ id: "ds-parks-outline", type: "line", source: "ds-parks", paint: { "line-color": "#34d399", "line-width": 1.1, "line-opacity": 0.55 } }, firstSymbolId);
     addSafe({
       id: "ds-zones-fill", type: "fill", source: "ds-zones",
-      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 10, "#38bdf8", 30, "#0284c7", 55, "#2563eb", 80, "#e11d48"], "fill-opacity": 0.56 },
+      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 12, "#0d9488", 28, "#1d4ed8", 52, "#d97706", 78, "#e11d48"], "fill-opacity": 0.42 },
     }, firstSymbolId);
     addSafe({
       id: "ds-zones-feather", type: "line", source: "ds-zones",
-      paint: { "line-color": ["match", ["get", "risk_tier"], "Critical", "#fb7185", "High", "#38bdf8", "#7dd3fc"], "line-width": 4.5, "line-blur": 4, "line-opacity": 0.48 },
+      paint: { "line-color": ["match", ["get", "risk_tier"], "Critical", "#fb7185", "High", "#f59e0b", "#38bdf8"], "line-width": 1.35, "line-blur": 0.5, "line-opacity": 0.72 },
     }, firstSymbolId);
     addSafe({ id: "ds-zones-selected-outline", type: "line", source: "ds-zones", filter: ["==", ["get", "zone_id"], "__none__"], paint: { "line-color": "#F8FAFC", "line-width": 2.2 } }, firstSymbolId);
-    addSafe({ id: "ds-drains-glow", type: "line", source: "ds-drains", paint: { "line-color": "#0ea5e9", "line-width": 4.5, "line-opacity": 0.28, "line-blur": 2.5 } }, firstSymbolId);
-    addSafe({ id: "ds-drains-core", type: "line", source: "ds-drains", paint: { "line-color": "#38bdf8", "line-width": 1.6, "line-opacity": 0.9 } }, firstSymbolId);
+    addSafe({ id: "ds-drains-glow", type: "line", source: "ds-drains", paint: { "line-color": "#0284c7", "line-width": 3.0, "line-opacity": 0.16, "line-blur": 2.0 } }, firstSymbolId);
+    addSafe({ id: "ds-drains-core", type: "line", source: "ds-drains", paint: { "line-color": "#38bdf8", "line-width": 1.25, "line-opacity": 0.78 } }, firstSymbolId);
     addSafe({
       id: "ds-flow-beds-line", type: "line", source: "ds-flow-beds",
-      paint: { "line-color": ["match", ["get", "kind"], "road", "#22d3ee", "drain", "#ffffff", "#67e8f9"], "line-dasharray": [2.5, 2], "line-width": ["match", ["get", "kind"], "road", 2.8, 2.0], "line-opacity": ["match", ["get", "kind"], "road", 0.95, 0.85] },
+      paint: { "line-color": ["match", ["get", "kind"], "road", "#38bdf8", "drain", "#7dd3fc", "#0ea5e9"], "line-dasharray": [2.2, 2.4], "line-width": ["match", ["get", "kind"], "road", 1.8, 1.3], "line-opacity": ["match", ["get", "kind"], "road", 0.55, 0.38] },
     });
     addSafe({
       id: "ds-flow-pulses-glow", type: "line", source: "ds-flow-pulses", layout: { "line-cap": "round", "line-join": "round" },
@@ -231,7 +231,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     });
     addSafe({
       id: "ds-flow-pulses-core", type: "line", source: "ds-flow-pulses", layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#ffffff", "line-width": ["match", ["get", "kind"], "road", 2.1, 1.7], "line-opacity": 0.95 },
+      paint: { "line-color": "#bae6fd", "line-width": ["match", ["get", "kind"], "road", 1.6, 1.2], "line-opacity": 0.72 },
     });
 
     try {
@@ -239,10 +239,10 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       addSafe({
         id: "drainscope-3d-buildings", source: "openfreemap", "source-layer": "building", type: "fill-extrusion", minzoom: 12,
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 10], 0, "#334155", 18, "#475569", 40, "#64748b", 70, "#94a3b8"],
+          "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 10], 0, "#151f2e", 18, "#1e293b", 40, "#334155", 70, "#475569"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.88, "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-opacity": 0.78, "fill-extrusion-vertical-gradient": true,
         },
       }, firstSymbolId);
     } catch {}
@@ -250,11 +250,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     addSafe({
       id: "ds-underpasses-pts", type: "circle", source: "ds-underpasses",
       layout: { visibility: cur.showUnderpasses ? "visible" : "none" },
-      paint: { "circle-radius": 5.5, "circle-color": "#fb7185", "circle-opacity": 0.25, "circle-stroke-width": 2.5, "circle-stroke-color": "#fb7185" },
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2.8, 16, 6], "circle-color": "#fb7185", "circle-opacity": 0.22, "circle-stroke-width": 1.6, "circle-stroke-color": "#fb7185" },
     });
     addSafe({
       id: "ds-incidents-pts", type: "circle", source: "ds-incidents",
-      paint: { "circle-radius": 7.5, "circle-color": "#facc15", "circle-stroke-width": 2, "circle-stroke-color": "#080b10" },
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.2, 16, 6.5], "circle-color": "#fbbf24", "circle-stroke-width": 1.5, "circle-stroke-color": "#06090F" },
     });
     addSafe({
       id: "ds-micro-drains-pts", type: "circle", source: "ds-micro-drains",
@@ -502,11 +502,13 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   return (
     <div className={`relative h-full w-full ${(rightPanelOpen || Boolean(selectedZone)) ? "[&_.maplibregl-ctrl-bottom-right]:mr-[332px] xl:[&_.maplibregl-ctrl-bottom-right]:mr-[392px]" : ""}`}>
       <div ref={containerRef} className="h-full w-full" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#06090F]/75 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06090F]/65 to-transparent" />
       {hoverInfo && displayMode === "contours" && (
         <div style={{ left: Math.min(hoverInfo.x + 14, 960), top: Math.max(56, hoverInfo.y + 14) }} className="pointer-events-auto absolute z-30 max-w-xs rounded-md border border-[#263445] bg-[#111925]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
           <div className="flex items-start justify-between gap-2">
             <p className="font-semibold text-white">
-              {hoverInfo.zone.risk_tier} Susceptibility · <span className="font-mono text-[#22C5E5]">{hoverInfo.zone.zone_id}</span>
+              {hoverInfo.zone.risk_tier} Flood Risk · <span className="font-mono text-[#22C5E5]">{hoverInfo.zone.zone_id}</span>
             </p>
             <button type="button" aria-label="Close zone tooltip" onClick={() => setHoverInfo(null)} className="rounded px-1 text-[11px] leading-none text-[#94A3B8] hover:bg-[#151D29] hover:text-white">×</button>
           </div>

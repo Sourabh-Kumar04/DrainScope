@@ -49,10 +49,10 @@ interface SimulatorDockProps {
 }
 
 const SCENARIOS: { yr: ProjectionYear; label: string; note: string }[] = [
-  { yr: 0, label: "Baseline", note: "Observed 30m DEM & 10m land cover (what-if baseline)" },
-  { yr: 2, label: "+2 Yr", note: "What-if stress: +2.5% concrete · +4% rain · 5% drain loss" },
-  { yr: 5, label: "+5 Yr", note: "What-if stress: +6.0% concrete · +10% rain · 12% drain loss" },
-  { yr: 10, label: "+10 Yr", note: "What-if stress: +11.5% concrete · +18% rain · 22% drain loss" },
+  { yr: 0, label: "Baseline", note: "Current conditions" },
+  { yr: 2, label: "+2 Yr", note: "Near-term infill & heavier rain" },
+  { yr: 5, label: "+5 Yr", note: "Medium-term growth & drain wear" },
+  { yr: 10, label: "+10 Yr", note: "High-stress growth & extreme storms" },
 ];
 
 const RAIN_PRESETS = [
@@ -111,7 +111,7 @@ export default function SimulatorDock({
   }, [workspaceId]);
 
   const handleSaveScenario = async () => {
-    const trimmed = scenarioName.trim() || `${activeScenario.label} · ${rainfallMmHr}mm · -${nbsPct}% NbS`;
+    const trimmed = scenarioName.trim() || `${activeScenario.label} · ${rainfallMmHr}mm · -${nbsPct}% Green`;
     setSavingScenario(true);
     try {
       const res = await fetch(
@@ -151,23 +151,23 @@ export default function SimulatorDock({
   const activeScenario = SCENARIOS.find((t) => t.yr === projectionYears) ?? SCENARIOS[0];
 
   return (
-    <div className="absolute bottom-4 left-4 z-20 max-h-[48vh] w-[304px] xl:w-[330px] overflow-y-auto rounded-md border border-[#263445] bg-[#151D29] p-3 shadow-lg">
+    <div className="absolute bottom-4 left-4 z-20 max-h-[52vh] w-[296px] xl:w-[320px] overflow-y-auto rounded-xl border border-white/[0.09] bg-[#0B111B]/86 p-3.5 shadow-2xl backdrop-blur-xl">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E5E7EB]">
-            Rainfall &amp; Stress Simulator
+            Storm Simulator
           </h2>
           {collapsed ? (
             <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[#22C5E5]">
-              {activeScenario.label} · {rainfallMmHr} mm/hr · -{nbsPct}% NbS
+              {activeScenario.label} · {rainfallMmHr} mm/hr · -{nbsPct}% Green
             </p>
           ) : zoneOnlyFix && selectedZoneId ? (
             <p className="mt-0.5 font-mono text-[10px] text-[#A3E635]">
-              Isolating NbS fix to {selectedZoneId}
+              Local relief on {selectedZoneId}
             </p>
           ) : (
             <p className="mt-0.5 text-[10px] text-[#94A3B8]">
-              Deterministic what-if screening scenarios
+              Test rain & green relief live
             </p>
           )}
         </div>
@@ -199,7 +199,7 @@ export default function SimulatorDock({
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-[#CBD5E1]">
               <span className="flex items-center gap-1.5">
                 <CalendarClock className="h-3.5 w-3.5 text-[#22C5E5]" />
-                Urban Stress Horizon
+                Growth Horizon
               </span>
               <button
                 onClick={onOpenMethodology}
@@ -232,7 +232,7 @@ export default function SimulatorDock({
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
               <span className="flex items-center gap-1.5 font-medium text-[#CBD5E1]">
                 <CloudRain className="h-3.5 w-3.5 text-[#22C5E5]" />
-                Rainfall Intensity (1-hr)
+                Rainfall
               </span>
               <span className="font-mono font-semibold tabular-nums text-white">{rainfallMmHr} mm/hr</span>
             </div>
@@ -268,7 +268,7 @@ export default function SimulatorDock({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-semibold text-[#E5E7EB]">
                   <CloudLightning className="h-3.5 w-3.5 text-[#22C5E5]" />
-                  72-Hr South Delhi Outlook
+                  72-Hr Rain Outlook
                 </span>
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
@@ -303,7 +303,7 @@ export default function SimulatorDock({
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
               <span className="flex items-center gap-1.5 font-medium text-[#CBD5E1]">
                 <Trees className="h-3.5 w-3.5 text-emerald-400" />
-                Permeable Retrofit (NbS)
+                Permeable Surfaces
               </span>
               <span className="font-mono font-semibold tabular-nums text-emerald-400">-{nbsPct}%</span>
             </div>
@@ -325,7 +325,7 @@ export default function SimulatorDock({
                   : "border-[#263445] bg-[#0B1018] text-[#94A3B8] hover:text-[#E5E7EB]"
               }`}
             >
-              <span>Park Bioswale Detention</span>
+              <span>Park Detention Relief</span>
               <span className="font-mono text-[10px]">{parkDetention ? "ENABLED" : "OFF"}</span>
             </button>
           </div>
@@ -367,7 +367,7 @@ export default function SimulatorDock({
                       type="button"
                       onClick={() => onApplySavedScenario?.(s)}
                       className="min-w-0 flex-1 truncate text-left font-medium text-[#E5E7EB] hover:text-[#22C5E5]"
-                      title={`${s.rainfall_mm_hr} mm/hr · +${s.projection_years} Yr · -${s.nbs_impervious_reduction_pct}% NbS`}
+                      title={`${s.rainfall_mm_hr} mm/hr · +${s.projection_years} Yr · -${s.nbs_impervious_reduction_pct}% Green`}
                     >
                       {s.name}
                     </button>

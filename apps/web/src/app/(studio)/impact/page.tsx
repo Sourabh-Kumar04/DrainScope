@@ -158,9 +158,9 @@ function AnalyticsRoiPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#22C5E5]">
-            Decision Economics &amp; Adaptation Scenarios
+            Scenario &amp; Relief Comparison
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-white">NbS ROI &amp; Scenario Comparison</h1>
+          <h1 className="mt-1 text-2xl font-bold text-white">Park Relief &amp; Scenario Impact</h1>
           <p className="mt-1 text-xs text-slate-400">
             Compare Baseline vs. What-If Stress vs. Nature-based Solutions (NbS) relief, and rank public parks by screening stormwater detention capacity.
           </p>
@@ -230,7 +230,7 @@ function AnalyticsRoiPage() {
                 <p className="text-xl font-bold text-orange-400">{loading ? "…" : (card.data?.high_count ?? "—")}</p>
               </div>
               <div>
-                <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
+                <p className="font-sans text-[10px] text-slate-400">Avg Risk</p>
                 <p className="text-xl font-bold text-[#22C5E5]">
                   {loading ? "…" : (card.data ? `${Math.round(card.data.mean_wsi * 100)}%` : "—")}
                 </p>
@@ -305,7 +305,7 @@ function AnalyticsRoiPage() {
                 </th>
                 <th className="px-3 py-2.5">
                   <button type="button" onClick={() => toggleSort("estCapexLakhs")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "estCapexLakhs" ? "text-[#22C5E5]" : ""}`}>
-                    Est. Screening CapEx <ArrowUpDown className="h-3 w-3" />
+                    Est. Cost <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="py-2.5 pl-3 text-right">Inspect</th>
@@ -321,7 +321,7 @@ function AnalyticsRoiPage() {
                   <td className="px-3 py-3 font-mono text-slate-200">{p.estCapexLakhs >= 0 ? `₹${p.estCapexLakhs} Lakh` : "—"}</td>
                   <td className="py-3 pl-3 text-right">
                     <Link
-                      href={`/workspace?zone=${encodeURIComponent(p.sampleZoneId)}&rain=${rain}&yr=${stressYr}&nbs=${nbsPct}&park=1`}
+                      href={`/map?zone=${encodeURIComponent(p.sampleZoneId)}&rain=${rain}&yr=${stressYr}&nbs=${nbsPct}&park=1`}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-300 hover:underline"
                     >
                       View <ArrowRight className="h-3 w-3" />
