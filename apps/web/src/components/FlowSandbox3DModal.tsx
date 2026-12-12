@@ -571,17 +571,26 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0B111B] p-1 text-[11px]">
-              <Layers className="ml-1.5 h-3.5 w-3.5 text-slate-400" />
-              {(["hybrid", "satellite", "streets", "elevation"] as const).map((m) => (
+            <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0B111B] p-1 text-[11px]">
+              {(
+                [
+                  ["hybrid", "Hybrid", "bg-[linear-gradient(135deg,#0f291e_0%,#1f3b2c_52%,#22d3ee_54%,#0f172a_100%)]"],
+                  ["satellite", "Satellite", "bg-[linear-gradient(135deg,#0d261c_0%,#1e3a2b_50%,#14222e_100%)]"],
+                  ["streets", "Streets", "bg-[linear-gradient(135deg,#e2e8f0_0%,#cbd5e1_52%,#f8fafc_54%,#94a3b8_100%)]"],
+                  ["elevation", "Relief", "bg-[linear-gradient(135deg,#0ea5e9_0%,#10b981_48%,#f59e0b_85%,#f43f5e_100%)]"],
+                ] as const
+              ).map(([m, label, swatch]) => (
                 <button
                   key={m}
                   onClick={() => setSurfaceMode(m)}
-                  className={`rounded-lg px-2.5 py-1 font-semibold capitalize transition ${
-                    surfaceMode === m ? "bg-[#22D3EE] text-[#06090F]" : "text-slate-400 hover:text-white"
+                  className={`flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold transition ${
+                    surfaceMode === m
+                      ? "bg-[#22D3EE]/18 text-[#22D3EE] ring-1 ring-[#22D3EE]/60"
+                      : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
                   }`}
                 >
-                  {m}
+                  <span className={`h-3.5 w-3.5 rounded-[4px] border border-white/25 shadow-inner ${swatch}`} />
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
