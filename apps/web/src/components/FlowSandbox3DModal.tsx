@@ -79,7 +79,7 @@ function buildSurfaceThumbUrl(mode: SurfaceMapMode): string {
   return c.toDataURL();
 }
 
-async async function buildHybridMapTexture(
+async function buildHybridMapTexture(
   centerLat: number,
   centerLng: number,
   mode: "hybrid" | "satellite" | "streets",
