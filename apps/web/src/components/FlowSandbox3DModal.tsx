@@ -22,7 +22,64 @@ function buildEsriSatelliteExportUrl(centerLat: number, centerLng: number): stri
   return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=1024,1024&format=jpg&f=image`;
 }
 
-async function buildHybridMapTexture(
+async function buildSurfaceThumbUrl(mode: SurfaceMapMode): string {
+  if (typeof document === "undefined") return "";
+  const c = document.createElement("canvas");
+  c.width = 48;
+  c.height = 32;
+  const ctx = c.getContext("2d");
+  if (!ctx) return "";
+  if (mode === "satellite") {
+    ctx.fillStyle = "#16291e";
+    ctx.fillRect(0, 0, 48, 32);
+    ctx.fillStyle = "#223d2d";
+    ctx.fillRect(4, 4, 18, 11);
+    ctx.fillRect(25, 16, 19, 12);
+    ctx.strokeStyle = "#33523e";
+    ctx.strokeRect(0.5, 0.5, 47, 31);
+  } else if (mode === "hybrid") {
+    ctx.fillStyle = "#15271d";
+    ctx.fillRect(0, 0, 48, 32);
+    ctx.fillStyle = "#213a2b";
+    ctx.fillRect(3, 5, 20, 12);
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 21);
+    ctx.lineTo(48, 11);
+    ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(8, 8, 12, 3);
+  } else if (mode === "streets") {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(0, 0, 48, 32);
+    ctx.fillStyle = "#bbf7d0";
+    ctx.fillRect(28, 4, 15, 10);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 18);
+    ctx.lineTo(48, 12);
+    ctx.stroke();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(19, 0);
+    ctx.lineTo(24, 32);
+    ctx.stroke();
+  } else {
+    const grad = ctx.createLinearGradient(0, 32, 48, 0);
+    grad.addColorStop(0, "#0284c7");
+    grad.addColorStop(0.5, "#10b981");
+    grad.addColorStop(0.82, "#f59e0b");
+    grad.addColorStop(1, "#e11d48");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 48, 32);
+  }
+  return c.toDataURL();
+}
+
+function buildHybridMapTexture(
   centerLat: number,
   centerLng: number,
   mode: "hybrid" | "satellite" | "streets",
@@ -571,28 +628,37 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0B111B] p-1 text-[11px]">
+            <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F1622] p-1 text-[11px]">
               {(
                 [
-                  ["hybrid", "Hybrid", "bg-[linear-gradient(135deg,#0f291e_0%,#1f3b2c_52%,#22d3ee_54%,#0f172a_100%)]"],
-                  ["satellite", "Satellite", "bg-[linear-gradient(135deg,#0d261c_0%,#1e3a2b_50%,#14222e_100%)]"],
-                  ["streets", "Streets", "bg-[linear-gradient(135deg,#e2e8f0_0%,#cbd5e1_52%,#f8fafc_54%,#94a3b8_100%)]"],
-                  ["elevation", "Relief", "bg-[linear-gradient(135deg,#0ea5e9_0%,#10b981_48%,#f59e0b_85%,#f43f5e_100%)]"],
+                  ["hybrid", "Hybrid"],
+                  ["satellite", "Satellite"],
+                  ["streets", "Streets"],
+                  ["elevation", "Relief"],
                 ] as const
-              ).map(([m, label, swatch]) => (
-                <button
-                  key={m}
-                  onClick={() => setSurfaceMode(m)}
-                  className={`flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold transition ${
-                    surfaceMode === m
-                      ? "bg-[#22D3EE]/18 text-[#22D3EE] ring-1 ring-[#22D3EE]/60"
-                      : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
-                  }`}
-                >
-                  <span className={`h-3.5 w-3.5 rounded-[4px] border border-white/25 shadow-inner ${swatch}`} />
-                  <span>{label}</span>
-                </button>
-              ))}
+              ).map(([m, label]) => {
+                const thumbSrc = buildSurfaceThumbUrl(m);
+                return (
+                  <button
+                    key={m}
+                    onClick={() => setSurfaceMode(m)}
+                    className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition ${
+                      surfaceMode === m
+                        ? "bg-[#192436] text-[#38BDF8] ring-1 ring-[#38BDF8]/50"
+                        : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                    }`}
+                  >
+                    {thumbSrc && (
+                      <img
+                        src={thumbSrc}
+                        alt=""
+                        className="h-4 w-6 rounded-[3px] border border-white/15 object-cover"
+                      />
+                    )}
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
             <button onClick={onClose} className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
