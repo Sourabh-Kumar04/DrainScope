@@ -227,9 +227,11 @@ export default function HydroTelemetryPane({
           <path d={hydro.linePath} fill="none" stroke="#5BB4F8" strokeWidth="2" />
           <line x1={hydro.cursorX} y1="10" x2={hydro.cursorX} y2="132" stroke="#93C5FD" strokeWidth="1" strokeDasharray="3 3" />
           <circle cx={hydro.cursorPt.x} cy={hydro.cursorPt.y} r="3.5" fill="#E6EDF5" stroke="#5BB4F8" strokeWidth="2" />
+          <rect x="318" y="66" width="108" height="16" rx="3" fill="#0B1017" fillOpacity="0.88" stroke="#223042" strokeWidth="0.8" />
           <text
-            x={Math.min(342, hydro.cursorX + 6)}
-            y={Math.max(76, hydro.cursorPt.y - 6)}
+            x="372"
+            y="77"
+            textAnchor="middle"
             fill="#E6EDF5"
             fontSize="8.5"
             fontFamily="var(--font-mono)"
