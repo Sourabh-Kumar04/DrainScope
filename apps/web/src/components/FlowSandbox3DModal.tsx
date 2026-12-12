@@ -54,51 +54,6 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     return () => controller.abort();
   }, [zone.zone_id]);
 
-  // Dynamically drape Esri Satellite or Street Map onto the 3D terrain mesh without resetting fluid state
-  useEffect(() => {
-    const mat = terrainMatRef.current;
-    if (!patch || !mat) return;
-
-    if (surfaceMode === "elevation") {
-      if (activeTexRef.current) { activeTexRef.current.dispose(); activeTexRef.current = null; }
-      mat.map = null;
-      mat.needsUpdate = true;
-      setTexStatus("ready");
-      syncColorsRef.current?.();
-      return;
-    }
-
-    let cancelled = false;
-    setTexStatus("loading");
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin("anonymous");
-    const url = buildEsriMapTextureUrl(patch.center_lat, patch.center_lng, surfaceMode);
-
-    loader.load(
-      url,
-      (tex) => {
-        if (cancelled) { tex.dispose(); return; }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 8;
-        if (activeTexRef.current) activeTexRef.current.dispose();
-        activeTexRef.current = tex;
-        mat.map = tex;
-        mat.needsUpdate = true;
-        setTexStatus("ready");
-        syncColorsRef.current?.();
-      },
-      undefined,
-      () => {
-        if (cancelled) return;
-        mat.map = null;
-        mat.needsUpdate = true;
-        setTexStatus("fallback");
-        syncColorsRef.current?.();
-      },
-    );
-    return () => { cancelled = true; };
-  }, [patch, surfaceMode, resetNonce]);
-
   useEffect(() => {
     if (!patch || !mountRef.current) return;
     const container = mountRef.current;
@@ -460,6 +415,51 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
       renderer.dispose();
     };
   }, [patch, resetNonce]);
+
+  // Dynamically drape Esri Satellite or Street Map onto the 3D terrain mesh without resetting fluid state
+  useEffect(() => {
+    const mat = terrainMatRef.current;
+    if (!patch || !mat) return;
+
+    if (surfaceMode === "elevation") {
+      if (activeTexRef.current) { activeTexRef.current.dispose(); activeTexRef.current = null; }
+      mat.map = null;
+      mat.needsUpdate = true;
+      setTexStatus("ready");
+      syncColorsRef.current?.();
+      return;
+    }
+
+    let cancelled = false;
+    setTexStatus("loading");
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    const url = buildEsriMapTextureUrl(patch.center_lat, patch.center_lng, surfaceMode);
+
+    loader.load(
+      url,
+      (tex) => {
+        if (cancelled) { tex.dispose(); return; }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        if (activeTexRef.current) activeTexRef.current.dispose();
+        activeTexRef.current = tex;
+        mat.map = tex;
+        mat.needsUpdate = true;
+        setTexStatus("ready");
+        syncColorsRef.current?.();
+      },
+      undefined,
+      () => {
+        if (cancelled) return;
+        mat.map = null;
+        mat.needsUpdate = true;
+        setTexStatus("fallback");
+        syncColorsRef.current?.();
+      },
+    );
+    return () => { cancelled = true; };
+  }, [patch, surfaceMode, resetNonce]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-md">
