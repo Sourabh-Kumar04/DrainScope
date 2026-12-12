@@ -13,14 +13,106 @@ interface FlowSandbox3DModalProps {
 }
 
 type ToolMode = "orbit" | "bioswale" | "pump";
-type SurfaceMapMode = "satellite" | "streets" | "elevation";
+type SurfaceMapMode = "hybrid" | "satellite" | "streets" | "elevation";
 
-function buildEsriMapTextureUrl(centerLat: number, centerLng: number, mode: "satellite" | "streets"): string {
+function buildEsriSatelliteExportUrl(centerLat: number, centerLng: number): string {
   const halfLat = 480.0 / 111132.0;
   const halfLng = 480.0 / (111320.0 * Math.cos((centerLat * Math.PI) / 180.0));
   const bbox = `${(centerLng - halfLng).toFixed(6)},${(centerLat - halfLat).toFixed(6)},${(centerLng + halfLng).toFixed(6)},${(centerLat + halfLat).toFixed(6)}`;
-  const svc = mode === "satellite" ? "World_Imagery" : "World_Street_Map";
-  return `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=1024,1024&format=jpg&f=image`;
+  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=1024,1024&format=jpg&f=image`;
+}
+
+async function buildHybridMapTexture(
+  centerLat: number,
+  centerLng: number,
+  mode: "hybrid" | "satellite" | "streets",
+): Promise<THREE.Texture> {
+  const z = 16;
+  const scale = (1 << z) * 256;
+  const halfLat = 480.0 / 111132.0;
+  const halfLng = 480.0 / (111320.0 * Math.cos((centerLat * Math.PI) / 180.0));
+  const toPx = (lat: number, lng: number): [number, number] => {
+    const r = (lat * Math.PI) / 180.0;
+    return [
+      ((lng + 180.0) / 360.0) * scale,
+      ((1.0 - Math.log(Math.tan(r) + 1.0 / Math.cos(r)) / Math.PI) / 2.0) * scale,
+    ];
+  };
+  const [px0, py0] = toPx(centerLat + halfLat, centerLng - halfLng);
+  const [px1, py1] = toPx(centerLat - halfLat, centerLng + halfLng);
+  const tx0 = Math.floor(px0 / 256), tx1 = Math.floor(px1 / 256);
+  const ty0 = Math.floor(py0 / 256), ty1 = Math.floor(py1 / 256);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas unavailable");
+  const spanX = Math.max(1, px1 - px0);
+  const spanY = Math.max(1, py1 - py0);
+  const hosts = ["a", "b", "c"];
+
+  const loadImg = (url: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Tile failed: ${url}`));
+      img.src = url;
+    });
+
+  const drawLayer = async (urlFor: (tx: number, ty: number, host: string) => string): Promise<number> => {
+    const tiles: { img: HTMLImageElement; tx: number; ty: number }[] = [];
+    const jobs: Promise<void>[] = [];
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const host = hosts[(tx + ty) % hosts.length];
+        jobs.push(
+          loadImg(urlFor(tx, ty, host))
+            .then((img) => { tiles.push({ img, tx, ty }); })
+            .catch(() => {}),
+        );
+      }
+    }
+    await Promise.all(jobs);
+    for (const { img, tx, ty } of tiles) {
+      const dx = ((tx * 256 - px0) / spanX) * canvas.width;
+      const dy = ((ty * 256 - py0) / spanY) * canvas.height;
+      const dw = (256 / spanX) * canvas.width;
+      const dh = (256 / spanY) * canvas.height;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+    return tiles.length;
+  };
+
+  let baseLoaded = 0;
+  if (mode === "streets") {
+    baseLoaded = await drawLayer(
+      (tx, ty, host) => `https://${host}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${tx}/${ty}.png`,
+    );
+  } else {
+    baseLoaded = await drawLayer(
+      (tx, ty) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`,
+    );
+    if (baseLoaded === 0) {
+      const fallbackImg = await loadImg(buildEsriSatelliteExportUrl(centerLat, centerLng));
+      ctx.drawImage(fallbackImg, 0, 0, canvas.width, canvas.height);
+      baseLoaded = 1;
+    }
+    if (mode === "hybrid") {
+      await drawLayer(
+        (tx, ty, host) => `https://${host}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/${z}/${tx}/${ty}.png`,
+      );
+    }
+  }
+
+  if (baseLoaded === 0) throw new Error("No map tiles loaded");
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose }: FlowSandbox3DModalProps) {
@@ -35,7 +127,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
   const [rainfallMmHr, setRainfallMmHr] = useState(initialRainfallMmHr);
   const [drainClogPct, setDrainClogPct] = useState(20);
   const [toolMode, setToolMode] = useState<ToolMode>("orbit");
-  const [surfaceMode, setSurfaceMode] = useState<SurfaceMapMode>("satellite");
+  const [surfaceMode, setSurfaceMode] = useState<SurfaceMapMode>("hybrid");
   const [texStatus, setTexStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [resetNonce, setResetNonce] = useState(0);
   const [stats, setStats] = useState({
@@ -416,7 +508,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
     };
   }, [patch, resetNonce]);
 
-  // Dynamically drape Esri Satellite or Street Map onto the 3D terrain mesh without resetting fluid state
+  // Drape Hybrid (Esri Satellite + CARTO Labels), Satellite, or Streets XYZ tiles with Esri export fallback
   useEffect(() => {
     const mat = terrainMatRef.current;
     if (!patch || !mat) return;
@@ -432,32 +524,23 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
 
     let cancelled = false;
     setTexStatus("loading");
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin("anonymous");
-    const url = buildEsriMapTextureUrl(patch.center_lat, patch.center_lng, surfaceMode);
-
-    loader.load(
-      url,
-      (tex) => {
+    buildHybridMapTexture(patch.center_lat, patch.center_lng, surfaceMode)
+      .then((tex) => {
         if (cancelled) { tex.dispose(); return; }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 8;
         if (activeTexRef.current) activeTexRef.current.dispose();
         activeTexRef.current = tex;
         mat.map = tex;
         mat.needsUpdate = true;
         setTexStatus("ready");
         syncColorsRef.current?.();
-      },
-      undefined,
-      () => {
+      })
+      .catch(() => {
         if (cancelled) return;
         mat.map = null;
         mat.needsUpdate = true;
         setTexStatus("fallback");
         syncColorsRef.current?.();
-      },
-    );
+      });
     return () => { cancelled = true; };
   }, [patch, surfaceMode, resetNonce]);
 
@@ -479,7 +562,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                {patch ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · Imagery © Esri` : "Preparing real terrain & satellite map"}
+                {patch ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · Imagery © Esri / CARTO` : "Preparing real terrain & satellite map"}
               </p>
             </div>
           </div>
@@ -487,7 +570,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0B111B] p-1 text-[11px]">
               <Layers className="ml-1.5 h-3.5 w-3.5 text-slate-400" />
-              {(["satellite", "streets", "elevation"] as const).map((m) => (
+              {(["hybrid", "satellite", "streets", "elevation"] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setSurfaceMode(m)}
