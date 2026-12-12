@@ -484,7 +484,10 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
       rainPoints.visible = stillRaining;
 
       if (liveRef.current.isPlaying) {
+        const wasUnderStormEnd = simElapsedSec < STORM_DURATION_SEC;
         stepFluid();
+        // Auto-pause once on crossing T+60 so volumes freeze, while Resume runs drain-down.
+        if (wasUnderStormEnd && simElapsedSec >= STORM_DURATION_SEC) setIsPlaying(false);
         if (stillRaining) {
           const rp = rainGeo.attributes.position as THREE.BufferAttribute;
           const speed = 0.22 + (liveRef.current.rainfallMmHr / 150) * 0.5;
@@ -652,7 +655,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
             <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-2 font-mono">
               {[
                 ["Storm Time", `T+${stats.simMinutes} / 60m`, "text-[#22D3EE]"],
-                ["Live Max Depth", `${stats.liveMaxCm} cm`, "text-rose-400"],
+                ["Live Max Cell Depth", `${stats.liveMaxCm} cm`, "text-rose-400"],
                 ["Ponded (>=5cm)", `${stats.floodedAreaPct}%`, "text-amber-300"],
                 ["Rain In", `${stats.rainInKl.toLocaleString()} KL`, "text-slate-200"],
                 ["Surface Ponded", `${stats.pondedKl.toLocaleString()} KL`, "text-white"],
@@ -667,7 +670,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
 
             <div className="pointer-events-none absolute bottom-4 left-4 rounded-xl border border-white/10 bg-[#0B111B]/85 px-3 py-1.5 text-[11px] text-slate-300 backdrop-blur-md">
               {toolMode === "orbit"
-                ? `Drag to orbit · Scroll to zoom · Peak: ${stats.peakMaxCm} cm · Outflow: ${stats.outflowKl.toLocaleString()} KL${texStatus === "loading" ? " · Loading Esri map…" : ""}`
+                ? `Drag to orbit · Scroll to zoom · Peak cell depth (20 m cell): ${stats.peakMaxCm} cm · Outflow: ${stats.outflowKl.toLocaleString()} KL${texStatus === "loading" ? " · Loading Esri map…" : ""}`
                 : toolMode === "bioswale"
                 ? "Click any street or park to carve a 45 cm bioswale (150 mm/hr infiltration)"
                 : "Click a flooded pocket to install a 450 L/s dewatering sump pump"}

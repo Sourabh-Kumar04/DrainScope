@@ -338,7 +338,7 @@ export default function AboutDataPage() {
               ["30m Elevation", "Copernicus GLO-30 DEM · ±30m tolerance", "Screening ponding and local depression metrics reflect 30m satellite elevation rather than survey-grade LiDAR."],
               ["10m Land Cover", "ESA WorldCover 2021 (CC BY 4.0)", "Separates built-up impervious surfaces from vegetated and permeable land cover."],
               ["Drainage & Parks", "OpenStreetMap (ODbL 1.0)", "Maps trunk drains, road dips, and 376 public parks; minor lateral grates require field inspection."],
-              ["Runoff Scope Cap", `Zones ≤${methodology.rational_method_max_area_ha} ha`, "Peak flow (L/s) is calculated only for sub-catchment zones within the area cap and is not summed basin-wide."],
+              ["Runoff Scope Cap", `Zones ≤${methodology.rational_method_max_area_ha} ha`, "Peak flow (L/s) is calculated only for sub-catchment zones within the area cap and is not summed basin-wide. Above the cap the inspector shows 'Suppressed >50 ha' instead of a synthesised rate."],
             ].map(([title, meta, desc]) => (
               <div key={title} className="rounded-xl border border-[#223042] bg-[#101722] p-5">
                 <div className="flex items-baseline justify-between gap-2">

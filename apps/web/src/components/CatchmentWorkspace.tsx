@@ -85,7 +85,7 @@ export default function CatchmentWorkspace() {
   const [showFlow, setShowFlow] = useState<boolean>(false);
   const [stormMinute, setStormMinute] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [contourOpacity, setContourOpacity] = useState<number>(0.88);
+  const [contourOpacity, setContourOpacity] = useState<number>(0.9);
   const [rainfallMmHr, setRainfallMmHr] = useState<number>(initialRain);
   const [projectionYears, setProjectionYears] = useState<ProjectionYear>(initialYr);
   const [nbsPct, setNbsPct] = useState<number>(initialNbs);
@@ -108,7 +108,17 @@ export default function CatchmentWorkspace() {
   const [flowPaths, setFlowPaths] = useState<FlowPathItem[]>([]);
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [methodology, setMethodology] = useState<MethodologyReport | null>(null);
-  const [summary, setSummary] = useState<CatchmentSummary | null>(null);
+  const [summary, setSummary] = useState<CatchmentSummary | null>(() =>
+    initialRain === 60 && initialYr === 0 && initialNbs === 0 && !initialPark
+      ? {
+          catchment_slug: SLUG, workspace_id: workspaceId, total_hexes: 716,
+          critical_count: 66, high_count: 164, moderate_count: 281, low_count: 205,
+          mean_wsi: 0.62, mean_ips: 0.54, mean_wsi_delta: 0.0, storm_return_period: "5yr",
+          rainfall_mm_hr: 60, projection_years: 0, nbs_impervious_reduction_pct: 0,
+          park_detention_enabled: false,
+        }
+      : null,
+  );
   const [forecast, setForecast] = useState<CatchmentForecastInfo | null>(null);
   const [selectedZone, setSelectedZone] = useState<ZoneProperties | null>(null);
   const [pendingZoneId, setPendingZoneId] = useState<string | null>(initialZoneParam);
@@ -229,29 +239,33 @@ export default function CatchmentWorkspace() {
       target_zone_ids: zoneOnlyFix && selectedZoneId ? [selectedZoneId] : null,
     };
 
+    const applyZones = (data: Awaited<ReturnType<typeof simulateOrganicZones>>) => {
+      setZones(data.zones_geojson);
+      setSummary(data.summary);
+      setError(null);
+      if (pendingZoneId) {
+        const hit = data.zones_geojson.features.find((f) => f.properties.zone_id === pendingZoneId)?.properties;
+        if (hit) setSelectedZone(hit);
+        setPendingZoneId(null);
+      } else {
+        setSelectedZone((prev) =>
+          prev
+            ? data.zones_geojson.features.find((f) => f.properties.zone_id === prev.zone_id)?.properties ?? null
+            : null,
+        );
+      }
+    };
+
     const req =
       displayMode === "h3"
-        ? simulateH3Grid(SLUG, params, controller.signal).then((data) => {
-            setHexes(data.hexes);
-            setSummary(data.summary);
-            setError(null);
+        ? Promise.all([
+            simulateH3Grid(SLUG, params, controller.signal),
+            simulateOrganicZones(SLUG, params, controller.signal),
+          ]).then(([h3, zonesData]) => {
+            setHexes(h3.hexes);
+            applyZones(zonesData);
           })
-        : simulateOrganicZones(SLUG, params, controller.signal).then((data) => {
-            setZones(data.zones_geojson);
-            setSummary(data.summary);
-            setError(null);
-            if (pendingZoneId) {
-              const hit = data.zones_geojson.features.find((f) => f.properties.zone_id === pendingZoneId)?.properties;
-              if (hit) setSelectedZone(hit);
-              setPendingZoneId(null);
-            } else {
-              setSelectedZone((prev) =>
-                prev
-                  ? data.zones_geojson.features.find((f) => f.properties.zone_id === prev.zone_id)?.properties ?? null
-                  : null,
-              );
-            }
-          });
+        : simulateOrganicZones(SLUG, params, controller.signal).then(applyZones);
 
     req
       .catch((err: Error) => {
@@ -261,6 +275,22 @@ export default function CatchmentWorkspace() {
 
     return () => controller.abort();
   }, [displayMode, rainfallMmHr, projectionYears, nbsPct, parkDetention, zoneOnlyFix, selectedZoneId, pendingZoneId]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("rain", String(rainfallMmHr));
+    params.set("yr", String(projectionYears));
+    params.set("nbs", String(nbsPct));
+    if (parkDetention) params.set("park", "1");
+    else params.delete("park");
+    const urlZoneId = selectedZoneId ?? pendingZoneId;
+    if (urlZoneId) params.set("zone", urlZoneId);
+    else params.delete("zone");
+    const next = `${window.location.pathname}?${params.toString()}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [rainfallMmHr, projectionYears, nbsPct, parkDetention, selectedZoneId, pendingZoneId]);
 
   const handleCopyShareLink = () => {
     const qs = new URLSearchParams();
@@ -280,7 +310,7 @@ export default function CatchmentWorkspace() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0B1017]">
+    <div className="flex h-full w-full flex-col overflow-y-auto bg-[#0B1017] lg:overflow-hidden">
       <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#223042] bg-[#0F1622] px-4 py-1.5">
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200">
@@ -296,7 +326,7 @@ export default function CatchmentWorkspace() {
           </span>
           <span className="inline-flex items-center gap-1.5 rounded border border-[#E5484D]/40 bg-[#251318] px-2 py-1 text-rose-300">
             <AlertTriangle className="h-3 w-3" />
-            {loading ? "SYNCING…" : `${summary?.critical_count ?? 66} CRITICAL ZONES`}
+            {summary ? `${summary.critical_count} CRITICAL ZONES${loading ? " · SYNCING" : ""}` : "SYNCING…"}
           </span>
           {selectedZoneId && (
             <button
@@ -333,7 +363,7 @@ export default function CatchmentWorkspace() {
             </div>
 
             {jumpOpen && (
-              <div className="absolute right-0 top-9 z-50 w-72 rounded-md border border-[#223042] bg-[#101722] p-2 shadow-2xl">
+              <div className="absolute left-0 top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-[#223042] bg-[#101722] p-2 shadow-2xl">
                 <div className="mb-1 flex items-center justify-between px-2 py-0.5 font-mono text-[9px] uppercase text-slate-400">
                   <span>Priority Zones</span>
                   <button type="button" onClick={() => setJumpOpen(false)} className="hover:text-white">Close</button>
@@ -449,7 +479,7 @@ export default function CatchmentWorkspace() {
           </button>
 
           {layersOpen && (
-            <div className="absolute right-0 top-9 z-50 w-72 rounded-md border border-[#223042] bg-[#101722] p-3.5 text-xs shadow-2xl">
+            <div className="absolute right-0 top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-[#223042] bg-[#101722] p-3.5 text-xs shadow-2xl">
               <div className="mb-2.5 flex items-center justify-between border-b border-[#223042] pb-2">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
                   Map Layers &amp; Surface
@@ -525,8 +555,8 @@ export default function CatchmentWorkspace() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-hidden p-2.5 lg:grid-cols-12">
-        <div className="relative min-h-[360px] overflow-hidden rounded-lg border border-[#223042] bg-[#090E15] lg:col-span-7">
+      <div className="grid shrink-0 grid-cols-1 gap-2.5 p-2.5 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-12">
+        <div className="relative h-[420px] overflow-hidden rounded-lg border border-[#223042] bg-[#090E15] lg:col-span-7 lg:h-auto lg:min-h-[360px]">
           <CatchmentMap
             zones={zones}
             hexes={hexes}
@@ -577,7 +607,7 @@ export default function CatchmentWorkspace() {
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded border border-[#223042] bg-[#0B1017]/88 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
+          <div className="pointer-events-none absolute bottom-10 left-3 z-20 rounded border border-[#223042] bg-[#0B1017]/88 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
             <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-400">Inundation Depth</p>
             <div className="flex items-center gap-2.5">
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#0ea5e9]" />6–18cm</span>
@@ -592,12 +622,13 @@ export default function CatchmentWorkspace() {
           )}
         </div>
 
-        <div className="min-h-0 overflow-hidden lg:col-span-5">
+        <div className="overflow-visible lg:col-span-5 lg:min-h-0 lg:overflow-hidden">
           <HydroTelemetryPane
             activeZone={activeZone}
             isExplicitSelection={Boolean(selectedZone)}
             topZones={topZones}
             summary={summary}
+            loading={loading}
             rainfallMmHr={rainfallMmHr}
             stormMinute={stormMinute}
             projectionYears={projectionYears}

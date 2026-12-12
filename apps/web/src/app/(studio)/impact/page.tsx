@@ -200,15 +200,15 @@ function AnalyticsRoiPage() {
             <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3.5 font-mono">
               <div>
                 <p className="font-sans text-[10px] text-slate-400">Critical</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-400">{loading ? "—" : (c.data?.critical_count ?? "—")}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-400">{c.data?.critical_count ?? "—"}</p>
               </div>
               <div>
                 <p className="font-sans text-[10px] text-slate-400">High</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-300">{loading ? "—" : (c.data?.high_count ?? "—")}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-300">{c.data?.high_count ?? "—"}</p>
               </div>
               <div>
                 <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#5BB4F8]">{loading ? "—" : (c.data ? `${Math.round(c.data.mean_wsi * 100)}%` : "—")}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#5BB4F8]">{c.data ? `${Math.round(c.data.mean_wsi * 100)}%` : "—"}</p>
               </div>
             </div>
           </div>

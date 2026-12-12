@@ -61,6 +61,7 @@ input[type="range"] {
   filter: invert(0.86) hue-rotate(180deg);
 }
 .maplibregl-ctrl-attrib {
+  max-width: 55%;
   background: rgba(11, 16, 23, 0.88) !important;
   color: #64748b !important;
   font-size: 10px !important;

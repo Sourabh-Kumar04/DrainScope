@@ -233,7 +233,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-sel-pts", EMPTY_FC],
     ];
     for (const [id, data] of geoSources) {
-      if (!map.getSource(id)) map.addSource(id, { type: "geojson", data });
+      const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+      if (!existing) {
+        map.addSource(id, { type: "geojson", data });
+      } else if (id !== "ds-sel-lines" && id !== "ds-sel-pts" && id !== "ds-flow-pulses") {
+        existing.setData(data);
+      }
     }
 
     const addSafe = (layer: maplibregl.LayerSpecification, before?: string) => {
@@ -327,7 +332,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       bearing: liveRef.current.is3D ? -20 : 0,
       maxPitch: 75,
       antialias: true,
-      attributionControl: { compact: true, customAttribution: "Copernicus GLO-30 · OSM" },
+      attributionControl: { compact: true, customAttribution: "Copernicus GLO-30" },
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     map.on("style.load", () => { installNative3DLayers(map); setStyleVersion((v) => v + 1); });
@@ -410,7 +415,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   useEffect(() => {
     if (!mapRef.current || basemap === basemapInitRef.current) return;
     basemapInitRef.current = basemap;
-    mapRef.current.setStyle(resolveBasemapStyle(basemap));
+    // Pass 13 (fix 2): diff: false forces a full style reload so style.load
+    // re-fires and installNative3DLayers re-attaches the flood layers.
+    mapRef.current.setStyle(resolveBasemapStyle(basemap), { diff: false });
   }, [basemap]);
 
   useEffect(() => {
@@ -432,6 +439,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
+    if (!map.getLayer("ds-zones-fill")) {
+      try { installNative3DLayers(map); } catch {}
+    }
     const showContours = displayMode === "contours";
     const visMap: Record<string, boolean> = {
       "terrain-hillshade": is3D && showContours && basemap === "dark",
@@ -488,6 +498,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
+    if (!map.getSource("ds-zones")) {
+      try { installNative3DLayers(map); } catch {}
+    }
     const updates: Array<[string, FeatureCollection]> = [
       ["ds-zones", (zones ?? EMPTY_FC) as FeatureCollection],
       ["ds-drains", (drains ?? EMPTY_FC) as FeatureCollection],
@@ -568,6 +581,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     } else if (overlayRef.current) {
       try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch {}
       overlayRef.current = null;
+      setStyleVersion((v) => v + 1);
     }
   }, [displayMode, deckLayers]);
 
@@ -586,7 +600,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           </div>
           <p className="mt-0.5 text-[11px] text-slate-300">{hoverInfo.zone.diagnosis_headline}</p>
           <p className="mt-1 font-mono text-[10px] tabular-nums text-slate-400">
-            1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute > 0 && stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · Floods at &ge;{hoverInfo.zone.rain_to_flood_mm} mm/hr
+            1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute > 0 && stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · {hoverInfo.zone.rain_to_flood_mm >= 150 ? "High-WSI onset >150 mm/hr" : `Floods at ≥${hoverInfo.zone.rain_to_flood_mm} mm/hr`}
           </p>
         </div>
       )}

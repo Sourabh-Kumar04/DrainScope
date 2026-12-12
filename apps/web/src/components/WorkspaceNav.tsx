@@ -13,6 +13,17 @@ const NAV_ITEMS = [
   { href: "/about", label: "Accuracy", key: "5", icon: BookOpen, keepQuery: false },
 ];
 
+function getLiveScenarioQuery(): string {
+  const current = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams();
+  for (const k of ["rain", "yr", "nbs", "park"]) {
+    const v = current.get(k);
+    if (v) params.set(k, v);
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
 function WorkspaceNavInner() {
   const pathname = usePathname();
   const router = useRouter();
@@ -43,11 +54,11 @@ function WorkspaceNavInner() {
         return;
       }
       const hit = NAV_ITEMS.find((item) => item.key === e.key);
-      if (hit) router.push(hit.keepQuery ? `${hit.href}${scenarioQuery}` : hit.href);
+      if (hit) router.push(hit.keepQuery ? `${hit.href}${getLiveScenarioQuery()}` : hit.href);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router, scenarioQuery]);
+  }, [router]);
 
   return (
     <header className="relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-[#223042] bg-[#0B1017] px-4">
@@ -58,7 +69,7 @@ function WorkspaceNavInner() {
           </span>
           <span className="font-mono text-xs font-bold tracking-[0.16em] text-white">DRAINSCOPE</span>
         </Link>
-        <span className="hidden font-mono text-[11px] text-[#52657D] sm:inline">
+        <span className="hidden whitespace-nowrap font-mono text-[11px] text-[#52657D] xl:inline">
           {"//"} HYDRO-OPERATIONS WORKSPACE
         </span>
       </div>
@@ -71,15 +82,20 @@ function WorkspaceNavInner() {
             <Link
               key={item.href}
               href={item.keepQuery ? `${item.href}${scenarioQuery}` : item.href}
+              onClick={(e) => {
+                if (!item.keepQuery) return;
+                e.preventDefault();
+                router.push(`${item.href}${getLiveScenarioQuery()}`);
+              }}
               title={`${item.label} (${item.key})`}
-              className={`relative flex h-full items-center gap-1.5 px-3 text-xs font-medium transition ${
+              className={`relative flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium transition ${
                 active
                   ? "text-white after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:bg-[#5BB4F8]"
                   : "text-[#8BA0B8] hover:text-white"
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#5BB4F8]" : "text-[#647B94]"}`} />
-              <span className="hidden md:inline">{item.label}</span>
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#5BB4F8]" : "text-[#647B94]"}`} />
+              <span className="hidden whitespace-nowrap md:inline">{item.label}</span>
             </Link>
           );
         })}

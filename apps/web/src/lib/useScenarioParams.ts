@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { ProjectionYear } from "./types";
 
@@ -17,5 +17,19 @@ export function useScenarioParams(defaults?: { yr?: ProjectionYear; nbs?: number
     return raw === null ? (defaults?.nbs ?? 0) : Math.min(40, Math.max(0, Number(raw) || 0));
   });
   const [parkDetention, setParkDetention] = useState(() => sp.get("park") === "1");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("rain", String(rain));
+    params.set("yr", String(yr));
+    params.set("nbs", String(nbsPct));
+    if (parkDetention) params.set("park", "1");
+    else params.delete("park");
+    const next = `${window.location.pathname}?${params.toString()}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [rain, yr, nbsPct, parkDetention]);
+
   return { rain, setRain, yr, setYr, nbsPct, setNbsPct, parkDetention, setParkDetention };
 }

@@ -145,6 +145,15 @@ def _rain_to_flood_mm(static_wsi: float, rain_mult: float, threshold: float = 0.
     return round(min(150.0, max(10.0, raw_mm)), 0)
 
 
+def _clean_sink_m(value: object) -> float:
+    """DEM nodata sentinel guard: clamp outside (-50, 500) m to 0.0."""
+    try:
+        v = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0.0
+    return round(v, 2) if -50.0 < v < 500.0 else 0.0
+
+
 def _haversine_m(p1: list[float], p2: list[float]) -> float:
     lon1, lat1 = math.radians(p1[0]), math.radians(p1[1])
     lon2, lat2 = math.radians(p2[0]), math.radians(p2[1])
@@ -317,7 +326,7 @@ def _build_diagnosis(
         )
     if nearest_park_m <= 350.0 and park_name != "None mapped":
         actions.append(
-            f"Evaluate a 30 cm shallow bioswale at {park_name} (screening capacity ~{park_offset_pct}% of 1-hr zone runoff)."
+            f"Evaluate a 30 cm shallow bioswale at {park_name} (screening capacity ~{park_offset_pct}% of 1-hr zone runoff).".replace("(screening capacity ~0% of 1-hr zone runoff)", "(screening capacity <1% of 1-hr zone runoff)")
         )
     elif impervious_pct >= 70.0:
         actions.append("Retrofit roadside parking bays and colony lanes with permeable paver blocks & recharge trenches.")
@@ -797,7 +806,7 @@ class CatchmentEngine:
 
             nearest_drain_m = round(float(p.get("nearest_drain_m", 0.0)), 1)
             nearest_drain_name = str(p.get("_nearest_drain_name", "Mapped Trunk Drain (OSM)"))
-            sink_max_m = round(float(p.get("sink_max_m", 0.0)), 2)
+            sink_max_m = _clean_sink_m(p.get("sink_max_m", 0.0))
             underpass_trap = bool(p.get("underpass_trap", False))
             area_ha = float(p.get("area_ha", 0.5))
             park_name = str(p.get("park_name", "None mapped"))
@@ -1071,7 +1080,7 @@ class CatchmentEngine:
                     ips_score=float(si),
                     risk_tier=tier,
                     twi_p90=round(float(row.twi_p90), 2),
-                    sink_max_m=round(float(row.sink_max_m), 2),
+                    sink_max_m=_clean_sink_m(row.sink_max_m),
                     impervious_pct=round(float(imp), 1),
                     nearest_drain_m=round(float(row.nearest_drain_m), 1),
                     underpass_trap=bool(row.underpass_trap),

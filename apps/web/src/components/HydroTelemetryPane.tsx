@@ -10,6 +10,7 @@ interface HydroTelemetryPaneProps {
   isExplicitSelection: boolean;
   topZones: ZoneProperties[];
   summary: CatchmentSummary | null;
+  loading?: boolean;
   rainfallMmHr: number;
   stormMinute: number;
   projectionYears: ProjectionYear;
@@ -44,6 +45,7 @@ export default function HydroTelemetryPane({
   isExplicitSelection,
   topZones,
   summary,
+  loading = false,
   rainfallMmHr,
   stormMinute,
   projectionYears,
@@ -116,7 +118,8 @@ export default function HydroTelemetryPane({
   };
 
   const displayProgress = stormMinute <= 0 ? 1.0 : Math.max(0.08, Math.min(1.0, stormMinute / 60));
-  const cursorMin = stormMinute <= 0 ? 38 : Math.round(stormMinute);
+  const [hoverMin, setHoverMin] = useState<number | null>(null);
+  const cursorMin = hoverMin ?? (stormMinute <= 0 ? 38 : Math.round(stormMinute));
 
   const hydro = useMemo(() => {
     const nbsDamp = Math.max(0.55, 1 - (nbsPct / 100) * 0.65 - (parkDetention ? 0.12 : 0));
@@ -159,13 +162,16 @@ export default function HydroTelemetryPane({
     activeZone && Number.isFinite(activeZone.sink_max_m) && activeZone.sink_max_m > -50 && activeZone.sink_max_m < 500
       ? Number(activeZone.sink_max_m)
       : 0;
+  const peakFlowValid = Boolean(
+    activeZone?.rational_method_valid && activeZone.peak_flow_lps !== null,
+  );
   const livePondCm = Math.round((activeZone?.est_ponding_cm ?? 0) * displayProgress);
   const waterFrac = Math.min(1, Math.max(0.08, livePondCm / 55));
   const waterY = 82 - waterFrac * 24;
   const dipDepthY = activeZone?.underpass_trap ? 86 : cleanSinkM > 0.2 ? 82 : 76;
 
   return (
-    <aside className="flex h-full flex-col gap-2.5 overflow-y-auto pr-0.5">
+    <aside className="flex h-auto flex-col gap-2.5 overflow-visible pr-0.5 lg:h-full lg:overflow-y-auto">
       <section className="shrink-0 rounded-lg border border-[#223042] bg-[#101722] p-3">
         <div className="flex items-center justify-between border-b border-[#1D2A3B] pb-2">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
@@ -179,11 +185,15 @@ export default function HydroTelemetryPane({
         <div className="mt-2 grid grid-cols-3 divide-x divide-[#1D2A3B] font-mono text-[11px]">
           <div className="pr-2">
             <p className="font-sans text-[10px] text-[#7D92AA]">Peak Flow</p>
-            <p className="font-semibold tabular-nums text-white">{hydro.peakRate} L/s</p>
+            <p className="font-semibold tabular-nums text-white">
+              {peakFlowValid ? `${hydro.peakRate} L/s` : activeZone ? "Suppressed >50 ha" : "—"}
+            </p>
           </div>
           <div className="px-2.5">
             <p className="font-sans text-[10px] text-[#7D92AA]">1-Hr Runoff</p>
-            <p className="font-semibold tabular-nums text-[#5BB4F8]">{hydro.totalVolKl.toLocaleString()} KL</p>
+            <p className="font-semibold tabular-nums text-[#5BB4F8]">
+              {activeZone ? `${hydro.totalVolKl.toLocaleString()} KL` : "—"}
+            </p>
           </div>
           <div className="pl-2.5">
             <p className="font-sans text-[10px] text-[#7D92AA]">72h Moisture</p>
@@ -193,7 +203,18 @@ export default function HydroTelemetryPane({
           </div>
         </div>
 
-        <svg viewBox="0 0 440 150" className="mt-2 h-[132px] w-full" role="img" aria-label="Storm hyetograph and runoff hydrograph">
+        <svg
+          viewBox="0 0 440 150"
+          className="mt-2 h-[132px] w-full cursor-crosshair"
+          role="img"
+          aria-label="Storm hyetograph and runoff hydrograph"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 440;
+            setHoverMin(Math.max(0, Math.min(60, Math.round(((x - 34) / 392) * 60))));
+          }}
+          onMouseLeave={() => setHoverMin(null)}
+        >
           <defs>
             <linearGradient id="hydro-area" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#5BB4F8" stopOpacity="0.34" />
@@ -236,7 +257,7 @@ export default function HydroTelemetryPane({
             fontSize="8.5"
             fontFamily="var(--font-mono)"
           >
-            T+{cursorMin}m · {hydro.cursorPt.q} L/s
+            {peakFlowValid ? `T+${cursorMin}m · ${hydro.cursorPt.q} L/s` : `T+${cursorMin}m · —`}
           </text>
         </svg>
       </section>
@@ -319,8 +340,10 @@ export default function HydroTelemetryPane({
             </p>
             <div className="mt-2 grid grid-cols-4 divide-x divide-[#1D2A3B] border-t border-[#1D2A3B] pt-2 font-mono text-[10px]">
               <div className="pr-2">
-                <p className="font-sans text-[9px] text-[#7D92AA]">Onset</p>
-                <p className="font-semibold text-[#5BB4F8]">&ge;{activeZone.rain_to_flood_mm} mm/h</p>
+                <p className="font-sans text-[9px] text-[#7D92AA]">WSI Onset</p>
+                <p className="font-semibold text-[#5BB4F8]">
+                  {activeZone.rain_to_flood_mm >= 150 ? ">150 mm/h" : `≥${activeZone.rain_to_flood_mm} mm/h`}
+                </p>
               </div>
               <div className="px-2">
                 <p className="font-sans text-[9px] text-[#7D92AA]">Area</p>
@@ -332,7 +355,7 @@ export default function HydroTelemetryPane({
               </div>
               <div className="pl-2">
                 <p className="font-sans text-[9px] text-[#7D92AA]">Park Relief</p>
-                <p className="truncate font-semibold text-[#34D399]">~{activeZone.park_offset_pct}%</p>
+                <p className="truncate font-semibold text-[#34D399]">{activeZone.park_offset_pct > 0 && activeZone.park_offset_pct < 1 ? "<1%" : `~${activeZone.park_offset_pct}%`}</p>
               </div>
             </div>
           </>
@@ -341,17 +364,17 @@ export default function HydroTelemetryPane({
         )}
       </section>
 
-      <section className="flex min-h-[210px] flex-1 flex-col overflow-hidden rounded-lg border border-[#223042] bg-[#101722]">
+      <section className="flex min-h-[320px] flex-col overflow-hidden rounded-lg border border-[#223042] bg-[#101722] lg:min-h-[210px] lg:flex-1">
         <div className="flex items-center justify-between border-b border-[#1D2A3B] px-3 py-2">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
             Hotspot Register &amp; Infrastructure Dispatch
           </h2>
           <span className="font-mono text-[10px] text-[#7D92AA]">
-            {summary ? `${summary.critical_count} Crit · ${summary.high_count} High` : "Ranking…"}
+            {summary ? `${summary.critical_count} Crit · ${summary.high_count} High${loading ? " · SYNCING" : ""}` : "Ranking…"}
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="max-h-[320px] flex-1 overflow-y-auto lg:max-h-none">
           <table className="w-full text-left text-[11px]">
             <thead className="sticky top-0 border-b border-[#1D2A3B] bg-[#0D131D] font-mono text-[9px] uppercase tracking-wider text-[#7D92AA]">
               <tr>
@@ -421,10 +444,13 @@ export default function HydroTelemetryPane({
                 Parks: {parkDetention ? "ON" : "OFF"}
               </button>
 
-              {isExplicitSelection && activeZone && (
+              {activeZone && (
                 <button
                   type="button"
-                  onClick={onToggleZoneOnlyFix}
+                  onClick={() => {
+                    if (!isExplicitSelection) onSelectZone(activeZone);
+                    onToggleZoneOnlyFix();
+                  }}
                   className={`rounded border px-2 py-0.5 transition ${
                     zoneOnlyFix
                       ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
