@@ -273,11 +273,16 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 10], 0, "#151f2e", 18, "#1e293b", 40, "#334155", 70, "#475569"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.54, "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-opacity": 0.32, "fill-extrusion-vertical-gradient": true,
         },
       }, firstSymbolId);
     } catch {}
 
+    addSafe({
+      id: "ds-zones-selected-fill", type: "fill", source: "ds-zones",
+      filter: ["==", ["get", "zone_id"], "__none__"],
+      paint: { "fill-color": "#5bb4f8", "fill-opacity": 0.36 },
+    });
     addSafe({
       id: "ds-zones-selected-glow", type: "line", source: "ds-zones",
       filter: ["==", ["get", "zone_id"], "__none__"],
@@ -318,11 +323,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       center: [77.232, 28.562],
       zoom: 13.5,
       maxZoom: 17,
-      pitch: liveRef.current.is3D ? 56 : 0,
+      pitch: liveRef.current.is3D ? 40 : 0,
       bearing: liveRef.current.is3D ? -20 : 0,
       maxPitch: 75,
       antialias: true,
-      attributionControl: { compact: false, customAttribution: "Copernicus GLO-30 · AWS Terrarium 3D · OpenFreeMap 3D" },
+      attributionControl: { compact: true, customAttribution: "Copernicus GLO-30 · OSM" },
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     map.on("style.load", () => { installNative3DLayers(map); setStyleVersion((v) => v + 1); });
@@ -416,11 +421,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     try {
       if (map.getSource("aws-terrarium-terrain")) {
         const has = Boolean(map.getTerrain());
-        if (use3DTerrain && !has) map.setTerrain({ source: "aws-terrarium-terrain", exaggeration: 2.0 });
+        if (use3DTerrain && !has) map.setTerrain(null);
         else if (!use3DTerrain && has) map.setTerrain(null);
       }
     } catch { map.setTerrain(null); }
-    const targetPitch = is3D ? 56 : 0;
+    const targetPitch = is3D ? 40 : 0;
     if (Math.abs(map.getPitch() - targetPitch) > 1) map.easeTo({ pitch: targetPitch, bearing: is3D ? -20 : 0, duration: 650 });
   }, [styleVersion, is3D, displayMode]);
 
@@ -433,6 +438,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       "drainscope-3d-buildings": is3D,
       "ds-zones-fill": showContours,
       "ds-zones-feather": showContours,
+      "ds-zones-selected-fill": showContours,
       "ds-zones-selected-glow": showContours,
       "ds-zones-selected-outline": showContours,
       "ds-drains-glow": showDrains,
@@ -474,6 +480,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       map.setPaintProperty("ds-zones-feather", "line-opacity", Math.max(0.38, Math.min(0.95, contourOpacity * 0.95)));
     }
     const selFilter: maplibregl.FilterSpecification = ["==", ["get", "zone_id"], selectedZoneId ?? "__none__"];
+    if (map.getLayer("ds-zones-selected-fill")) map.setFilter("ds-zones-selected-fill", selFilter);
     if (map.getLayer("ds-zones-selected-glow")) map.setFilter("ds-zones-selected-glow", selFilter);
     if (map.getLayer("ds-zones-selected-outline")) map.setFilter("ds-zones-selected-outline", selFilter);
   }, [styleVersion, is3D, displayMode, basemap, showDrains, showParks, showIncidents, showUnderpasses, showMicroDrains, showFlow, contourOpacity, stormProgress, stormMinute, selectedZoneId]);
@@ -525,15 +532,15 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       for (const pt of [z.nearest_drain_coord, z.nearest_park_m <= 450 ? z.nearest_park_coord : null]) {
         if (pt) { minLng = Math.min(minLng, pt[0]); maxLng = Math.max(maxLng, pt[0]); minLat = Math.min(minLat, pt[1]); maxLat = Math.max(maxLat, pt[1]); }
       }
-      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 15.8, pitch: liveRef.current.is3D ? 52 : 0, duration: 750 });
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.5, pitch: liveRef.current.is3D ? 40 : 0, duration: 750 });
     } else if (!selectedZoneId && !flyTarget) {
-      map.flyTo({ center: [77.232, 28.562], zoom: 13.5, pitch: liveRef.current.is3D ? 56 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 800 });
+      map.flyTo({ center: [77.232, 28.562], zoom: 13.5, pitch: liveRef.current.is3D ? 40 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 800 });
     }
   }, [selectedZoneId, flyTarget]);
 
   useEffect(() => {
     if (mapRef.current && flyTarget) {
-      mapRef.current.flyTo({ center: [flyTarget.lng, flyTarget.lat], zoom: flyTarget.zoom, pitch: liveRef.current.is3D ? 58 : 0, duration: 850 });
+      mapRef.current.flyTo({ center: [flyTarget.lng, flyTarget.lat], zoom: flyTarget.zoom, pitch: liveRef.current.is3D ? 40 : 0, duration: 850 });
     }
   }, [flyTarget]);
 

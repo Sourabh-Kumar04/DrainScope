@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
@@ -11,6 +11,7 @@ body {
   padding: 0;
   background-color: #0b1017;
   color: #e6edf5;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }

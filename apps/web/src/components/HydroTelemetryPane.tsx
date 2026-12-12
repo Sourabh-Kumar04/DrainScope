@@ -308,14 +308,15 @@ export default function HydroTelemetryPane({
               <line x1="114" y1={waterY} x2="330" y2={waterY} stroke="#7DD3FC" strokeWidth="1.5" />
               <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42 L426,102 L34,102 Z`} fill="url(#ground-fill)" />
               <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42`} fill="none" stroke="#A89882" strokeWidth="1.6" />
-              <line x1="138" y1="95" x2="356" y2="95" stroke="#5BB4F8" strokeWidth="1" strokeDasharray="3 3" />
-              <text x="150" y={Math.max(16, waterY - 5)} fill="#E6EDF5" fontSize="8.5" fontFamily="var(--font-mono)">
-                Simulated Ponding: ~{livePondCm} cm ({activeZone.impervious_pct}% paved)
-              </text>
-              <text x="150" y="104" fill="#7D92AA" fontSize="8" fontFamily="var(--font-mono)">
-                Outfall: {activeZone.nearest_drain_name} ({activeZone.nearest_drain_m} m) · DEM Dip {cleanSinkM.toFixed(2)} m
+              <line x1="138" y1="96" x2="356" y2="96" stroke="#5BB4F8" strokeWidth="1" strokeDasharray="3 3" />
+              <rect x="136" y={Math.max(8, waterY - 20)} width="196" height="15" rx="3" fill="#0B1017" fillOpacity="0.9" stroke="#223042" strokeWidth="0.8" />
+              <text x="234" y={Math.max(18.5, waterY - 9.5)} textAnchor="middle" fill="#E6EDF5" fontSize="8.5" fontFamily="var(--font-mono)">
+                Ponding ~{livePondCm} cm · {activeZone.impervious_pct}% paved
               </text>
             </svg>
+            <p className="mt-1 truncate font-mono text-[9px] text-[#7D92AA]">
+              Outfall: {activeZone.nearest_drain_name} ({activeZone.nearest_drain_m} m) · DEM Dip {cleanSinkM.toFixed(2)} m
+            </p>
             <div className="mt-2 grid grid-cols-4 divide-x divide-[#1D2A3B] border-t border-[#1D2A3B] pt-2 font-mono text-[10px]">
               <div className="pr-2">
                 <p className="font-sans text-[9px] text-[#7D92AA]">Onset</p>
