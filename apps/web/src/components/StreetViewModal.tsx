@@ -29,30 +29,77 @@ function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number)
 }
 
 async function findNearestMapillaryImage(lat: number, lng: number, token: string, signal: AbortSignal) {
-  for (const r of [0.0015, 0.0042, 0.0095]) {
+  const fetchWithTimeout = async (url: string, ms: number) => {
+    const inner = new AbortController();
+    const onAbort = () => inner.abort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => inner.abort(), ms);
+    try {
+      return await fetch(url, { signal: inner.signal });
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    }
+  };
+
+  try {
+    const r = 0.0055;
     const bbox = `${(lng - r).toFixed(6)},${(lat - r).toFixed(6)},${(lng + r).toFixed(6)},${(lat + r).toFixed(6)}`;
-    const res = await fetch(`https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,is_pano,captured_at,geometry&bbox=${bbox}&limit=40`, { signal });
-    if (!res.ok) {
-      if (res.status === 401 || res.status === 403) throw new Error("Mapillary token rejected (401/403). Check NEXT_PUBLIC_MAPILLARY_TOKEN in apps/web/.env.local.");
-      continue;
+    const res = await fetchWithTimeout(
+      `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,is_pano,captured_at,geometry&bbox=${bbox}&limit=50`,
+      4500,
+    );
+    if (res.status === 401 || res.status === 403) {
+      throw new Error("Mapillary token rejected (401/403). Check NEXT_PUBLIC_MAPILLARY_TOKEN.");
     }
-    const items = ((await res.json()) as { data?: MapillaryCandidate[] }).data ?? [];
-    if (items.length === 0) continue;
-    const scored = items
-      .map((item) => ({ item, distM: item.geometry?.coordinates ? haversineMeters(lat, lng, item.geometry.coordinates[1], item.geometry.coordinates[0]) : 9999 }))
-      .sort((a, b) => {
-        const panoDiff = Number(Boolean(b.item.is_pano)) - Number(Boolean(a.item.is_pano));
-        return panoDiff !== 0 && Math.abs(a.distM - b.distM) < 250 ? panoDiff : a.distM - b.distM;
-      });
-    const best = scored[0];
-    if (best) {
-      return {
-        id: best.item.id,
-        isPano: Boolean(best.item.is_pano),
-        distM: Math.round(best.distM),
-        capturedDate: best.item.captured_at ? new Date(best.item.captured_at).toISOString().slice(0, 10) : null,
+    if (res.ok) {
+      const items = ((await res.json()) as { data?: MapillaryCandidate[] }).data ?? [];
+      const scored = items
+        .map((item) => ({
+          item,
+          distM: item.geometry?.coordinates ? haversineMeters(lat, lng, item.geometry.coordinates[1], item.geometry.coordinates[0]) : 9999,
+        }))
+        .sort((a, b) => {
+          const panoDiff = Number(Boolean(b.item.is_pano)) - Number(Boolean(a.item.is_pano));
+          return panoDiff !== 0 && Math.abs(a.distM - b.distM) < 200 ? panoDiff : a.distM - b.distM;
+        });
+      if (scored[0]) {
+        return {
+          id: scored[0].item.id,
+          isPano: Boolean(scored[0].item.is_pano),
+          distM: Math.round(scored[0].distM),
+          capturedDate: scored[0].item.captured_at ? new Date(scored[0].item.captured_at).toISOString().slice(0, 10) : null,
+        };
+      }
+    }
+  } catch (err) {
+    if (signal.aborted) throw err;
+    if (err instanceof Error && err.message.includes("401/403")) throw err;
+  }
+
+  // Fallback to nearest pre-verified Barapullah street corridor image
+  try {
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+    const res = await fetch(`${apiBase}/v1/catchments/barapullah/micro-drains`, { signal });
+    if (res.ok) {
+      const fc = (await res.json()) as {
+        features?: Array<{
+          geometry?: { coordinates?: [number, number] };
+          properties?: { image_id?: string; captured_date?: string };
+        }>;
       };
+      const best = (fc.features ?? [])
+        .filter((f) => f.properties?.image_id && f.geometry?.coordinates)
+        .map((f) => ({
+          id: String(f.properties!.image_id),
+          capturedDate: f.properties?.captured_date ?? null,
+          distM: Math.round(haversineMeters(lat, lng, f.geometry!.coordinates![1], f.geometry!.coordinates![0])),
+        }))
+        .sort((a, b) => a.distM - b.distM)[0];
+      if (best) return { id: best.id, isPano: false, distM: best.distM, capturedDate: best.capturedDate };
     }
+  } catch {
+    // ignore fallback failure
   }
   return null;
 }

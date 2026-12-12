@@ -88,7 +88,7 @@ async function buildHybridMapTexture(
   let baseLoaded = 0;
   if (mode === "streets") {
     baseLoaded = await drawLayer(
-      (tx, ty, host) => `https://${host}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${tx}/${ty}.png`,
+      (tx, ty) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${tx}`,
     );
   } else {
     baseLoaded = await drawLayer(
@@ -101,7 +101,10 @@ async function buildHybridMapTexture(
     }
     if (mode === "hybrid") {
       await drawLayer(
-        (tx, ty, host) => `https://${host}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/${z}/${tx}/${ty}.png`,
+        (tx, ty) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${z}/${ty}/${tx}`,
+      );
+      await drawLayer(
+        (tx, ty) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${ty}/${tx}`,
       );
     }
   }
@@ -174,7 +177,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
       if (e > maxZ) maxZ = e;
     }
     const reliefSpan = Math.max(0.5, maxZ - minZ);
-    const visualVertScale = Math.min(2.2, Math.max(0.35, 3.4 / reliefSpan));
+    const visualVertScale = Math.min(1.1, Math.max(0.08, 3.2 / reliefSpan));
 
     for (let i = 0; i < totalCells; i++) {
       bedZ[i] = patch.elevations[i] - minZ;
@@ -235,12 +238,12 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
         tPos.setY(i, bedZ[i] * visualVertScale);
         if (hasMap) {
           const [r, g, b] = isDrain[i]
-            ? [0.40, 0.96, 1.0]
+            ? [0.68, 0.97, 1.0]
             : isBioswale[i]
-            ? [0.38, 1.0, 0.55]
+            ? [0.60, 1.0, 0.74]
             : isUnderpass[i]
-            ? [1.0, 0.48, 0.56]
-            : [0.88, 0.88, 0.90];
+            ? [1.0, 0.72, 0.76]
+            : [0.97, 0.98, 1.0];
           tColors[i * 3] = r; tColors[i * 3 + 1] = g; tColors[i * 3 + 2] = b;
         } else {
           const norm = Math.min(1, Math.max(0, bedZ[i] / reliefSpan));
@@ -562,7 +565,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                {patch ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · Imagery © Esri / CARTO` : "Preparing real terrain & satellite map"}
+                {patch ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · Imagery © Esri` : "Preparing real terrain & satellite map"}
               </p>
             </div>
           </div>

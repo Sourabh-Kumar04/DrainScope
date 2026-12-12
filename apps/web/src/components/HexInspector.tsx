@@ -164,7 +164,7 @@ export default function HexInspector({
               <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
                 <span>Impervious cover · DEM dip</span>
                 <span className="font-mono tabular-nums text-[#E5E7EB]">
-                  {zone.impervious_pct}% · {zone.sink_max_m} m
+                  {zone.impervious_pct}% · {Number.isFinite(zone.sink_max_m) && zone.sink_max_m > -50 && zone.sink_max_m < 500 ? `${Number(zone.sink_max_m).toFixed(2)} m` : "Flat (0 m)"}
                 </span>
               </div>
               {zone.rational_scope_note && (

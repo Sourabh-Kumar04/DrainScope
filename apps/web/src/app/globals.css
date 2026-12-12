@@ -37,3 +37,39 @@ input[type="range"] {
 .ds-map-popup {
   z-index: 40;
 }
+
+/* Dark-glass MapLibre controls matching the studio HUD */
+.maplibregl-ctrl-group {
+  background: rgba(11, 16, 24, 0.86) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 76, 99, 0.65) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  overflow: hidden;
+}
+.maplibregl-ctrl-group button {
+  background: transparent !important;
+  border-color: rgba(56, 76, 99, 0.45) !important;
+  width: 30px !important;
+  height: 30px !important;
+}
+.maplibregl-ctrl-group button:hover {
+  background: rgba(34, 197, 229, 0.16) !important;
+}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+.maplibregl-ctrl-attrib {
+  background: rgba(11, 16, 24, 0.72) !important;
+  backdrop-filter: blur(8px);
+  color: #64748b !important;
+  font-size: 10px !important;
+  border-top-left-radius: 6px;
+}
+.maplibregl-ctrl-attrib a {
+  color: #94a3b8 !important;
+}
+.maplibregl-ctrl-attrib-button {
+  background-color: rgba(15, 23, 36, 0.85) !important;
+  filter: invert(0.85);
+}
