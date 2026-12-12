@@ -22,7 +22,7 @@ function buildEsriSatelliteExportUrl(centerLat: number, centerLng: number): stri
   return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=1024,1024&format=jpg&f=image`;
 }
 
-async function buildSurfaceThumbUrl(mode: SurfaceMapMode): string {
+function buildSurfaceThumbUrl(mode: SurfaceMapMode): string {
   if (typeof document === "undefined") return "";
   const c = document.createElement("canvas");
   c.width = 48;
@@ -79,7 +79,7 @@ async function buildSurfaceThumbUrl(mode: SurfaceMapMode): string {
   return c.toDataURL();
 }
 
-async function buildHybridMapTexture(
+async async function buildHybridMapTexture(
   centerLat: number,
   centerLng: number,
   mode: "hybrid" | "satellite" | "streets",
