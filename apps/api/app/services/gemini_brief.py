@@ -1,4 +1,4 @@
-"""Bounded Gemini synthesis for Zone Intervention Briefs.
+"""Bounded Gemini 3.5 Flash-Lite synthesis for Zone Intervention Briefs.
 
 Strictly enforces structured JSON output (temperature=0.2) grounded solely in
 precomputed deterministic telemetry. Falls back cleanly to None when
@@ -63,7 +63,7 @@ def _call_gemini_model(api_key: str, model: str, system_instruction: str, prompt
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=12.0) as resp:
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
             body = json.loads(resp.read().decode("utf-8"))
         parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")).strip()
@@ -92,8 +92,7 @@ def synthesize_gemini_brief(telemetry: dict[str, Any]) -> tuple[str, list[str]] 
     if not api_key:
         return None
 
-    primary = os.getenv("GEMINI_BRIEF_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    candidates = list(dict.fromkeys([primary, "gemini-3.5-flash-lite", "gemini-3.8-flash"]))
+    model = os.getenv("GEMINI_BRIEF_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
     system_instruction = (
         "You are a senior urban hydrologist reviewing deterministic pluvial flood screening telemetry "
@@ -108,8 +107,4 @@ def synthesize_gemini_brief(telemetry: dict[str, Any]) -> tuple[str, list[str]] 
         + json.dumps(telemetry, indent=2)
     )
 
-    for model in candidates:
-        out = _call_gemini_model(api_key, model, system_instruction, prompt)
-        if out is not None:
-            return out
-    return None
+    return _call_gemini_model(api_key, model, system_instruction, prompt)
