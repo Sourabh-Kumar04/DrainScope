@@ -3,21 +3,20 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BarChart3, BookOpen, ChevronLeft, ChevronRight, Crosshair, Home, Keyboard, Map as MapIcon, Table2, Waves } from "lucide-react";
+import { BarChart3, BookOpen, Crosshair, Keyboard, Map as MapIcon, Table2 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/map", label: "Flood Map", key: "1", icon: MapIcon, keepQuery: true },
+  { href: "/map", label: "Model Map", key: "1", icon: MapIcon, keepQuery: true },
   { href: "/hotspots", label: "Hotspots", key: "2", icon: Table2, keepQuery: true },
   { href: "/screener", label: "Site Check", key: "3", icon: Crosshair, keepQuery: true },
   { href: "/impact", label: "Park Impact", key: "4", icon: BarChart3, keepQuery: true },
-  { href: "/about", label: "Data & Accuracy", key: "5", icon: BookOpen, keepQuery: false },
+  { href: "/about", label: "Accuracy", key: "5", icon: BookOpen, keepQuery: false },
 ];
 
 function WorkspaceNavInner() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [expanded, setExpanded] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const scenarioQuery = (() => {
@@ -35,6 +34,7 @@ function WorkspaceNavInner() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "?") {
+        e.preventDefault();
         setShortcutsOpen((v) => !v);
         return;
       }
@@ -43,110 +43,101 @@ function WorkspaceNavInner() {
         return;
       }
       const hit = NAV_ITEMS.find((item) => item.key === e.key);
-      if (hit) {
-        router.push(hit.keepQuery ? `${hit.href}${scenarioQuery}` : hit.href);
-      }
+      if (hit) router.push(hit.keepQuery ? `${hit.href}${scenarioQuery}` : hit.href);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [router, scenarioQuery]);
 
   return (
-    <aside className={`relative z-30 flex h-screen shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[#06090F] py-3 transition-[width] duration-200 ${expanded ? "w-[196px] px-3" : "w-[54px] items-center"}`}>
-      <div className={`flex flex-col gap-3 ${expanded ? "w-full" : "items-center"}`}>
-        <Link href="/" title="DrainScope Home" className={`flex items-center gap-2.5 text-[#22D3EE] transition hover:opacity-90 ${expanded ? "px-1" : "justify-center"}`}>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#0E1520]">
-            <Waves className="h-4 w-4 text-[#22D3EE]" />
-          </div>
-          {expanded && <span className="text-xs font-bold tracking-[0.16em] text-white">DRAINSCOPE</span>}
+    <header className="relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-[#223042] bg-[#0B1017] px-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
+          <span className="flex h-6 w-6 items-center justify-center rounded border border-[#5BB4F8]/40 bg-[#101722] text-[#5BB4F8]">
+            <Crosshair className="h-3.5 w-3.5" />
+          </span>
+          <span className="font-mono text-xs font-bold tracking-[0.16em] text-white">DRAINSCOPE</span>
         </Link>
-
-        <div className="h-px w-full bg-white/[0.07]" />
-
-        <nav className={`flex flex-col gap-1 ${expanded ? "w-full" : "items-center"}`}>
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.keepQuery ? `${item.href}${scenarioQuery}` : item.href}
-                title={`${item.label} (${item.key})`}
-                className={`group relative flex items-center rounded-lg transition ${expanded ? "justify-between px-2.5 py-2 text-xs font-medium" : "h-9 w-9 justify-center"} ${
-                  active ? "bg-[#22D3EE]/12 text-[#22D3EE] ring-1 ring-inset ring-[#22D3EE]/30" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
-                }`}
-              >
-                <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {expanded && <span className="truncate">{item.label}</span>}
-                </span>
-                {expanded ? (
-                  <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9px] text-slate-400">{item.key}</kbd>
-                ) : (
-                  <span className="pointer-events-none absolute left-12 z-50 whitespace-nowrap rounded-md border border-white/10 bg-[#0D131D] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-xl transition group-hover:opacity-100">
-                    {item.label} <span className="ml-1 font-mono text-[10px] text-slate-400">[{item.key}]</span>
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        <span className="hidden font-mono text-[11px] text-[#52657D] sm:inline">
+          {"//"} HYDRO-OPERATIONS WORKSPACE
+        </span>
       </div>
 
-      <div className={`flex flex-col gap-1 ${expanded ? "w-full" : "items-center"}`}>
+      <nav className="flex h-full items-center gap-1">
+        {NAV_ITEMS.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.keepQuery ? `${item.href}${scenarioQuery}` : item.href}
+              title={`${item.label} (${item.key})`}
+              className={`relative flex h-full items-center gap-1.5 px-3 text-xs font-medium transition ${
+                active
+                  ? "text-white after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:bg-[#5BB4F8]"
+                  : "text-[#8BA0B8] hover:text-white"
+              }`}
+            >
+              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#5BB4F8]" : "text-[#647B94]"}`} />
+              <span className="hidden md:inline">{item.label}</span>
+            </Link>
+          );
+        })}
+
+        <div className="mx-1.5 h-4 w-px bg-[#223042]" />
+
         <button
+          type="button"
           onClick={() => setShortcutsOpen((v) => !v)}
           title="Keyboard Shortcuts (?)"
-          className={`flex items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white ${expanded ? "gap-2.5 px-2.5 py-2 text-xs" : "h-9 w-9 justify-center"}`}
+          aria-label="Keyboard Shortcuts"
+          className={`rounded border p-1.5 transition ${
+            shortcutsOpen
+              ? "border-[#5BB4F8]/60 bg-[#142030] text-[#5BB4F8]"
+              : "border-transparent text-[#8BA0B8] hover:border-[#223042] hover:bg-[#101722] hover:text-white"
+          }`}
         >
-          <Keyboard className="h-4 w-4 shrink-0" />
-          {expanded && <span>Shortcuts (?)</span>}
+          <Keyboard className="h-3.5 w-3.5" />
         </button>
-        <button
-          onClick={() => setExpanded((v) => !v)}
-          title={expanded ? "Collapse" : "Expand"}
-          className={`flex items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white ${expanded ? "gap-2.5 px-2.5 py-2 text-xs" : "h-9 w-9 justify-center"}`}
-        >
-          {expanded ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          {expanded && <span>Collapse</span>}
-        </button>
-        <Link
-          href="/"
-          title="Home"
-          className={`flex items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white ${expanded ? "gap-2.5 px-2.5 py-2 text-xs" : "h-9 w-9 justify-center"}`}
-        >
-          <Home className="h-4 w-4 shrink-0" />
-          {expanded && <span>Home</span>}
-        </Link>
-      </div>
+      </nav>
 
       {shortcutsOpen && (
-        <div className="fixed bottom-16 left-16 z-50 w-64 rounded-2xl border border-white/15 bg-[#0B111B]/95 p-4 text-xs shadow-2xl backdrop-blur-xl">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-bold text-white">Keyboard Shortcuts</span>
-            <button onClick={() => setShortcutsOpen(false)} className="text-[11px] text-slate-400 hover:text-white">Esc</button>
+        <div className="absolute right-4 top-12 z-50 w-64 rounded-md border border-[#223042] bg-[#101722] p-3.5 text-xs shadow-2xl">
+          <div className="mb-2 flex items-center justify-between border-b border-[#223042] pb-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+              Keyboard Shortcuts
+            </span>
+            <button onClick={() => setShortcutsOpen(false)} className="font-mono text-[10px] text-slate-400 hover:text-white">
+              Esc
+            </button>
           </div>
-          <div className="space-y-1.5 text-[11px] text-slate-300">
+          <dl className="space-y-1.5 text-[11px]">
             {NAV_ITEMS.map((i) => (
-              <div key={i.key} className="flex justify-between">
-                <span>{i.label}</span>
-                <kbd className="rounded border border-white/10 bg-white/[0.05] px-1.5 font-mono text-[10px] text-[#22D3EE]">{i.key}</kbd>
+              <div key={i.key} className="flex items-center justify-between">
+                <dt className="text-slate-400">{i.label}</dt>
+                <dd className="rounded border border-[#223042] bg-[#0B1017] px-1.5 py-0.5 font-mono text-[10px] text-[#5BB4F8]">
+                  {i.key}
+                </dd>
               </div>
             ))}
-            <div className="flex justify-between border-t border-white/10 pt-1.5">
-              <span>Close panel / modal</span>
-              <kbd className="rounded border border-white/10 bg-white/[0.05] px-1.5 font-mono text-[10px] text-slate-400">Esc</kbd>
+            <div className="flex items-center justify-between border-t border-[#223042] pt-1.5">
+              <dt className="text-slate-400">Focus search</dt>
+              <dd className="rounded border border-[#223042] bg-[#0B1017] px-1.5 py-0.5 font-mono text-[10px] text-[#5BB4F8]">/</dd>
             </div>
-          </div>
+            <div className="flex items-center justify-between">
+              <dt className="text-slate-400">Close modal / panel</dt>
+              <dd className="rounded border border-[#223042] bg-[#0B1017] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">Esc</dd>
+            </div>
+          </dl>
         </div>
       )}
-    </aside>
+    </header>
   );
 }
 
 export default function WorkspaceNav() {
   return (
-    <Suspense fallback={<aside className="z-30 h-screen w-[54px] shrink-0 border-r border-white/[0.08] bg-[#06090F]" />}>
+    <Suspense fallback={<header className="z-40 h-12 shrink-0 border-b border-[#223042] bg-[#0B1017]" />}>
       <WorkspaceNavInner />
     </Suspense>
   );

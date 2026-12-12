@@ -149,9 +149,9 @@ function SiteScreenerPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#223042] pb-6">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#38BDF8]">
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">
             Portfolio Screening
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Site Flood Check</h1>
@@ -163,19 +163,19 @@ function SiteScreenerPage() {
         {result && (
           <button
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#0F1622] px-3.5 py-2 font-mono text-xs text-slate-200 transition hover:border-white/25 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#101722] px-3.5 py-2 font-mono text-xs text-slate-200 transition hover:border-white/25 hover:text-white"
           >
-            <Download className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <Download className="h-3.5 w-3.5 text-[#5BB4F8]" />
             Export Screened CSV
           </button>
         )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-white/[0.09] bg-[#0F1622] p-5 lg:col-span-2">
+        <div className="rounded-xl border border-[#223042] bg-[#101722] p-5 lg:col-span-2">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-xs font-semibold text-white">
-              <Crosshair className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <Crosshair className="h-3.5 w-3.5 text-[#5BB4F8]" />
               <span>Coordinates (Name, lat, lng)</span>
               <span className="font-mono text-[11px] font-normal text-slate-400">· {liveRowCount} rows</span>
             </label>
@@ -190,7 +190,7 @@ function SiteScreenerPage() {
               <button
                 type="button"
                 onClick={() => { setCsvText(SAMPLE_CSV); setError(null); setParseWarnings([]); }}
-                className="font-medium text-[#38BDF8] hover:underline"
+                className="font-medium text-[#5BB4F8] hover:underline"
               >
                 Load 7 South Delhi Samples
               </button>
@@ -202,7 +202,7 @@ function SiteScreenerPage() {
             value={csvText}
             placeholder="Moolchand Crossing,28.5644,77.2342"
             onChange={(e) => { setCsvText(e.target.value); setError(null); setParseWarnings([]); }}
-            className="w-full rounded-lg border border-white/[0.1] bg-[#090D12] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-lg border border-[#223042] bg-[#0B1017] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#5BB4F8]"
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -216,8 +216,8 @@ function SiteScreenerPage() {
                   onClick={() => addLandmarkRow(row)}
                   className={`rounded border px-2 py-0.5 text-[10px] transition ${
                     added
-                      ? "border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#7DD3FC]"
-                      : "border-white/[0.08] bg-[#090D12] text-slate-400 hover:text-white"
+                      ? "border-[#5BB4F8]/35 bg-[#5BB4F8]/10 text-[#7DD3FC]"
+                      : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
                   }`}
                 >
                   {label}
@@ -237,14 +237,14 @@ function SiteScreenerPage() {
           )}
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-white/[0.09] bg-[#0F1622] p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#223042] bg-[#101722] p-5">
           <div className="space-y-4">
             <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">Scenario Parameters</h2>
 
             <div>
               <div className="mb-1.5 flex justify-between text-xs">
                 <span className="text-slate-400">Rainfall Intensity</span>
-                <span className="font-mono font-semibold text-[#38BDF8]">{rain} mm/hr</span>
+                <span className="font-mono font-semibold text-[#5BB4F8]">{rain} mm/hr</span>
               </div>
               <input
                 type="range" min={10} max={150} step={5} value={rain}
@@ -255,14 +255,14 @@ function SiteScreenerPage() {
 
             <div>
               <span className="mb-1.5 block text-xs text-slate-400">Projection Horizon</span>
-              <div className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.07] bg-[#090D12] p-1 font-mono text-[11px]">
+              <div className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.07] bg-[#0B1017] p-1 font-mono text-[11px]">
                 {([0, 2, 5, 10] as const).map((y) => (
                   <button
                     key={y}
                     type="button"
                     onClick={() => setYr(y)}
                     className={`rounded py-1 transition ${
-                      yr === y ? "bg-[#192436] font-semibold text-[#38BDF8]" : "text-slate-400 hover:text-white"
+                      yr === y ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
                     }`}
                   >
                     {y === 0 ? "Now" : `+${y}Y`}
@@ -287,7 +287,7 @@ function SiteScreenerPage() {
           <button
             onClick={handleRun}
             disabled={loading}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-[#38BDF8] py-2.5 text-xs font-semibold text-[#071018] transition hover:bg-[#7DD3FC] disabled:opacity-50"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-[#5BB4F8] py-2.5 text-xs font-semibold text-[#071018] transition hover:bg-[#7DD3FC] disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             {loading ? "Screening…" : "Run Portfolio Screen"}
@@ -297,10 +297,10 @@ function SiteScreenerPage() {
 
       {result && (
         <div className="mt-6 space-y-5">
-          <dl className="grid grid-cols-2 divide-x divide-y divide-white/[0.08] rounded-xl border border-white/[0.09] bg-[#0F1622] font-mono sm:grid-cols-4 sm:divide-y-0">
+          <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] font-mono sm:grid-cols-4 sm:divide-y-0">
             <div className="p-4">
               <dt className="font-sans text-[11px] text-slate-400">Mean Score</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums text-[#38BDF8]">{result.mean_score_100} / 100</dd>
+              <dd className="mt-1 text-xl font-semibold tabular-nums text-[#5BB4F8]">{result.mean_score_100} / 100</dd>
             </div>
             <div className="p-4">
               <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
@@ -316,9 +316,9 @@ function SiteScreenerPage() {
             </div>
           </dl>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.09] bg-[#0F1622]">
+          <div className="overflow-x-auto rounded-xl border border-[#223042] bg-[#101722]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] text-[10px] font-medium uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-4 py-3">Site</th>
                   <th className="px-3 py-3">Score</th>
@@ -330,7 +330,7 @@ function SiteScreenerPage() {
                   <th className="px-4 py-3 text-right">Map</th>
                 </tr>
               </thead>
-              <tbody key={`${runSeq}-${rain}-${yr}-${nbsPct}`} className="divide-y divide-white/[0.06]">
+              <tbody key={`${runSeq}-${rain}-${yr}-${nbsPct}`} className="divide-y divide-[#1A2535]">
                 {result.sites.map((s, idx) => (
                   <tr key={`${s.name}-${idx}`} className="transition hover:bg-white/[0.025]">
                     <td className="px-4 py-3">
@@ -346,7 +346,7 @@ function SiteScreenerPage() {
                     <td className="px-3 py-3 font-mono tabular-nums text-rose-300">
                       {s.est_ponding_cm > 0 ? `~${s.est_ponding_cm} cm` : "0 cm"}
                     </td>
-                    <td className="px-3 py-3 font-mono tabular-nums text-[#38BDF8]">
+                    <td className="px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">
                       {s.rain_to_flood_mm ? `>=${s.rain_to_flood_mm} mm/hr` : "—"}
                     </td>
                     <td className="px-3 py-3 text-slate-300">{s.top_driver}</td>
@@ -381,7 +381,7 @@ export default function SiteScreenerPageWithSuspense() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full items-center justify-center bg-[#090D12] font-mono text-xs text-slate-400">
+        <div className="flex h-screen w-full items-center justify-center bg-[#0B1017] font-mono text-xs text-slate-400">
           Loading Site Screener…
         </div>
       }

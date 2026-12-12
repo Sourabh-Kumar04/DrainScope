@@ -158,9 +158,19 @@ export default function SimulatorDock({
             Storm Simulator
           </h2>
           {collapsed ? (
-            <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[#22C5E5]">
-              {activeScenario.label} · {rainfallMmHr} mm/hr · -{nbsPct}% Green
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] tabular-nums text-[#38BDF8]">
+              <span>{activeScenario.label} · {rainfallMmHr} mm/hr · -{nbsPct}%</span>
+              {forecast && (
+                <button
+                  type="button"
+                  onClick={() => onRainfallChange(forecast.recommended_sim_rain_mm_hr)}
+                  title={`Apply live Open-Meteo 72h recommendation (${forecast.moisture_regime})`}
+                  className="rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-1.5 py-0.5 text-[9px] text-[#7DD3FC] transition hover:border-[#38BDF8] hover:text-white"
+                >
+                  Live {forecast.recommended_sim_rain_mm_hr}mm
+                </button>
+              )}
+            </div>
           ) : zoneOnlyFix && selectedZoneId ? (
             <p className="mt-0.5 font-mono text-[10px] text-[#A3E635]">
               Local relief on {selectedZoneId}
@@ -245,20 +255,34 @@ export default function SimulatorDock({
               onChange={(e) => onRainfallChange(Number(e.target.value))}
               className="w-full cursor-pointer"
             />
-            <div className="mt-1.5 grid grid-cols-4 gap-1">
+            <div className={`mt-1.5 grid gap-1 ${forecast ? "grid-cols-5" : "grid-cols-4"}`}>
               {RAIN_PRESETS.map((p) => (
                 <button
                   key={p.mm}
                   onClick={() => onRainfallChange(p.mm)}
                   className={`rounded border py-1 text-[10px] font-medium transition ${
                     rainfallMmHr === p.mm
-                      ? "border-[#22C5E5]/60 bg-[#22C5E5]/15 text-[#22C5E5]"
+                      ? "border-[#38BDF8]/60 bg-[#38BDF8]/15 text-[#38BDF8]"
                       : "border-[#263445] bg-[#0B1018] text-[#94A3B8] hover:text-[#E5E7EB]"
                   }`}
                 >
                   {p.label}
                 </button>
               ))}
+              {forecast && (
+                <button
+                  type="button"
+                  onClick={() => onRainfallChange(forecast.recommended_sim_rain_mm_hr)}
+                  title={`Open-Meteo live 72h outlook (${forecast.recommended_sim_rain_mm_hr} mm/hr)`}
+                  className={`rounded border py-1 font-mono text-[10px] font-semibold transition ${
+                    rainfallMmHr === forecast.recommended_sim_rain_mm_hr
+                      ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
+                      : "border-[#38BDF8]/35 bg-[#0B1018] text-[#7DD3FC] hover:border-[#38BDF8]"
+                  }`}
+                >
+                  Live
+                </button>
+              )}
             </div>
           </div>
 

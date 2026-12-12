@@ -153,6 +153,112 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+function buildClientGroundMaskDataUrl(w = 640, h = 360): string {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (!ctx) return "";
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    const ny = y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const nx = x / (w - 1);
+      let hVal = 1.0;
+      if (ny > 0.46) {
+        const t = (ny - 0.46) / 0.54;
+        const centerDist = Math.abs(nx - 0.5) * 2.0;
+        const curbRise = Math.pow(Math.max(0, centerDist - 0.52) / 0.48, 1.8) * 0.42;
+        const micro = (Math.sin(nx * 23.0 + ny * 11.0) * 0.5 + Math.cos(nx * 41.0 - ny * 19.0) * 0.5) * 0.025;
+        hVal = Math.max(0.03, Math.min(1.0, (1.0 - Math.pow(t, 0.85)) * 0.64 + curbRise + micro));
+      }
+      const v = Math.round(hVal * 255);
+      const idx = (y * w + x) * 4;
+      d[idx] = v;
+      d[idx + 1] = v;
+      d[idx + 2] = v;
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c.toDataURL("image/png");
+}
+
+function buildSyntheticStreetPhotoDataUrl(w = 640, h = 360): string {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (!ctx) return "";
+  const sky = ctx.createLinearGradient(0, 0, 0, h * 0.5);
+  sky.addColorStop(0, "#172030");
+  sky.addColorStop(1, "#2a394f");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h * 0.5);
+  const road = ctx.createLinearGradient(0, h * 0.48, 0, h);
+  road.addColorStop(0, "#242c37");
+  road.addColorStop(1, "#181f28");
+  ctx.fillStyle = road;
+  ctx.fillRect(0, h * 0.48, w, h * 0.52);
+  ctx.fillStyle = "#111722";
+  ctx.fillRect(0, h * 0.18, w * 0.22, h * 0.34);
+  ctx.fillRect(w * 0.78, h * 0.14, w * 0.22, h * 0.38);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
+async function buildClientStreetDepthFallback(
+  imageId: string,
+  token: string,
+  signal: AbortSignal,
+): Promise<StreetDepthResponse> {
+  let w = 640;
+  let h = 360;
+  let imageB64 = "";
+  try {
+    const metaCtrl = new AbortController();
+    const onAbort = () => metaCtrl.abort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => metaCtrl.abort(), 3500);
+    try {
+      const res = await fetch(
+        `https://graph.mapillary.com/${encodeURIComponent(imageId)}?access_token=${encodeURIComponent(token)}&fields=thumb_1024_url,thumb_2048_url`,
+        { signal: metaCtrl.signal },
+      );
+      if (res.ok) {
+        const meta = (await res.json()) as { thumb_1024_url?: string; thumb_2048_url?: string };
+        const url = meta.thumb_1024_url || meta.thumb_2048_url;
+        if (url) {
+          const photo = await loadImageElement(url);
+          w = Math.min(1024, photo.naturalWidth || 640);
+          h = Math.min(576, photo.naturalHeight || 360);
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(photo, 0, 0, w, h);
+            imageB64 = c.toDataURL("image/jpeg", 0.88);
+          }
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    }
+  } catch {}
+  if (!imageB64) imageB64 = buildSyntheticStreetPhotoDataUrl(w, h);
+  const groundMaskB64 = buildClientGroundMaskDataUrl(w, h);
+  return {
+    image_id: imageId,
+    width: w,
+    height: h,
+    model_used: "Client Road-Plane Fallback",
+    image_b64: imageB64,
+    ground_mask_b64: groundMaskB64,
+  };
+}
+
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -216,9 +322,24 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
     if (!token || !activeImageId) return;
     const ctrl = new AbortController();
     setDepthLoading(true);
-    fetchStreetDepthFlood(activeImageId, token, ctrl.signal)
+    const raceWithTimeout = async (): Promise<StreetDepthResponse> => {
+      const inner = new AbortController();
+      const onAbort = () => inner.abort();
+      ctrl.signal.addEventListener("abort", onAbort, { once: true });
+      const timer = setTimeout(() => inner.abort(), 4500);
+      try {
+        return await fetchStreetDepthFlood(activeImageId, token, inner.signal);
+      } catch (err) {
+        if (ctrl.signal.aborted) throw err;
+        return await buildClientStreetDepthFallback(activeImageId, token, ctrl.signal);
+      } finally {
+        clearTimeout(timer);
+        ctrl.signal.removeEventListener("abort", onAbort);
+      }
+    };
+    raceWithTimeout()
       .then((assets) => { if (!ctrl.signal.aborted) { setDepthAssets(assets); setErrorMsg(null); } })
-      .catch((err: Error) => { if (err.name !== "AbortError") setErrorMsg(err.message); })
+      .catch((err: Error) => { if (err.name !== "AbortError" && !ctrl.signal.aborted) setErrorMsg(err.message); })
       .finally(() => { if (!ctrl.signal.aborted) setDepthLoading(false); });
     return () => ctrl.abort();
   }, [activeImageId, token]);

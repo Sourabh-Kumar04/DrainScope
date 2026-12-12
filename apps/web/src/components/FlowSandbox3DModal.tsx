@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { Box, CloudRain, Droplets, Gauge, Layers, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
+import { Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
 import { fetchTerrainPatch } from "@/lib/api";
 import type { TerrainPatchResponse, ZoneProperties } from "@/lib/types";
 
@@ -22,61 +22,50 @@ function buildEsriSatelliteExportUrl(centerLat: number, centerLng: number): stri
   return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${bbox}&bboxSR=4326&imageSR=4326&size=1024,1024&format=jpg&f=image`;
 }
 
-function buildSurfaceThumbUrl(mode: SurfaceMapMode): string {
-  if (typeof document === "undefined") return "";
-  const c = document.createElement("canvas");
-  c.width = 48;
-  c.height = 32;
-  const ctx = c.getContext("2d");
-  if (!ctx) return "";
+function SurfaceThumb({ mode }: { mode: SurfaceMapMode }) {
   if (mode === "satellite") {
-    ctx.fillStyle = "#16291e";
-    ctx.fillRect(0, 0, 48, 32);
-    ctx.fillStyle = "#223d2d";
-    ctx.fillRect(4, 4, 18, 11);
-    ctx.fillRect(25, 16, 19, 12);
-    ctx.strokeStyle = "#33523e";
-    ctx.strokeRect(0.5, 0.5, 47, 31);
-  } else if (mode === "hybrid") {
-    ctx.fillStyle = "#15271d";
-    ctx.fillRect(0, 0, 48, 32);
-    ctx.fillStyle = "#213a2b";
-    ctx.fillRect(3, 5, 20, 12);
-    ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(0, 21);
-    ctx.lineTo(48, 11);
-    ctx.stroke();
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillRect(8, 8, 12, 3);
-  } else if (mode === "streets") {
-    ctx.fillStyle = "#e2e8f0";
-    ctx.fillRect(0, 0, 48, 32);
-    ctx.fillStyle = "#bbf7d0";
-    ctx.fillRect(28, 4, 15, 10);
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0, 18);
-    ctx.lineTo(48, 12);
-    ctx.stroke();
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(19, 0);
-    ctx.lineTo(24, 32);
-    ctx.stroke();
-  } else {
-    const grad = ctx.createLinearGradient(0, 32, 48, 0);
-    grad.addColorStop(0, "#0284c7");
-    grad.addColorStop(0.5, "#10b981");
-    grad.addColorStop(0.82, "#f59e0b");
-    grad.addColorStop(1, "#e11d48");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 48, 32);
+    return (
+      <svg viewBox="0 0 24 16" className="h-4 w-6 rounded-[3px] border border-white/15" aria-hidden="true">
+        <rect width="24" height="16" fill="#14261c" />
+        <rect x="2" y="2" width="9" height="6" fill="#213d2c" />
+        <rect x="13" y="8" width="9" height="6" fill="#1d3528" />
+        <path d="M0 11 L24 6" stroke="#2d4f3b" strokeWidth="1.2" />
+      </svg>
+    );
   }
-  return c.toDataURL();
+  if (mode === "hybrid") {
+    return (
+      <svg viewBox="0 0 24 16" className="h-4 w-6 rounded-[3px] border border-white/15" aria-hidden="true">
+        <rect width="24" height="16" fill="#13251b" />
+        <rect x="2" y="2" width="10" height="6" fill="#1f3b2b" />
+        <path d="M0 11 L24 5" stroke="#f8fafc" strokeWidth="1.2" />
+        <path d="M9 0 L13 16" stroke="#38bdf8" strokeWidth="1.1" />
+      </svg>
+    );
+  }
+  if (mode === "streets") {
+    return (
+      <svg viewBox="0 0 24 16" className="h-4 w-6 rounded-[3px] border border-white/15" aria-hidden="true">
+        <rect width="24" height="16" fill="#e2e8f0" />
+        <rect x="14" y="2" width="8" height="5" fill="#bbf7d0" />
+        <path d="M0 10 L24 6" stroke="#f59e0b" strokeWidth="1.6" />
+        <path d="M9 0 L12 16" stroke="#94a3b8" strokeWidth="1.1" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 16" className="h-4 w-6 rounded-[3px] border border-white/15" aria-hidden="true">
+      <defs>
+        <linearGradient id="relief-swatch" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stopColor="#0284c7" />
+          <stop offset="50%" stopColor="#10b981" />
+          <stop offset="82%" stopColor="#f59e0b" />
+          <stop offset="100%" stopColor="#e11d48" />
+        </linearGradient>
+      </defs>
+      <rect width="24" height="16" fill="url(#relief-swatch)" />
+    </svg>
+  );
 }
 
 async function buildHybridMapTexture(
@@ -636,29 +625,20 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
                   ["streets", "Streets"],
                   ["elevation", "Relief"],
                 ] as const
-              ).map(([m, label]) => {
-                const thumbSrc = buildSurfaceThumbUrl(m);
-                return (
-                  <button
-                    key={m}
-                    onClick={() => setSurfaceMode(m)}
-                    className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition ${
-                      surfaceMode === m
-                        ? "bg-[#192436] text-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                        : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
-                    }`}
-                  >
-                    {thumbSrc && (
-                      <img
-                        src={thumbSrc}
-                        alt=""
-                        className="h-4 w-6 rounded-[3px] border border-white/15 object-cover"
-                      />
-                    )}
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  onClick={() => setSurfaceMode(m)}
+                  className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition ${
+                    surfaceMode === m
+                      ? "bg-[#192436] text-[#38BDF8] ring-1 ring-[#38BDF8]/50"
+                      : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                  }`}
+                >
+                  <SurfaceThumb mode={m} />
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
             <button onClick={onClose} className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           </div>

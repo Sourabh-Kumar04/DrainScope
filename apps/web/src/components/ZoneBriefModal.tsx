@@ -112,8 +112,8 @@ export default function ZoneBriefModal({
   }, [zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:bg-white print:p-0">
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#263445] bg-[#111925] p-6 text-[#E5E7EB] shadow-2xl print:max-h-none print:border-0 print:bg-white print:text-black print:shadow-none">
+    <div className="ds-print-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:static print:block print:bg-white print:p-0">
+      <div className="ds-print-sheet relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-white/[0.12] bg-[#0F1622] p-6 text-[#E6EDF5] shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none">
         <div className="mb-5 flex items-center justify-between border-b border-[#263445] pb-4 print:hidden">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-[#22C5E5]" />
@@ -171,7 +171,7 @@ export default function ZoneBriefModal({
                   DrainScope · Barapullah Sub-Catchment · South Delhi
                 </p>
                 <h2 className="mt-1 font-mono text-xl font-bold text-white print:text-black">
-                  {brief.zone_id} — {brief.risk_tier} Flood Flood Risk
+                  {brief.zone_id} — {brief.risk_tier} Flood Risk
                 </h2>
                 <p className="mt-0.5 text-xs font-medium text-[#22C5E5] print:text-sky-700">
                   {brief.headline} · Scenario: {brief.scenario_label}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Box,
@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Eye,
   Info,
+  Keyboard,
   Layers,
   MapPin,
   Search,
@@ -105,7 +106,37 @@ export default function TopBar({
 }: TopBarProps) {
   const [jumpOpen, setJumpOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || "").toUpperCase();
+      const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (e.key === "Escape") {
+        setJumpOpen(false);
+        setLayersOpen(false);
+        setShortcutsOpen(false);
+        return;
+      }
+      if (inField) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        setLayersOpen(false);
+        setShortcutsOpen(false);
+        setJumpOpen(true);
+        searchInputRef.current?.focus();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setJumpOpen(false);
+        setLayersOpen(false);
+        setShortcutsOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const q = query.trim().toLowerCase();
 
   const filteredZones = useMemo(() => {
@@ -159,6 +190,7 @@ export default function TopBar({
         <div className="flex items-center gap-2 rounded-md border border-[#263445] bg-[#111925] px-2.5 py-1.5 text-xs focus-within:border-[#22C5E5]">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
           <input
+            ref={searchInputRef}
             type="text"
             value={query}
             onFocus={() => {
@@ -172,10 +204,12 @@ export default function TopBar({
             placeholder="Jump to zone or landmark…"
             className="w-full bg-transparent text-xs text-[#E5E7EB] placeholder-[#64748B] outline-none"
           />
+          <kbd className="hidden rounded border border-white/10 bg-[#090D12] px-1 py-0.5 font-mono text-[9px] text-slate-500 xl:inline">/</kbd>
           <button
             onClick={() => {
               setJumpOpen((v) => !v);
               setLayersOpen(false);
+              setShortcutsOpen(false);
             }}
             className="text-[#94A3B8] hover:text-[#E5E7EB]"
             aria-label="Toggle search dropdown"
@@ -309,6 +343,23 @@ export default function TopBar({
         <div className="mx-0.5 h-4 w-px bg-[#263445]" />
 
         <button
+          onClick={() => {
+            setShortcutsOpen((v) => !v);
+            setLayersOpen(false);
+            setJumpOpen(false);
+          }}
+          title="Keyboard Shortcuts (?)"
+          aria-label="Keyboard Shortcuts"
+          className={`rounded-md border p-1.5 transition ${
+            shortcutsOpen
+              ? "border-[#38BDF8] bg-[#151D29] text-[#38BDF8]"
+              : "border-transparent text-[#94A3B8] hover:border-[#263445] hover:bg-[#151D29] hover:text-[#E5E7EB]"
+          }`}
+        >
+          <Keyboard className="h-4 w-4" />
+        </button>
+
+        <button
           onClick={onOpenMethodology}
           title="Data Provenance & Methodology"
           className="rounded-md border border-transparent p-1.5 text-[#94A3B8] transition hover:border-[#263445] hover:bg-[#151D29] hover:text-[#E5E7EB]"
@@ -324,6 +375,35 @@ export default function TopBar({
           {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
           <span className="hidden sm:inline">{copiedLink ? "Copied" : "Share"}</span>
         </button>
+
+        {/* Keyboard Shortcuts Popover */}
+        {shortcutsOpen && (
+          <div className="absolute right-0 top-10 z-50 w-64 rounded-lg border border-white/[0.12] bg-[#0F1622] p-3.5 shadow-2xl">
+            <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.08] pb-2">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                Keyboard Shortcuts
+              </span>
+              <button onClick={() => setShortcutsOpen(false)} className="text-[10px] text-slate-400 hover:text-white">
+                Close
+              </button>
+            </div>
+            <dl className="space-y-2 text-xs">
+              {[
+                ["/", "Focus zone & landmark search"],
+                ["?", "Toggle this shortcut guide"],
+                ["Esc", "Close active panel or modal"],
+                ["Right-drag", "Tilt & rotate 3D map camera"],
+              ].map(([key, desc]) => (
+                <div key={key} className="flex items-center justify-between gap-2">
+                  <dt className="text-slate-400">{desc}</dt>
+                  <dd className="shrink-0 rounded border border-white/15 bg-[#090D12] px-1.5 py-0.5 font-mono text-[10px] text-[#7DD3FC]">
+                    {key}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
 
         {/* Layers & Display Popover */}
         {layersOpen && (

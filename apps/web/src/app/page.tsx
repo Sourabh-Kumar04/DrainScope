@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Waves } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Crosshair } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
 import ScrollToTop from "@/components/ScrollToTop";
 import type { CatchmentSummary } from "@/lib/types";
@@ -34,181 +34,174 @@ export default function LandingPage() {
     simulateOrganicZones(
       "barapullah",
       { rainfall_mm_hr: previewRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false },
-      controller.signal
+      controller.signal,
     )
       .then((res) => setSummary(res.summary))
       .catch(() => {});
     return () => controller.abort();
   }, [previewRain]);
 
-  return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#090D12] text-[#E6EDF5]">
-      {/* Subtle topographic contour lines */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full opacity-[0.045]"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <pattern id="contour-lines" width="220" height="220" patternUnits="userSpaceOnUse">
-            <path d="M 0 55 C 55 25, 110 85, 220 50" fill="none" stroke="#94A3B8" strokeWidth="1" />
-            <path d="M 0 125 C 70 95, 145 160, 220 118" fill="none" stroke="#38BDF8" strokeWidth="0.8" />
-            <path d="M 0 185 C 65 165, 130 205, 220 176" fill="none" stroke="#94A3B8" strokeWidth="0.7" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#contour-lines)" />
-      </svg>
+  const peakScale = Math.min(1, Math.max(0.28, previewRain / 140));
 
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#090D12]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-[#0B1017] text-[#E6EDF5]">
+      <header className="sticky top-0 z-30 border-b border-[#223042] bg-[#0B1017]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <Waves className="h-4 w-4 text-[#38BDF8]" />
-            <span className="font-mono text-xs font-bold tracking-[0.2em] text-white">DRAINSCOPE</span>
-            <span className="hidden font-mono text-[10px] text-slate-500 sm:inline">/ BARAPULLAH</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded border border-[#5BB4F8]/40 bg-[#101722] text-[#5BB4F8]">
+              <Crosshair className="h-3.5 w-3.5" />
+            </span>
+            <span className="font-mono text-xs font-bold tracking-[0.16em] text-white">DRAINSCOPE</span>
+            <span className="hidden font-mono text-[10px] text-[#52657D] sm:inline">{"//"} HYDRO-OPERATIONS</span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-xs text-slate-400 md:flex">
-            <Link href="/map" className="transition hover:text-white">Flood Map</Link>
+          <nav className="hidden items-center gap-6 text-xs text-[#8BA0B8] md:flex">
+            <Link href="/map" className="transition hover:text-white">Model Map</Link>
             <Link href="/hotspots" className="transition hover:text-white">Hotspots</Link>
             <Link href="/screener" className="transition hover:text-white">Site Check</Link>
             <Link href="/impact" className="transition hover:text-white">Park Impact</Link>
-            <Link href="/about" className="transition hover:text-white">Data &amp; Accuracy</Link>
+            <Link href="/about" className="transition hover:text-white">Accuracy</Link>
           </nav>
 
           <Link
             href="/map"
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-3.5 py-1.5 font-mono text-xs font-medium text-[#7DD3FC] transition hover:border-[#38BDF8] hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded border border-[#5BB4F8]/50 bg-[#17263A] px-3 py-1 font-mono text-[11px] font-semibold text-[#7DD3FC] transition hover:border-[#5BB4F8] hover:text-white"
           >
-            Open Map <ArrowRight className="h-3.5 w-3.5" />
+            Launch Workspace <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </header>
 
-      {/* Main Editorial Grid */}
-      <main className="relative mx-auto max-w-6xl px-6 py-12 lg:py-16">
-        <div className="grid gap-12 lg:grid-cols-12 lg:items-start">
-          {/* Left: Headline, Thesis & Basin Readout */}
+      <main className="mx-auto max-w-6xl px-6 py-12 lg:py-16">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-7">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#38BDF8]">
-              South Delhi Pluvial Screening · 78 km²
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5BB4F8]">
+              Barapullah Sub-Catchment · South Delhi · 78 km²
             </p>
-
-            <h1 className="mt-4 text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-6xl">
-              Spot street flooding before the storm peaks.
+            <h1 className="mt-3 text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
+              Hydro-operations workspace for urban pluvial flood screening.
             </h1>
-
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-400">
-              Combine 30m elevation, impervious surface cover, mapped drains, and diffusive 3D flow modeling to
-              identify chronic ponding pockets and test green detention across South Delhi.
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#9EB1C7]">
+              Inspect 30m elevation depressions, simulate 1-hour storm hydrographs and 3D diffusive Manning ponding,
+              screen up to 100 coordinates, and evaluate park bioswale detention across South Delhi.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/map"
-                className="inline-flex items-center gap-2 rounded-md bg-[#38BDF8] px-5 py-2.5 text-sm font-semibold text-[#071018] transition hover:bg-[#7DD3FC]"
+                className="inline-flex items-center gap-2 rounded border border-[#5BB4F8] bg-[#5BB4F8] px-5 py-2.5 font-mono text-xs font-bold text-[#071018] transition hover:bg-[#7DD3FC]"
               >
-                Open Interactive Map <ArrowRight className="h-4 w-4" />
+                Open Split-Screen Workspace <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
                 href="/screener"
-                className="inline-flex items-center gap-2 rounded-md border border-white/[0.12] px-5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-white/25 hover:text-white"
+                className="inline-flex items-center gap-2 rounded border border-[#223042] bg-[#101722] px-5 py-2.5 font-mono text-xs font-medium text-slate-200 transition hover:border-[#5BB4F8] hover:text-white"
               >
-                Screen Coordinates
+                Batch Site Check
               </Link>
             </div>
 
-            {/* Hairline Metric Strip */}
-            <dl className="mt-10 grid grid-cols-3 divide-x divide-white/[0.08] border-y border-white/[0.08] py-5 font-mono">
+            <dl className="mt-10 grid grid-cols-3 divide-x divide-[#223042] border-y border-[#223042] py-4 font-mono">
               <div className="pr-4">
-                <dt className="font-sans text-[11px] text-slate-400">Catchment Area</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-white">78 km²</dd>
+                <dt className="font-sans text-[10px] text-[#7D92AA]">Screening Grid</dt>
+                <dd className="mt-1 text-lg font-semibold text-white">716 Cells</dd>
               </div>
               <div className="px-4">
-                <dt className="font-sans text-[11px] text-slate-400">Top-10% Lift</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-[#38BDF8]">2.79×</dd>
+                <dt className="font-sans text-[10px] text-[#7D92AA]">Validation</dt>
+                <dd className="mt-1 text-lg font-semibold text-[#5BB4F8]">0.693 AUC · 2.79×</dd>
               </div>
               <div className="pl-4">
-                <dt className="font-sans text-[11px] text-slate-400">Mapped Parks</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-white">376</dd>
+                <dt className="font-sans text-[10px] text-[#7D92AA]">Mapped Parks</dt>
+                <dd className="mt-1 text-lg font-semibold text-[#34D399]">376 Reservoirs</dd>
               </div>
             </dl>
           </div>
 
-          {/* Right: Live Scenario Ledger & Workspace Index */}
-          <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-xl border border-white/[0.09] bg-[#0F1622] p-5">
-              <div className="flex items-baseline justify-between border-b border-white/[0.08] pb-3">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">Scenario Preview</p>
-                  <h2 className="mt-0.5 text-sm font-semibold text-white">Barapullah Sub-Catchment</h2>
-                </div>
-                <span className="font-mono text-[11px] text-[#38BDF8]">{previewRain} mm/hr</span>
+          <div className="space-y-4 lg:col-span-5">
+            <div className="rounded-lg border border-[#223042] bg-[#101722] p-4">
+              <div className="flex items-center justify-between border-b border-[#1D2A3B] pb-2.5 font-mono text-[10px]">
+                <span className="font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
+                  Live Storm Hydrograph Preview
+                </span>
+                <span className="text-[#5BB4F8]">{previewRain} mm/hr</span>
               </div>
 
-              <div className="mt-4">
-                <div className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.07] bg-[#090D12] p-1 font-mono text-xs">
-                  {[25, 60, 100, 140].map((mm) => (
-                    <button
-                      key={mm}
-                      onClick={() => setPreviewRain(mm)}
-                      className={`rounded-md py-1.5 transition ${
-                        previewRain === mm
-                          ? "bg-[#192436] font-semibold text-[#38BDF8]"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      {mm} mm
-                    </button>
-                  ))}
-                </div>
+              <div className="mt-3 grid grid-cols-4 gap-1 rounded border border-[#223042] bg-[#0B1017] p-1 font-mono text-[11px]">
+                {[25, 60, 100, 140].map((mm) => (
+                  <button
+                    key={mm}
+                    type="button"
+                    onClick={() => setPreviewRain(mm)}
+                    className={`rounded py-1 transition ${
+                      previewRain === mm ? "bg-[#17263A] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {mm} mm
+                  </button>
+                ))}
               </div>
 
-              <div className="mt-4 grid grid-cols-3 divide-x divide-white/[0.08] border-y border-white/[0.08] py-3.5 font-mono">
-                <div className="pr-3">
-                  <p className="font-sans text-[10px] text-slate-400">Critical</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums text-rose-400">{summary.critical_count}</p>
+              <svg viewBox="0 0 360 88" className="mt-3 h-20 w-full" aria-hidden="true">
+                {[18, 44, 70].map((y) => (
+                  <line key={y} x1="0" y1={y} x2="360" y2={y} stroke="#1B2736" strokeWidth="1" />
+                ))}
+                <path
+                  d={`M0,76 C70,75 130,72 195,${(72 - peakScale * 54).toFixed(1)} C245,${(72 - peakScale * 50).toFixed(1)} 290,54 360,64 L360,80 L0,80 Z`}
+                  fill="#5BB4F8"
+                  fillOpacity="0.16"
+                />
+                <path
+                  d={`M0,76 C70,75 130,72 195,${(72 - peakScale * 54).toFixed(1)} C245,${(72 - peakScale * 50).toFixed(1)} 290,54 360,64`}
+                  fill="none"
+                  stroke="#5BB4F8"
+                  strokeWidth="2"
+                />
+              </svg>
+
+              <div className="mt-2 grid grid-cols-3 divide-x divide-[#1D2A3B] border-y border-[#1D2A3B] py-2.5 font-mono">
+                <div className="pr-2">
+                  <p className="font-sans text-[10px] text-[#7D92AA]">Critical</p>
+                  <p className="text-base font-semibold text-[#F87171]">{summary.critical_count}</p>
                 </div>
                 <div className="px-3">
-                  <p className="font-sans text-[10px] text-slate-400">High</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums text-amber-300">{summary.high_count}</p>
+                  <p className="font-sans text-[10px] text-[#7D92AA]">High</p>
+                  <p className="text-base font-semibold text-[#F59E0B]">{summary.high_count}</p>
                 </div>
                 <div className="pl-3">
-                  <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums text-white">{Math.round(summary.mean_wsi * 100)}%</p>
+                  <p className="font-sans text-[10px] text-[#7D92AA]">Mean WSI</p>
+                  <p className="text-base font-semibold text-white">{Math.round(summary.mean_wsi * 100)}%</p>
                 </div>
               </div>
 
               <Link
                 href={`/map?rain=${previewRain}`}
-                className="mt-4 flex items-center justify-between text-xs font-medium text-[#7DD3FC] transition hover:text-white"
+                className="mt-3 flex items-center justify-between font-mono text-[11px] text-[#7DD3FC] transition hover:text-white"
               >
-                <span>Inspect {previewRain} mm/hr in map workspace</span>
+                <span>Open {previewRain} mm/hr scenario in Model Map</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            {/* Clean Index List */}
-            <div className="divide-y divide-white/[0.08] rounded-xl border border-white/[0.09] bg-[#0F1622]">
+            <div className="divide-y divide-[#1D2A3B] rounded-lg border border-[#223042] bg-[#101722]">
               {[
-                { idx: "01", title: "Flood Map", meta: "3D terrain, drains & street depth", href: "/map" },
-                { idx: "02", title: "Hotspots Register", meta: "Ranked pockets & CSV/GeoJSON export", href: "/hotspots" },
-                { idx: "03", title: "Site Flood Check", meta: "Batch coordinate screening (up to 100)", href: "/screener" },
-                { idx: "04", title: "Park Relief & Impact", meta: "Stress horizons & bioswale capacity", href: "/impact" },
+                { idx: "01", title: "Model Map & Hydrograph", meta: "Split-screen 2D/3D map, cross-section & 3D Manning sim", href: "/map" },
+                { idx: "02", title: "Hotspots Register", meta: "Sortable triage register with CSV & GeoJSON export", href: "/hotspots" },
+                { idx: "03", title: "Site Flood Check", meta: "Batch coordinate screening up to 100 locations", href: "/screener" },
+                { idx: "04", title: "Park Relief & Impact", meta: "Stress horizons & bioswale detention CapEx", href: "/impact" },
               ].map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="group flex items-center justify-between px-5 py-3.5 transition hover:bg-white/[0.025]"
+                  className="group flex items-center justify-between px-4 py-3 transition hover:bg-[#141E2C]"
                 >
-                  <div className="flex items-baseline gap-3.5">
-                    <span className="font-mono text-[11px] text-slate-500">{item.idx}</span>
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-[10px] text-[#647B94]">{item.idx}</span>
                     <div>
-                      <p className="text-sm font-medium text-white group-hover:text-[#38BDF8]">{item.title}</p>
-                      <p className="text-xs text-slate-400">{item.meta}</p>
+                      <p className="text-xs font-semibold text-white group-hover:text-[#5BB4F8]">{item.title}</p>
+                      <p className="text-[11px] text-[#7D92AA]">{item.meta}</p>
                     </div>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 text-slate-500 transition group-hover:text-[#38BDF8]" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#647B94] group-hover:text-[#5BB4F8]" />
                 </Link>
               ))}
             </div>
@@ -216,12 +209,10 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <footer className="relative border-t border-white/[0.08] py-5">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-slate-500">
-          <span>Copernicus 30m DEM · ESA WorldCover 10m · OpenStreetMap · Open-Meteo</span>
-          <Link href="/about" className="text-slate-300 transition hover:text-[#38BDF8]">
-            Methodology &amp; Validation &rarr;
-          </Link>
+      <footer className="border-t border-[#223042] py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 font-mono text-[10px] text-[#647B94]">
+          <span>Copernicus 30m DEM · ESA WorldCover 10m · OpenStreetMap · Open-Meteo · Gemini 3.5</span>
+          <Link href="/about" className="text-slate-300 hover:text-[#5BB4F8]">Validation &amp; Sources &rarr;</Link>
         </div>
       </footer>
       <ScrollToTop />

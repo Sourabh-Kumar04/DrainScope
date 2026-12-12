@@ -9,14 +9,14 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #090d12;
+  background-color: #0b1017;
   color: #e6edf5;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
 input[type="range"] {
-  accent-color: #38bdf8;
+  accent-color: #5bb4f8;
   height: 4px;
 }
 
@@ -28,49 +28,81 @@ input[type="range"] {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #233042;
+  background: #223042;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #33465e;
+  background: #334863;
 }
 
 .ds-map-popup {
   z-index: 40;
 }
 
-/* Cartographic dark HUD overrides for MapLibre controls */
 .maplibregl-ctrl-group {
-  background: rgba(12, 18, 28, 0.88) !important;
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.16) !important;
-  border-radius: 8px !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important;
+  background: rgba(16, 23, 34, 0.92) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid #223042 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
   overflow: hidden;
 }
 .maplibregl-ctrl-group button {
   background: transparent !important;
-  border-color: rgba(148, 163, 184, 0.12) !important;
+  border-color: #223042 !important;
   width: 28px !important;
   height: 28px !important;
 }
 .maplibregl-ctrl-group button:hover {
-  background: rgba(56, 189, 248, 0.14) !important;
+  background: rgba(91, 180, 248, 0.14) !important;
 }
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(0.86) hue-rotate(180deg);
 }
 .maplibregl-ctrl-attrib {
-  background: rgba(9, 13, 18, 0.86) !important;
+  background: rgba(11, 16, 23, 0.88) !important;
   color: #64748b !important;
   font-size: 10px !important;
-  border-top-left-radius: 6px;
+  border-top-left-radius: 4px;
 }
 .maplibregl-ctrl-attrib a,
 .maplibregl-ctrl-attrib summary {
   color: #94a3b8 !important;
 }
 .maplibregl-ctrl-attrib-button {
-  background-color: rgba(15, 22, 34, 0.9) !important;
+  background-color: rgba(16, 23, 34, 0.9) !important;
   filter: invert(0.82);
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .ds-print-sheet,
+  .ds-print-sheet * {
+    visibility: visible !important;
+  }
+  .ds-print-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+  }
+  .ds-print-sheet {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
 }

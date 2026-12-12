@@ -106,8 +106,8 @@ function AnalyticsRoiPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="border-b border-white/[0.08] pb-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#38BDF8]">Scenario Comparison</p>
+      <div className="border-b border-[#223042] pb-6">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">Scenario Comparison</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Park Relief &amp; Scenario Impact</h1>
         <p className="mt-1 text-xs text-slate-400">
           Compare baseline exposure, unmitigated growth stress, and green detention relief across mapped parks.
@@ -115,12 +115,12 @@ function AnalyticsRoiPage() {
       </div>
 
       {/* Controls */}
-      <div className="mt-5 flex flex-wrap items-center gap-4 border-b border-white/[0.08] pb-5">
+      <div className="mt-5 flex flex-wrap items-center gap-4 border-b border-[#223042] pb-5">
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-500">Rain</span>
-          <div className="flex rounded-md border border-white/[0.1] bg-[#0F1622] p-0.5 font-mono text-[11px]">
+          <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
             {[40, 60, 100, 140].map((v) => (
-              <button key={v} type="button" onClick={() => setRain(v)} className={`rounded px-2.5 py-1 ${rain === v ? "bg-[#192436] font-semibold text-[#38BDF8]" : "text-slate-400 hover:text-white"}`}>
+              <button key={v} type="button" onClick={() => setRain(v)} className={`rounded px-2.5 py-1 ${rain === v ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"}`}>
                 {v}mm
               </button>
             ))}
@@ -129,7 +129,7 @@ function AnalyticsRoiPage() {
 
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-500">Horizon</span>
-          <div className="flex rounded-md border border-white/[0.1] bg-[#0F1622] p-0.5 font-mono text-[11px]">
+          <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
             {([0, 2, 5, 10] as ProjectionYear[]).map((y) => (
               <button key={y} type="button" onClick={() => setStressYr(y)} className={`rounded px-2.5 py-1 ${stressYr === y ? "bg-[#192436] font-semibold text-white" : "text-slate-400 hover:text-white"}`}>
                 {y === 0 ? "Now" : `+${y}Y`}
@@ -140,7 +140,7 @@ function AnalyticsRoiPage() {
 
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-500">Relief</span>
-          <div className="flex rounded-md border border-white/[0.1] bg-[#0F1622] p-0.5 font-mono text-[11px]">
+          <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
             {[0, 15, 25, 35].map((pct) => (
               <button key={pct} type="button" onClick={() => setNbsPct(pct)} className={`rounded px-2.5 py-1 ${nbsPct === pct ? "bg-[#192436] font-semibold text-emerald-400" : "text-slate-400 hover:text-white"}`}>
                 {pct === 0 ? "0%" : `-${pct}%`}
@@ -153,7 +153,7 @@ function AnalyticsRoiPage() {
           type="button"
           onClick={() => setParkDetention((v) => !v)}
           className={`ml-auto rounded-md border px-3 py-1.5 font-mono text-xs transition ${
-            parkDetention ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300" : "border-white/[0.1] bg-[#0F1622] text-slate-400 hover:text-white"
+            parkDetention ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300" : "border-[#223042] bg-[#101722] text-slate-400 hover:text-white"
           }`}
         >
           Parks: {parkDetention ? "ON" : "OFF"}
@@ -161,7 +161,7 @@ function AnalyticsRoiPage() {
       </div>
 
       {/* 3 Scenario Comparison Columns */}
-      <div className="mt-6 grid divide-y divide-white/[0.08] rounded-xl border border-white/[0.09] bg-[#0F1622] md:grid-cols-3 md:divide-x md:divide-y-0">
+      <div className="mt-6 grid divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] md:grid-cols-3 md:divide-x md:divide-y-0">
         {[
           {
             step: "01",
@@ -208,7 +208,7 @@ function AnalyticsRoiPage() {
               </div>
               <div>
                 <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#38BDF8]">{loading ? "—" : (c.data ? `${Math.round(c.data.mean_wsi * 100)}%` : "—")}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#5BB4F8]">{loading ? "—" : (c.data ? `${Math.round(c.data.mean_wsi * 100)}%` : "—")}</p>
               </div>
             </div>
           </div>
@@ -216,16 +216,16 @@ function AnalyticsRoiPage() {
       </div>
 
       {/* Park Detention Table */}
-      <div className="mt-6 rounded-xl border border-white/[0.09] bg-[#0F1622] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+      <div className="mt-6 rounded-xl border border-[#223042] bg-[#101722] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#223042] pb-4">
           <div>
             <h2 className="text-sm font-semibold text-white">Adjacent Park Detention Candidates (&le;350m)</h2>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              15% park area at 30 cm depth · Top-12 total: <span className="font-mono font-semibold text-[#38BDF8]">{totalDetentionKl.toLocaleString()} KL</span>
+              15% park area at 30 cm depth · Top-12 total: <span className="font-mono font-semibold text-[#5BB4F8]">{totalDetentionKl.toLocaleString()} KL</span>
             </p>
           </div>
 
-          <div className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs ${isCostValid ? "border-white/[0.1] bg-[#090D12]" : "border-rose-500/60 bg-rose-950/30"}`}>
+          <div className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs ${isCostValid ? "border-[#223042] bg-[#0B1017]" : "border-rose-500/60 bg-rose-950/30"}`}>
             <IndianRupee className="h-3.5 w-3.5 text-slate-400" />
             <span className="text-slate-400">Unit Cost:</span>
             <input
@@ -241,7 +241,7 @@ function AnalyticsRoiPage() {
 
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/[0.08] text-[10px] font-medium uppercase tracking-wider text-slate-400">
+            <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
               <tr>
                 <th className="py-2.5 pr-4">Park (OSM)</th>
                 <th className="px-3 py-2.5"><button type="button" onClick={() => toggleSort("areaHa")} className="inline-flex items-center gap-1 hover:text-white">Area <ArrowUpDown className="h-3 w-3" /></button></th>
@@ -251,13 +251,13 @@ function AnalyticsRoiPage() {
                 <th className="py-2.5 pl-3 text-right">Map</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[#1A2535]">
               {topParks.map((p) => (
                 <tr key={p.parkName} className="transition hover:bg-white/[0.025]">
                   <td className="py-3 pr-4 font-medium text-white">{p.parkName}</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-slate-300">{p.areaHa} ha</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-slate-300">{p.zonesServed}</td>
-                  <td className="px-3 py-3 font-mono font-semibold tabular-nums text-[#38BDF8]">{p.capacityKl.toLocaleString()} KL</td>
+                  <td className="px-3 py-3 font-mono font-semibold tabular-nums text-[#5BB4F8]">{p.capacityKl.toLocaleString()} KL</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-slate-200">{p.estCapexLakhs >= 0 ? `₹${p.estCapexLakhs} L` : "—"}</td>
                   <td className="py-3 pl-3 text-right">
                     <Link
@@ -281,7 +281,7 @@ export default function AnalyticsRoiPageWithSuspense() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full items-center justify-center bg-[#090D12] font-mono text-xs text-slate-400">
+        <div className="flex h-screen w-full items-center justify-center bg-[#0B1017] font-mono text-xs text-slate-400">
           Loading Park Relief &amp; Impact…
         </div>
       }

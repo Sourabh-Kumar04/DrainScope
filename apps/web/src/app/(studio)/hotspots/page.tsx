@@ -13,7 +13,7 @@ type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm"
 const TIER_TEXT: Record<RiskTier, string> = {
   Critical: "text-rose-400 border-rose-400/30 bg-rose-500/10",
   High: "text-amber-300 border-amber-400/30 bg-amber-500/10",
-  Moderate: "text-[#38BDF8] border-[#38BDF8]/30 bg-[#38BDF8]/10",
+  Moderate: "text-[#5BB4F8] border-[#5BB4F8]/30 bg-[#5BB4F8]/10",
   Low: "text-emerald-400 border-emerald-400/30 bg-emerald-500/10",
 };
 
@@ -131,9 +131,9 @@ function HotspotsRegisterPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#223042] pb-6">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#38BDF8]">
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">
             Barapullah Register · 716 Cells
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Waterlogging Hotspots</h1>
@@ -146,15 +146,15 @@ function HotspotsRegisterPage() {
           <button
             onClick={handleExportCsv}
             disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#0F1622] px-3.5 py-2 text-slate-200 transition hover:border-white/25 hover:text-white disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#101722] px-3.5 py-2 text-slate-200 transition hover:border-white/25 hover:text-white disabled:opacity-40"
           >
-            <Download className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <Download className="h-3.5 w-3.5 text-[#5BB4F8]" />
             CSV ({rows.length})
           </button>
           <button
             onClick={handleExportGeoJson}
             disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#38BDF8]/35 bg-[#38BDF8]/10 px-3.5 py-2 text-[#7DD3FC] transition hover:border-[#38BDF8] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#5BB4F8]/35 bg-[#5BB4F8]/10 px-3.5 py-2 text-[#7DD3FC] transition hover:border-[#5BB4F8] disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
             GeoJSON
@@ -163,7 +163,7 @@ function HotspotsRegisterPage() {
       </div>
 
       {/* Hairline KPI Strip */}
-      <dl className="grid grid-cols-2 divide-x divide-y divide-white/[0.08] border-b border-white/[0.08] font-mono sm:grid-cols-4 sm:divide-y-0">
+      <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] border-b border-[#223042] font-mono sm:grid-cols-4 sm:divide-y-0">
         <div className="py-4 pr-4">
           <dt className="font-sans text-[11px] text-slate-400">Filtered Zones</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{loading ? "—" : kpis.total}</dd>
@@ -191,17 +191,17 @@ function HotspotsRegisterPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by zone ID, diagnosis, drain, or park…"
-            className="w-full rounded-md border border-white/[0.1] bg-[#0F1622] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#38BDF8]"
+            className="w-full rounded-md border border-[#223042] bg-[#101722] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8]"
           />
         </div>
 
-        <div className="flex rounded-md border border-white/[0.1] bg-[#0F1622] p-0.5 text-xs">
+        <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 text-xs">
           {(["ALL", "Critical", "High", "Moderate"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTierFilter(t)}
               className={`rounded px-2.5 py-1 text-[11px] font-medium transition ${
-                tierFilter === t ? "bg-[#192436] text-[#38BDF8]" : "text-slate-400 hover:text-white"
+                tierFilter === t ? "bg-[#192436] text-[#5BB4F8]" : "text-slate-400 hover:text-white"
               }`}
             >
               {t}
@@ -214,20 +214,20 @@ function HotspotsRegisterPage() {
           className={`rounded-md border px-3 py-1.5 text-[11px] font-medium transition ${
             underpassOnly
               ? "border-rose-400/50 bg-rose-500/15 text-rose-300"
-              : "border-white/[0.1] bg-[#0F1622] text-slate-400 hover:text-white"
+              : "border-[#223042] bg-[#101722] text-slate-400 hover:text-white"
           }`}
         >
           Underpass Dips
         </button>
 
-        <div className="flex rounded-md border border-white/[0.1] bg-[#0F1622] p-0.5 font-mono text-[11px]">
+        <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
           {[25, 60, 100, 140].map((v) => (
             <button
               key={v}
               type="button"
               onClick={() => setRain(v)}
               className={`rounded px-2 py-1 transition ${
-                rain === v ? "bg-[#192436] font-semibold text-[#38BDF8]" : "text-slate-400 hover:text-white"
+                rain === v ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
               }`}
             >
               {v}mm
@@ -235,7 +235,7 @@ function HotspotsRegisterPage() {
           ))}
         </div>
 
-        <div className="flex rounded-md border border-white/[0.1] bg-[#0F1622] p-0.5 font-mono text-[11px]">
+        <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
           {([0, 2, 5, 10] as ProjectionYear[]).map((y) => (
             <button
               key={y}
@@ -252,9 +252,9 @@ function HotspotsRegisterPage() {
       </div>
 
       {/* Table */}
-      <div className="mt-5 overflow-x-auto rounded-xl border border-white/[0.09] bg-[#0F1622]">
+      <div className="mt-5 overflow-x-auto rounded-xl border border-[#223042] bg-[#101722]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-white/[0.08] text-[10px] font-medium uppercase tracking-wider text-slate-400">
+          <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
             <tr>
               <th className="px-4 py-3">Zone</th>
               <th className="px-3 py-3">Tier</th>
@@ -286,7 +286,7 @@ function HotspotsRegisterPage() {
               <th className="px-4 py-3 text-right">Map</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.06]">
+          <tbody className="divide-y divide-[#1A2535]">
             {loading ? (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center font-mono text-slate-400">
@@ -313,7 +313,7 @@ function HotspotsRegisterPage() {
                   </td>
                   <td className="px-3 py-3 font-mono font-semibold tabular-nums text-white">{Math.round(z.ips_score * 100)}</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-rose-300">~{z.est_ponding_cm} cm</td>
-                  <td className="px-3 py-3 font-mono tabular-nums text-[#38BDF8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
+                  <td className="px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
                   <td className="px-3 py-3">
                     <p className="text-slate-200">{z.nearest_drain_name}</p>
                     <p className="font-mono text-[10px] tabular-nums text-slate-400">{z.nearest_drain_m} m</p>
@@ -344,7 +344,7 @@ export default function HotspotsRegisterPageWithSuspense() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full items-center justify-center bg-[#090D12] font-mono text-xs text-slate-400">
+        <div className="flex h-screen w-full items-center justify-center bg-[#0B1017] font-mono text-xs text-slate-400">
           Loading Hotspots Register…
         </div>
       }

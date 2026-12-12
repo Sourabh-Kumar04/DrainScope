@@ -244,13 +244,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     addSafe({ id: "ds-parks-outline", type: "line", source: "ds-parks", paint: { "line-color": "#34d399", "line-width": 1.1, "line-opacity": 0.55 } }, firstSymbolId);
     addSafe({
       id: "ds-zones-fill", type: "fill", source: "ds-zones",
-      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 12, "#0d9488", 28, "#1d4ed8", 52, "#d97706", 78, "#e11d48"], "fill-opacity": 0.42 },
+      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#0ea5e9", 18, "#2563eb", 30, "#f59e0b", 42, "#f43f5e"], "fill-opacity": 0.56 },
     }, firstSymbolId);
     addSafe({
       id: "ds-zones-feather", type: "line", source: "ds-zones",
-      paint: { "line-color": ["match", ["get", "risk_tier"], "Critical", "#fb7185", "High", "#f59e0b", "#38bdf8"], "line-width": 1.35, "line-blur": 0.5, "line-opacity": 0.72 },
+      paint: { "line-color": ["match", ["get", "risk_tier"], "Critical", "#fb7185", "High", "#fbbf24", "Moderate", "#38bdf8", "#34d399"], "line-width": 1.75, "line-blur": 0.4, "line-opacity": 0.88 },
     }, firstSymbolId);
-    addSafe({ id: "ds-zones-selected-outline", type: "line", source: "ds-zones", filter: ["==", ["get", "zone_id"], "__none__"], paint: { "line-color": "#F8FAFC", "line-width": 2.2 } }, firstSymbolId);
     addSafe({ id: "ds-drains-glow", type: "line", source: "ds-drains", paint: { "line-color": "#0284c7", "line-width": 3.0, "line-opacity": 0.16, "line-blur": 2.0 } }, firstSymbolId);
     addSafe({ id: "ds-drains-core", type: "line", source: "ds-drains", paint: { "line-color": "#38bdf8", "line-width": 1.25, "line-opacity": 0.78 } }, firstSymbolId);
     addSafe({
@@ -274,10 +273,21 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 10], 0, "#151f2e", 18, "#1e293b", 40, "#334155", 70, "#475569"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.78, "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-opacity": 0.54, "fill-extrusion-vertical-gradient": true,
         },
       }, firstSymbolId);
     } catch {}
+
+    addSafe({
+      id: "ds-zones-selected-glow", type: "line", source: "ds-zones",
+      filter: ["==", ["get", "zone_id"], "__none__"],
+      paint: { "line-color": "#38bdf8", "line-width": 7.0, "line-blur": 3.5, "line-opacity": 0.75 },
+    });
+    addSafe({
+      id: "ds-zones-selected-outline", type: "line", source: "ds-zones",
+      filter: ["==", ["get", "zone_id"], "__none__"],
+      paint: { "line-color": "#ffffff", "line-width": 2.6, "line-opacity": 0.98 },
+    });
 
     addSafe({
       id: "ds-underpasses-pts", type: "circle", source: "ds-underpasses",
@@ -376,9 +386,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     map.getCanvas().addEventListener("mouseleave", () => setHoverInfo(null));
     mapRef.current = map;
 
+    const ro = new ResizeObserver(() => { try { map.resize(); } catch {} });
+    if (containerRef.current) ro.observe(containerRef.current);
     const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") closePopup(); };
     window.addEventListener("keydown", onEsc);
     return () => {
+      ro.disconnect();
       window.removeEventListener("keydown", onEsc);
       if (overlayRef.current) {
         try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch {}
@@ -420,6 +433,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       "drainscope-3d-buildings": is3D,
       "ds-zones-fill": showContours,
       "ds-zones-feather": showContours,
+      "ds-zones-selected-glow": showContours,
       "ds-zones-selected-outline": showContours,
       "ds-drains-glow": showDrains,
       "ds-drains-core": showDrains,
@@ -435,26 +449,33 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     for (const [id, vis] of Object.entries(visMap)) {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis ? "visible" : "none");
     }
-    const activeDepthExpr = ["*", ["coalesce", ["get", "est_ponding_cm"], 20], stormProgress];
-    const onsetThreshold = 10 + (1 - stormProgress) * 42;
-    const stormFilter: maplibregl.FilterSpecification | null =
-      stormMinute >= 59 ? null : [">=", ["coalesce", ["get", "est_ponding_cm"], 0], onsetThreshold];
+    const isInitialOrPeak = stormMinute <= 0 || stormMinute >= 59;
+    const displayProgress = stormMinute <= 0 ? 1.0 : stormProgress;
+    const activeDepthExpr = ["*", ["coalesce", ["get", "est_ponding_cm"], 20], displayProgress];
+    const onsetThreshold = 8 + (1 - displayProgress) * 34;
+    const stormFilter: maplibregl.FilterSpecification | null = isInitialOrPeak
+      ? null
+      : [
+          "any",
+          [">=", ["coalesce", ["get", "est_ponding_cm"], 0], onsetThreshold],
+          ["==", ["get", "zone_id"], selectedZoneId ?? "__none__"],
+        ];
 
     if (map.getLayer("ds-zones-fill")) {
       map.setFilter("ds-zones-fill", stormFilter);
       map.setPaintProperty("ds-zones-fill", "fill-color", [
         "interpolate", ["linear"], activeDepthExpr,
-        8, "#0d9488", 24, "#1d4ed8", 48, "#d97706", 74, "#e11d48",
+        6, "#0ea5e9", 18, "#2563eb", 30, "#f59e0b", 42, "#f43f5e",
       ]);
-      map.setPaintProperty("ds-zones-fill", "fill-opacity", Math.max(0.18, Math.min(0.72, contourOpacity * 0.72)));
+      map.setPaintProperty("ds-zones-fill", "fill-opacity", Math.max(0.32, Math.min(0.78, contourOpacity * 0.74)));
     }
     if (map.getLayer("ds-zones-feather")) {
       map.setFilter("ds-zones-feather", stormFilter);
-      map.setPaintProperty("ds-zones-feather", "line-opacity", Math.max(0.2, Math.min(0.8, contourOpacity * 0.85)));
+      map.setPaintProperty("ds-zones-feather", "line-opacity", Math.max(0.38, Math.min(0.95, contourOpacity * 0.95)));
     }
-    if (map.getLayer("ds-zones-selected-outline")) {
-      map.setFilter("ds-zones-selected-outline", ["==", ["get", "zone_id"], selectedZoneId ?? "__none__"]);
-    }
+    const selFilter: maplibregl.FilterSpecification = ["==", ["get", "zone_id"], selectedZoneId ?? "__none__"];
+    if (map.getLayer("ds-zones-selected-glow")) map.setFilter("ds-zones-selected-glow", selFilter);
+    if (map.getLayer("ds-zones-selected-outline")) map.setFilter("ds-zones-selected-outline", selFilter);
   }, [styleVersion, is3D, displayMode, basemap, showDrains, showParks, showIncidents, showUnderpasses, showMicroDrains, showFlow, contourOpacity, stormProgress, stormMinute, selectedZoneId]);
 
   useEffect(() => {
@@ -476,10 +497,10 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
-    const { lines, points } = buildSelectionOverlay(selectedZone, stormProgress);
+    const { lines, points } = buildSelectionOverlay(selectedZone, stormMinute <= 0 ? 1.0 : stormProgress);
     (map.getSource("ds-sel-lines") as GeoJSONSource | undefined)?.setData(showFlow ? lines : (EMPTY_FC as FeatureCollection<LineString>));
     (map.getSource("ds-sel-pts") as GeoJSONSource | undefined)?.setData(points);
-  }, [styleVersion, selectedZone, stormProgress, showFlow]);
+  }, [styleVersion, selectedZone, stormProgress, stormMinute, showFlow]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -504,7 +525,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       for (const pt of [z.nearest_drain_coord, z.nearest_park_m <= 450 ? z.nearest_park_coord : null]) {
         if (pt) { minLng = Math.min(minLng, pt[0]); maxLng = Math.max(maxLng, pt[0]); minLat = Math.min(minLat, pt[1]); maxLat = Math.max(maxLat, pt[1]); }
       }
-      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 120, bottom: 110, left: 375, right: 395 }, maxZoom: 15.8, pitch: liveRef.current.is3D ? 58 : 0, duration: 850 });
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 15.8, pitch: liveRef.current.is3D ? 52 : 0, duration: 750 });
     } else if (!selectedZoneId && !flyTarget) {
       map.flyTo({ center: [77.232, 28.562], zoom: 13.5, pitch: liveRef.current.is3D ? 56 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 800 });
     }
@@ -549,7 +570,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#06090F]/75 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06090F]/65 to-transparent" />
       {hoverInfo && displayMode === "contours" && (
-        <div style={{ left: Math.min(hoverInfo.x + 14, 960), top: Math.max(56, hoverInfo.y + 14) }} className="pointer-events-auto absolute z-30 max-w-xs rounded-md border border-[#263445] bg-[#111925]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+        <div style={{ left: Math.min(hoverInfo.x + 14, 480), top: Math.max(16, hoverInfo.y + 14) }} className="pointer-events-auto absolute z-30 max-w-xs rounded-md border border-[#263445] bg-[#111925]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
           <div className="flex items-start justify-between gap-2">
             <p className="font-semibold text-white">
               {hoverInfo.zone.risk_tier} Flood Risk · <span className="font-mono text-[#22C5E5]">{hoverInfo.zone.zone_id}</span>
@@ -558,7 +579,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           </div>
           <p className="mt-0.5 text-[11px] text-slate-300">{hoverInfo.zone.diagnosis_headline}</p>
           <p className="mt-1 font-mono text-[10px] tabular-nums text-slate-400">
-            1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · Floods at &ge;{hoverInfo.zone.rain_to_flood_mm} mm/hr
+            1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute > 0 && stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · Floods at &ge;{hoverInfo.zone.rain_to_flood_mm} mm/hr
           </p>
         </div>
       )}
