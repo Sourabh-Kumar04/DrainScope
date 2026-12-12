@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpDown, BarChart3, IndianRupee, Trees } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpDown, ArrowUpRight, BarChart3, IndianRupee, Trees } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
 import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
@@ -66,6 +66,7 @@ function AnalyticsRoiPage() {
   const [zones, setZones] = useState<ZoneProperties[]>([]);
   const [sortBy, setSortBy] = useState<"capacityKl" | "areaHa" | "zonesServed" | "estCapexLakhs">("capacityKl");
   const [sortAsc, setSortAsc] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
 
   const toggleSort = (col: "capacityKl" | "areaHa" | "zonesServed" | "estCapexLakhs") => {
     if (sortBy === col) setSortAsc((v) => !v);
@@ -74,7 +75,6 @@ function AnalyticsRoiPage() {
       setSortAsc(false);
     }
   };
-  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -131,7 +131,6 @@ function AnalyticsRoiPage() {
     }
     return [...map.entries()]
       .map(([parkName, info]) => {
-        // 1 KL = 1 m³ of shallow bioswale detention
         const estCapexInr = bioswaleCostPerM3 !== null ? info.capKl * bioswaleCostPerM3 : 0;
         return {
           parkName,
@@ -153,126 +152,217 @@ function AnalyticsRoiPage() {
     [topParks]
   );
 
+  const maxParkKl = useMemo(
+    () => Math.max(1, ...topParks.map((p) => p.capacityKl)),
+    [topParks]
+  );
+
+  const stressCritDelta = (stressSummary?.critical_count ?? 0) - (baseSummary?.critical_count ?? 0);
+  const nbsCritDelta = (nbsSummary?.critical_count ?? 0) - (stressSummary?.critical_count ?? 0);
+  const nbsRiskDelta = Math.round(((nbsSummary?.mean_wsi ?? 0) - (stressSummary?.mean_wsi ?? 0)) * 100);
+
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#22C5E5]">
-            Scenario &amp; Relief Comparison
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-white">Park Relief &amp; Scenario Impact</h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Compare Baseline vs. What-If Stress vs. Nature-based Solutions (NbS) relief, and rank public parks by screening stormwater detention capacity.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          <select
-            value={rain}
-            onChange={(e) => setRain(Number(e.target.value))}
-            className="rounded-xl border border-white/10 bg-[#0C121A] px-3 py-2 text-white outline-none"
-          >
-            <option value={40}>40 mm/hr</option>
-            <option value={60}>60 mm/hr (Heavy)</option>
-            <option value={100}>100 mm/hr (Extreme)</option>
-            <option value={140}>140 mm/hr (Burst)</option>
-          </select>
-          <select
-            value={stressYr}
-            onChange={(e) => setStressYr(Number(e.target.value) as ProjectionYear)}
-            className="rounded-xl border border-white/10 bg-[#0C121A] px-3 py-2 text-white outline-none"
-          >
-            <option value={0}>Baseline (0 Yr)</option>
-            <option value={2}>+2 Yr Stress</option>
-            <option value={5}>+5 Yr Stress</option>
-            <option value={10}>+10 Yr Stress</option>
-          </select>
-          <select
-            value={nbsPct}
-            onChange={(e) => setNbsPct(Number(e.target.value))}
-            className="rounded-xl border border-white/10 bg-[#0C121A] px-3 py-2 text-[#22C5E5] outline-none"
-          >
-            <option value={0}>NbS: 0% Concrete</option>
-            <option value={15}>NbS: -15% Concrete</option>
-            <option value={25}>NbS: -25% Concrete</option>
-            <option value={35}>NbS: -35% Concrete</option>
-          </select>
-          <button
-            onClick={() => setParkDetention((v) => !v)}
-            className={`rounded-xl border px-3 py-2 font-mono text-xs transition ${
-              parkDetention
-                ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
-                : "border-white/10 bg-[#0C121A] text-slate-400 hover:text-white"
-            }`}
-          >
-            Park Detention: {parkDetention ? "ON" : "OFF"}
-          </button>
-        </div>
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#22D3EE]">
+          Scenario &amp; Relief Comparison
+        </p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Park Relief &amp; Scenario Impact</h1>
+        <p className="mt-1 text-xs text-slate-400">
+          Compare Baseline vs. What-If Urban Stress vs. Green Relief (NbS), and rank South Delhi parks by screening stormwater detention capacity.
+        </p>
       </div>
 
-      {/* 3-Column Scenario A vs B vs C Comparison */}
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+      {/* Unified Segmented Control Bar (Zero Native Dropdowns) */}
+      <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#0B111B] p-3">
+        <div className="flex items-center gap-1.5">
+          <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Rain</span>
+          <div className="flex rounded-xl border border-white/[0.06] bg-[#070B12] p-0.5 font-mono text-[11px]">
+            {[40, 60, 100, 140].map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setRain(v)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  rain === v ? "bg-[#22D3EE] text-[#06131A]" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {v}mm
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Stress</span>
+          <div className="flex rounded-xl border border-white/[0.06] bg-[#070B12] p-0.5 font-mono text-[11px]">
+            {([0, 2, 5, 10] as ProjectionYear[]).map((y) => (
+              <button
+                key={y}
+                type="button"
+                onClick={() => setStressYr(y)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  stressYr === y ? "bg-rose-500/85 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {y === 0 ? "Now" : `+${y}Y`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Green Relief</span>
+          <div className="flex rounded-xl border border-white/[0.06] bg-[#070B12] p-0.5 font-mono text-[11px]">
+            {[0, 15, 25, 35].map((pct) => (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => setNbsPct(pct)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  nbsPct === pct ? "bg-emerald-400 text-[#06131A]" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {pct === 0 ? "0%" : `-${pct}%`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setParkDetention((v) => !v)}
+          className={`ml-auto flex items-center gap-2 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold transition ${
+            parkDetention
+              ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+              : "border-white/10 bg-[#070B12] text-slate-400 hover:text-white"
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${parkDetention ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-slate-600"}`} />
+          Park Detention: {parkDetention ? "ON" : "OFF"}
+        </button>
+      </div>
+
+      {/* 3-Column Scenario Comparison with Live Delta Badges */}
+      <div className="mt-5 grid gap-4 md:grid-cols-3">
         {[
-          { title: "1. Baseline (Now)", sub: `${rain} mm/hr · No intervention`, data: baseSummary, border: "border-white/10" },
-          { title: `2. ${stressYr === 0 ? "Baseline (0 Yr)" : `+${stressYr} Yr Stress (What-If)`}`, sub: `${rain} mm/hr · Unmitigated stress`, data: stressSummary, border: "border-rose-400/35" },
-          { title: `3. ${stressYr === 0 ? "Baseline + NbS Relief" : `+${stressYr} Yr + NbS Relief`}`, sub: `-${nbsPct}% concrete${parkDetention ? " + park detention" : " (parks off)"}`, data: nbsSummary, border: "border-[#22C5E5]/45" },
-        ].map((card) => (
-          <div key={card.title} className={`rounded-2xl border ${card.border} bg-[#0C121A] p-5`}>
-            <p className="text-xs font-bold text-white">{card.title}</p>
-            <p className="text-[11px] text-slate-400">{card.sub}</p>
-            <div className="mt-4 grid grid-cols-3 gap-2 font-mono">
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Critical</p>
-                <p className="text-xl font-bold text-rose-400">{loading ? "…" : (card.data?.critical_count ?? "—")}</p>
+          {
+            step: "01",
+            title: "Baseline (Now)",
+            sub: `${rain} mm/hr · No intervention`,
+            data: baseSummary,
+            border: "border-white/10",
+            accent: "bg-slate-400",
+            badge: null as null | { text: string; tone: "rose" | "emerald" | "neutral"; up: boolean },
+          },
+          {
+            step: "02",
+            title: stressYr === 0 ? "Baseline (0 Yr)" : `+${stressYr} Yr Stress (What-If)`,
+            sub: `${rain} mm/hr · Unmitigated stress`,
+            data: stressSummary,
+            border: "border-rose-500/35",
+            accent: "bg-rose-400",
+            badge: !loading && stressCritDelta !== 0
+              ? { text: `${stressCritDelta > 0 ? "+" : ""}${stressCritDelta} Critical`, tone: stressCritDelta > 0 ? ("rose" as const) : ("emerald" as const), up: stressCritDelta > 0 }
+              : null,
+          },
+          {
+            step: "03",
+            title: stressYr === 0 ? "Baseline + Green Relief" : `+${stressYr} Yr + Green Relief`,
+            sub: `-${nbsPct}% paved${parkDetention ? " + park detention" : " (parks off)"}`,
+            data: nbsSummary,
+            border: "border-[#22D3EE]/45",
+            accent: "bg-[#22D3EE]",
+            badge: !loading && (nbsCritDelta !== 0 || nbsRiskDelta !== 0)
+              ? { text: `${nbsCritDelta} Critical · ${nbsRiskDelta > 0 ? "+" : ""}${nbsRiskDelta}% Risk`, tone: nbsCritDelta <= 0 ? ("emerald" as const) : ("rose" as const), up: nbsCritDelta > 0 }
+              : null,
+          },
+        ].map((card) => {
+          const avgPct = card.data ? Math.round(card.data.mean_wsi * 100) : 0;
+          return (
+            <div key={card.step} className={`rounded-2xl border ${card.border} bg-[#0B111B] p-5`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] font-bold text-slate-500">{card.step}</span>
+                    <p className="text-xs font-bold text-white">{card.title}</p>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-400">{card.sub}</p>
+                </div>
+                {card.badge && (
+                  <span
+                    className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      card.badge.tone === "emerald"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-rose-400/40 bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    {card.badge.up ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                    {card.badge.text}
+                  </span>
+                )}
               </div>
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">High</p>
-                <p className="text-xl font-bold text-orange-400">{loading ? "…" : (card.data?.high_count ?? "—")}</p>
+
+              <div className="mt-4 grid grid-cols-3 gap-2 font-mono">
+                <div className="rounded-xl border border-white/[0.06] bg-[#070B12] p-2.5">
+                  <p className="font-sans text-[10px] text-slate-400">Critical</p>
+                  <p className="mt-0.5 text-xl font-bold text-rose-400">{loading ? "…" : (card.data?.critical_count ?? "—")}</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.06] bg-[#070B12] p-2.5">
+                  <p className="font-sans text-[10px] text-slate-400">High</p>
+                  <p className="mt-0.5 text-xl font-bold text-orange-400">{loading ? "…" : (card.data?.high_count ?? "—")}</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.06] bg-[#070B12] p-2.5">
+                  <p className="font-sans text-[10px] text-slate-400">Avg Risk</p>
+                  <p className="mt-0.5 text-xl font-bold text-[#22D3EE]">{loading ? "…" : `${avgPct}%`}</p>
+                </div>
               </div>
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Avg Risk</p>
-                <p className="text-xl font-bold text-[#22C5E5]">
-                  {loading ? "…" : (card.data ? `${Math.round(card.data.mean_wsi * 100)}%` : "—")}
-                </p>
+
+              <div className="mt-3.5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className={`h-full rounded-full transition-all duration-300 ${card.accent}`} style={{ width: `${Math.min(100, Math.max(4, avgPct))}%` }} />
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Editable Screening Cost Parameter + Park Detention ROI Table */}
-      <div className="mt-6 rounded-2xl border border-white/10 bg-[#0C121A] p-5">
+      <div className="mt-6 rounded-2xl border border-white/10 bg-[#0B111B] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <Trees className="h-5 w-5 text-[#22C5E5]" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#22D3EE]/30 bg-[#22D3EE]/10">
+              <Trees className="h-4 w-4 text-[#22D3EE]" />
+            </div>
             <div>
               <h2 className="text-sm font-bold text-white">
-                Top NbS Park Detention Candidates (&le;350m From Flood Zones)
+                Top Green Park Detention Candidates (&le;350m From Flood Zones)
               </h2>
               <p className="text-[11px] text-slate-400">
                 Assumes 15% of mapped park area retrofitted as a 30 cm shallow bioswale · Combined top-12 capacity:{" "}
-                <strong className="font-mono text-[#22C5E5]">{totalDetentionKl.toLocaleString()} KL</strong>
+                <strong className="font-mono text-[#22D3EE]">{totalDetentionKl.toLocaleString()} KL</strong>
               </p>
             </div>
           </div>
 
           <div className="flex flex-col items-end gap-1">
-            <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${isCostValid ? "border-white/10 bg-white/[0.03]" : "border-rose-500/60 bg-rose-950/30"}`}>
-              <IndianRupee className="h-3.5 w-3.5 text-cyan-300" />
-              <span className="text-slate-400">Bioswale Unit Cost:</span>
+            <div className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${isCostValid ? "border-white/10 bg-[#070B12]" : "border-rose-500/60 bg-rose-950/30"}`}>
+              <IndianRupee className="h-3.5 w-3.5 text-[#22D3EE]" />
+              <span className="text-slate-400">Bioswale Cost:</span>
               <input
                 type="text"
                 inputMode="numeric"
                 value={costInput}
                 onChange={(e) => setCostInput(e.target.value)}
                 aria-invalid={!isCostValid}
-                className="w-24 rounded-md border border-white/15 bg-[#080B10] px-2 py-0.5 font-mono text-white outline-none"
+                className="w-20 rounded-md border border-white/15 bg-[#0B111B] px-2 py-0.5 font-mono text-white outline-none focus:border-[#22D3EE]/60"
               />
               <span className="font-mono text-[11px] text-slate-400">/ KL</span>
               <button
                 type="button"
                 onClick={() => setCostInput("3200")}
-                className="rounded border border-white/15 px-2 py-0.5 text-[10px] text-slate-300 hover:bg-white/10"
+                className="rounded-md border border-white/15 px-2 py-0.5 text-[10px] text-slate-300 transition hover:bg-white/10"
               >
                 Reset
               </button>
@@ -289,22 +379,22 @@ function AnalyticsRoiPage() {
               <tr className="border-b border-white/10">
                 <th className="py-2.5 pr-4">Public Park (OSM)</th>
                 <th className="px-3 py-2.5">
-                  <button type="button" onClick={() => toggleSort("areaHa")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "areaHa" ? "text-[#22C5E5]" : ""}`}>
+                  <button type="button" onClick={() => toggleSort("areaHa")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "areaHa" ? "text-[#22D3EE]" : ""}`}>
                     Park Area <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="px-3 py-2.5">
-                  <button type="button" onClick={() => toggleSort("zonesServed")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "zonesServed" ? "text-[#22C5E5]" : ""}`}>
+                  <button type="button" onClick={() => toggleSort("zonesServed")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "zonesServed" ? "text-[#22D3EE]" : ""}`}>
                     Adjacent Zones <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="px-3 py-2.5">
-                  <button type="button" onClick={() => toggleSort("capacityKl")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "capacityKl" ? "text-[#22C5E5]" : ""}`}>
+                  <button type="button" onClick={() => toggleSort("capacityKl")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "capacityKl" ? "text-[#22D3EE]" : ""}`}>
                     Screening Detention <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="px-3 py-2.5">
-                  <button type="button" onClick={() => toggleSort("estCapexLakhs")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "estCapexLakhs" ? "text-[#22C5E5]" : ""}`}>
+                  <button type="button" onClick={() => toggleSort("estCapexLakhs")} className={`inline-flex items-center gap-1 hover:text-white ${sortBy === "estCapexLakhs" ? "text-[#22D3EE]" : ""}`}>
                     Est. Cost <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
@@ -312,23 +402,39 @@ function AnalyticsRoiPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
-              {topParks.map((p) => (
-                <tr key={p.parkName} className="hover:bg-white/[0.03]">
-                  <td className="py-3 pr-4 font-semibold text-white">{p.parkName}</td>
-                  <td className="px-3 py-3 font-mono text-slate-300">{p.areaHa} ha</td>
-                  <td className="px-3 py-3 font-mono text-cyan-300">{p.zonesServed} zones</td>
-                  <td className="px-3 py-3 font-mono font-bold text-[#22C5E5]">{p.capacityKl.toLocaleString()} KL</td>
-                  <td className="px-3 py-3 font-mono text-slate-200">{p.estCapexLakhs >= 0 ? `₹${p.estCapexLakhs} Lakh` : "—"}</td>
-                  <td className="py-3 pl-3 text-right">
-                    <Link
-                      href={`/map?zone=${encodeURIComponent(p.sampleZoneId)}&rain=${rain}&yr=${stressYr}&nbs=${nbsPct}&park=1`}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-300 hover:underline"
-                    >
-                      View <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {topParks.map((p) => {
+                const capPct = Math.max(6, Math.round((p.capacityKl / maxParkKl) * 100));
+                return (
+                  <tr key={p.parkName} className="transition hover:bg-white/[0.03]">
+                    <td className="py-3 pr-4 font-semibold text-white">{p.parkName}</td>
+                    <td className="px-3 py-3 font-mono tabular-nums text-slate-300">{p.areaHa} ha</td>
+                    <td className="px-3 py-3 font-mono tabular-nums text-cyan-300">
+                      {p.zonesServed} {p.zonesServed === 1 ? "zone" : "zones"}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-24 font-mono font-bold tabular-nums text-[#22D3EE]">
+                          {p.capacityKl.toLocaleString()} KL
+                        </span>
+                        <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-white/[0.07] sm:block">
+                          <div className="h-full rounded-full bg-gradient-to-r from-[#22D3EE] to-emerald-400" style={{ width: `${capPct}%` }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 font-mono tabular-nums text-slate-200">
+                      {p.estCapexLakhs >= 0 ? `₹${p.estCapexLakhs} Lakh` : "—"}
+                    </td>
+                    <td className="py-3 pl-3 text-right">
+                      <Link
+                        href={`/map?zone=${encodeURIComponent(p.sampleZoneId)}&rain=${rain}&yr=${stressYr}&nbs=${nbsPct}&park=1`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-semibold text-[#22D3EE] transition hover:bg-[#22D3EE]/20"
+                      >
+                        View <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -347,7 +453,7 @@ export default function AnalyticsRoiPageWithSuspense() {
     <Suspense
       fallback={
         <div className="flex h-screen w-full items-center justify-center bg-[#080B10] font-mono text-xs text-slate-400">
-          Loading Analytics & ROI…
+          Loading Park Relief &amp; Impact…
         </div>
       }
     >

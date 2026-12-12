@@ -124,70 +124,137 @@ function SiteScreenerPage() {
     downloadFile(`drainscope_portfolio_screen_${rain}mm.csv`, toCsv(rows), "text/csv;charset=utf-8");
   };
 
+  const QUICK_LANDMARKS: Array<[string, string]> = [
+    ["Moolchand", "Moolchand Crossing,28.5644,77.2342"],
+    ["AIIMS Flyover", "AIIMS Flyover South,28.5703,77.2098"],
+    ["Nehru Place", "Nehru Place District,28.5493,77.2530"],
+    ["Lajpat Nagar", "Lajpat Nagar Central,28.5677,77.2432"],
+    ["Defence Colony", "Defence Colony Market,28.5714,77.2330"],
+    ["Chirag Delhi", "Chirag Delhi Junction,28.5389,77.2323"],
+    ["Saket", "Saket Select Citywalk,28.5285,77.2190"],
+  ];
+
+  const liveRowCount = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean).length;
+
+  const addLandmarkRow = (row: string) => {
+    const label = row.split(",")[0].toLowerCase();
+    if (csvText.toLowerCase().includes(label)) return;
+    setCsvText((prev) => (prev.trim() ? `${prev.trim()}\n${row}` : row));
+    setError(null);
+    setParseWarnings([]);
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-300">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#22D3EE]">
             Address &amp; Portfolio Check
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-white">Site Flood Check</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Site Flood Check</h1>
           <p className="mt-1 text-xs text-slate-400">
-            Screen up to 100 Barapullah coordinates at once for 0–100 flood susceptibility, Rain-to-Flood thresholds, and nearest drainage/NbS access.
+            Screen up to 100 Barapullah coordinates at once for 0–100 flood risk, onset rainfall thresholds, and nearest drainage or park relief.
           </p>
         </div>
 
         {result && (
           <button
             onClick={handleExport}
-            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+            className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#22D3EE]/50 hover:bg-white/10"
           >
-            <Download className="h-3.5 w-3.5 text-[#22C5E5]" />
+            <Download className="h-3.5 w-3.5 text-[#22D3EE]" />
             Export Screened CSV
           </button>
         )}
       </div>
 
-      {/* Input Panel */}
+      {/* Input & Scenario Panel */}
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
-        <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-5 lg:col-span-2">
-          <div className="mb-2 flex items-center justify-between">
+        <div className="rounded-2xl border border-white/10 bg-[#0B111B] p-5 lg:col-span-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-xs font-bold text-white">
-              <Crosshair className="h-4 w-4 text-[#22C5E5]" />
-              Paste Sites (`Name,lat,lng` — one per line)
+              <Crosshair className="h-4 w-4 text-[#22D3EE]" />
+              <span>Coordinates List</span>
+              <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] font-normal text-slate-300">
+                Name, lat, lng
+              </span>
+              <span className="rounded-full bg-[#22D3EE]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#22D3EE]">
+                {liveRowCount} {liveRowCount === 1 ? "row" : "rows"}
+              </span>
             </label>
-            <button
-              onClick={() => { setCsvText(SAMPLE_CSV); setError(null); setParseWarnings([]); }}
-              className="text-[11px] font-semibold text-cyan-300 hover:underline"
-            >
-              Load 7 South Delhi Samples
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => { setCsvText(""); setError(null); setParseWarnings([]); }}
+                className="text-[11px] font-medium text-slate-400 transition hover:text-white"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCsvText(SAMPLE_CSV); setError(null); setParseWarnings([]); }}
+                className="text-[11px] font-semibold text-[#22D3EE] hover:underline"
+              >
+                Load 7 South Delhi Samples
+              </button>
+            </div>
           </div>
+
           <textarea
             rows={7}
             value={csvText}
+            placeholder="Moolchand Crossing,28.5644,77.2342"
             onChange={(e) => { setCsvText(e.target.value); setError(null); setParseWarnings([]); }}
-            className="w-full rounded-xl border border-white/10 bg-[#080B10] p-3 font-mono text-xs text-slate-200 outline-none focus:border-cyan-400/50"
+            className="w-full rounded-xl border border-white/10 bg-[#070B12] p-3.5 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none transition focus:border-[#22D3EE]/50"
           />
-          {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Quick Add:
+            </span>
+            {QUICK_LANDMARKS.map(([label, row]) => {
+              const added = csvText.toLowerCase().includes(label.toLowerCase());
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => addLandmarkRow(row)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition ${
+                    added
+                      ? "border-[#22D3EE]/30 bg-[#22D3EE]/10 text-[#22D3EE]"
+                      : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  {added ? "✓" : "+"} {label}
+                </button>
+              );
+            })}
+          </div>
+
+          {error && <p className="mt-2.5 text-xs text-rose-400">{error}</p>}
           {parseWarnings.length > 0 && (
-            <div className="mt-2 rounded-lg border border-amber-400/40 bg-amber-950/30 p-2.5 text-[11px] text-amber-200">
+            <div className="mt-3 rounded-xl border border-amber-400/35 bg-amber-950/30 p-3 text-[11px] text-amber-200">
               <p className="font-semibold">Input validation notices ({parseWarnings.length}):</p>
-              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
                 {parseWarnings.slice(0, 6).map((w, i) => <li key={i}>{w}</li>)}
               </ul>
             </div>
           )}
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#0C121A] p-5">
+        <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#0B111B] p-5">
           <div className="space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">Storm &amp; Scenario</h2>
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Storm &amp; Scenario
+            </h2>
 
             <div>
-              <div className="mb-1 flex justify-between text-xs">
+              <div className="mb-1.5 flex justify-between text-xs">
                 <span className="text-slate-400">Rainfall Intensity</span>
-                <span className="font-mono font-bold text-[#22C5E5]">{rain} mm/hr</span>
+                <span className="font-mono font-bold text-[#22D3EE]">{rain} mm/hr</span>
               </div>
               <input
                 type="range"
@@ -198,17 +265,23 @@ function SiteScreenerPage() {
                 onChange={(e) => setRain(Number(e.target.value))}
                 className="w-full cursor-pointer"
               />
+              <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500">
+                <span>10 mm</span>
+                <span>60 mm</span>
+                <span>150 mm</span>
+              </div>
             </div>
 
             <div>
-              <span className="mb-1 block text-xs text-slate-400">Stress Scenario (What-If)</span>
-              <div className="grid grid-cols-4 gap-1 rounded-xl bg-white/[0.04] p-1">
+              <span className="mb-1.5 block text-xs text-slate-400">Stress Scenario (What-If)</span>
+              <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/[0.06] bg-[#070B12] p-1">
                 {([0, 2, 5, 10] as const).map((y) => (
                   <button
                     key={y}
+                    type="button"
                     onClick={() => setYr(y)}
-                    className={`rounded-lg py-1 font-mono text-[11px] font-semibold ${
-                      yr === y ? "bg-cyan-400 text-[#06131A]" : "text-slate-300 hover:bg-white/10"
+                    className={`rounded-lg py-1.5 font-mono text-[11px] font-semibold transition ${
+                      yr === y ? "bg-[#22D3EE] text-[#06131A]" : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
                     }`}
                   >
                     {y === 0 ? "Now" : `+${y}Y`}
@@ -218,9 +291,9 @@ function SiteScreenerPage() {
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-xs">
-                <span className="text-slate-400">On-Site Bio-Retention</span>
-                <span className="font-mono text-[#22C5E5]">-{nbsPct}% concrete</span>
+              <div className="mb-1.5 flex justify-between text-xs">
+                <span className="text-slate-400">On-Site Green Relief</span>
+                <span className="font-mono font-semibold text-emerald-400">-{nbsPct}% paved</span>
               </div>
               <input
                 type="range"
@@ -237,49 +310,51 @@ function SiteScreenerPage() {
           <button
             onClick={handleRun}
             disabled={loading}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#22C5E5] py-2.5 text-xs font-bold text-[#080C12] shadow-[0_0_20px_rgba(34,197,229,0.3)] transition hover:brightness-105 disabled:opacity-50"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#22D3EE] py-2.5 text-xs font-bold text-[#061018] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition hover:brightness-110 disabled:opacity-50"
           >
-            <Play className="h-3.5 w-3.5" />
+            <Play className="h-3.5 w-3.5 fill-current" />
             {loading ? "Screening Sites…" : "Run Portfolio Screen"}
           </button>
         </div>
       </div>
 
       {/* Results */}
-      {result && (
+      {result ? (
         <div className="mt-6 space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-4">
+            <div className="rounded-2xl border border-white/10 border-t-2 border-t-[#22D3EE]/70 bg-[#0B111B] p-4">
               <p className="text-[11px] text-slate-400">In-Catchment Mean Score</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-[#22C5E5]">{result.mean_score_100} / 100</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-[#22D3EE]">
+                {result.mean_score_100} <span className="text-sm font-normal text-slate-500">/ 100</span>
+              </p>
               {result.in_catchment_count < result.total_sites && (
                 <p className="mt-0.5 text-[10px] text-amber-300">
                   Excludes {result.total_sites - result.in_catchment_count} out-of-area site(s)
                 </p>
               )}
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-4">
+            <div className="rounded-2xl border border-white/10 border-t-2 border-t-rose-500/70 bg-[#0B111B] p-4">
               <p className="text-[11px] text-slate-400">Critical Sites</p>
               <p className="mt-1 font-mono text-2xl font-bold text-rose-400">{result.critical_count}</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-4">
+            <div className="rounded-2xl border border-white/10 border-t-2 border-t-orange-400/70 bg-[#0B111B] p-4">
               <p className="text-[11px] text-slate-400">High-Risk Sites</p>
               <p className="mt-1 font-mono text-2xl font-bold text-orange-400">{result.high_count}</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0C121A] p-4">
+            <div className="rounded-2xl border border-white/10 border-t-2 border-t-emerald-400/60 bg-[#0B111B] p-4">
               <p className="text-[11px] text-slate-400">Inside Barapullah AOI</p>
               <p className="mt-1 font-mono text-2xl font-bold text-white">
-                {result.in_catchment_count} / {result.total_sites}
+                {result.in_catchment_count} <span className="text-sm font-normal text-slate-500">/ {result.total_sites}</span>
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0C121A]">
+          <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0B111B]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 bg-white/[0.02] text-[10px] uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-4 py-3">Site</th>
-                  <th className="px-3 py-3">Score (0–100)</th>
+                  <th className="px-3 py-3">Risk Score</th>
                   <th className="px-3 py-3">Tier</th>
                   <th className="px-3 py-3">Depth</th>
                   <th className="px-3 py-3">Floods At</th>
@@ -289,55 +364,90 @@ function SiteScreenerPage() {
                 </tr>
               </thead>
               <tbody key={`${runSeq}-${rain}-${yr}-${nbsPct}`} className="divide-y divide-white/[0.06]">
-                {result.sites.map((s, idx) => (
-                  <tr key={`${s.name}-${idx}`} className="hover:bg-white/[0.03]">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-white">{s.name}</p>
-                      <p className="font-mono text-[10px] text-slate-500">
-                        {s.lat.toFixed(4)}, {s.lng.toFixed(4)}
-                      </p>
-                    </td>
-                    <td className="px-3 py-3 font-mono text-sm font-bold text-white">{s.screening_score_100}</td>
-                    <td className="px-3 py-3">
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TIER_PILL[s.risk_tier]}`}>
-                        {s.risk_tier}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 font-mono text-rose-300">
-                      {s.est_ponding_cm > 0 ? `~${s.est_ponding_cm} cm` : "0 cm"}
-                    </td>
-                    <td className="px-3 py-3 font-mono text-[#22C5E5]">
-                      {s.rain_to_flood_mm ? `>=${s.rain_to_flood_mm} mm/hr` : "—"}
-                    </td>
-                    <td className="px-3 py-3 text-slate-300">{s.top_driver}</td>
-                    <td className="px-3 py-3 text-slate-300">
-                      {s.nearest_drain_name ? `${s.nearest_drain_name} (${s.nearest_drain_m}m)` : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {s.matched_zone_id ? (
-                        <Link
-                          href={`/map?zone=${encodeURIComponent(s.matched_zone_id)}&rain=${rain}&yr=${yr}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-400/20"
-                        >
-                          {s.matched_zone_id}
-                          <ExternalLink className="h-3 w-3" />
-                        </Link>
-                      ) : (
-                        <span className="text-[11px] text-slate-500">Outside pockets</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {result.sites.map((s, idx) => {
+                  const barColor =
+                    s.screening_score_100 >= 75
+                      ? "bg-rose-400"
+                      : s.screening_score_100 >= 55
+                      ? "bg-orange-400"
+                      : s.screening_score_100 >= 35
+                      ? "bg-amber-400"
+                      : "bg-emerald-400";
+                  return (
+                    <tr key={`${s.name}-${idx}`} className="transition hover:bg-white/[0.03]">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-white">{s.name}</p>
+                        <p className="font-mono text-[10px] text-slate-500">
+                          {s.lat.toFixed(4)}, {s.lng.toFixed(4)}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-6 font-mono text-sm font-bold tabular-nums text-white">
+                            {s.screening_score_100}
+                          </span>
+                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
+                            <div
+                              className={`h-full rounded-full ${barColor}`}
+                              style={{ width: `${Math.max(6, Math.min(100, s.screening_score_100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${TIER_PILL[s.risk_tier]}`}>
+                          {s.risk_tier}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 font-mono tabular-nums text-rose-300">
+                        {s.est_ponding_cm > 0 ? `~${s.est_ponding_cm} cm` : "0 cm"}
+                      </td>
+                      <td className="px-3 py-3 font-mono tabular-nums text-[#22D3EE]">
+                        {s.rain_to_flood_mm ? `>=${s.rain_to_flood_mm} mm/hr` : "—"}
+                      </td>
+                      <td className="px-3 py-3 text-slate-300">{s.top_driver}</td>
+                      <td className="px-3 py-3 text-slate-300">
+                        {s.nearest_drain_name ? `${s.nearest_drain_name} (${s.nearest_drain_m}m)` : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {s.matched_zone_id ? (
+                          <Link
+                            href={`/map?zone=${encodeURIComponent(s.matched_zone_id)}&rain=${rain}&yr=${yr}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#22D3EE]/40 bg-[#22D3EE]/10 px-2.5 py-1 text-[11px] font-semibold text-[#22D3EE] transition hover:bg-[#22D3EE]/20"
+                          >
+                            {s.matched_zone_id}
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">Outside pockets</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#0C121A] px-5 py-3.5 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#0B111B] px-5 py-3.5 text-xs text-slate-400">
             <span>
               Screening scores reflect 30m Copernicus DEM (±30m) and OSM trunk drains; verify minor drains on-site.
             </span>
-<span className="font-mono text-[11px] text-slate-400">South Delhi Barapullah Pilot · CSV Export Ready</span>
+            <span className="font-mono text-[11px] text-slate-400">South Delhi Barapullah Pilot · CSV Export Ready</span>
           </div>
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          {[
+            ["01 · Susceptibility Score", "0–100 composite flood score combining paved cover, road dips, elevation pooling, and drain proximity."],
+            ["02 · Onset Threshold", "Exact rainfall intensity (mm/hr) where surface runoff begins ponding at each site."],
+            ["03 · Direct Map Jump", "Every matched address links straight into the 3D Barapullah map and local intervention brief."],
+          ].map(([title, desc]) => (
+            <div key={title} className="rounded-2xl border border-white/[0.07] bg-[#0B111B]/70 p-4">
+              <p className="font-mono text-[11px] font-bold text-[#22D3EE]">{title}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{desc}</p>
+            </div>
+          ))}
         </div>
       )}
     </div>
