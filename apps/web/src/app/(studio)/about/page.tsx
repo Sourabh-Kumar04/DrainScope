@@ -162,7 +162,7 @@ export default function AboutDataPage() {
         .catch(reportError);
     }
     return () => ctrl.abort();
-  }, [workspaceId]);
+  }, [slug, workspaceId]);
 
   useEffect(() => {
     const ctrl = new AbortController();

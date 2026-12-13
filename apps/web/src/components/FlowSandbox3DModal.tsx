@@ -472,9 +472,9 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
     let frameId = 0, frameCounter = 0;
     const DT_SEC = 4.0;
     const STORM_DURATION_SEC = 3600.0;
-    const K_SAT_PERVIOUS_M_S = 12.0 / 3_600_000.0;
-    const K_BIOSWALE_M_S = 150.0 / 3_600_000.0;
-    const PUMP_M3_S_PER_CELL = 0.45 / 9.0;
+    const K_SAT_PERVIOUS_M_S = (sbCfg?.k_sat_pervious_mm_hr ?? 12.0) / 3_600_000.0;
+    const K_BIOSWALE_M_S = (sbCfg?.k_bioswale_mm_hr ?? 150.0) / 3_600_000.0;
+    const PUMP_M3_S_PER_CELL = ((sbCfg?.pump_rate_lps ?? 450.0) / 1000.0) / 9.0;
     let liveMaxM = 0, floodedCells = 0, pondedM3 = 0;
 
     const calcFluxDepth = (etaA: number, etaB: number, zA: number, zB: number, nManning: number): number => {
@@ -635,7 +635,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
       pumpMesh.dispose();
       renderer.dispose();
     };
-  }, [patch, resetNonce]);
+  }, [patch, resetNonce, sbCfg]);
 
   // Drape Hybrid (Esri Satellite + CARTO Labels), Satellite, or Streets XYZ tiles with Esri export fallback
   useEffect(() => {

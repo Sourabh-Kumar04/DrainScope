@@ -122,9 +122,7 @@ export default function BottomControlDeck({
             </div>
             <input
               type="range"
-              min={10}
-              max={150}
-              step={5}
+              min={rainMin} max={rainMax} step={rainStep}
               value={rainfallMmHr}
               onChange={(e) => onRainfallChange(Number(e.target.value))}
               className="flex-1 cursor-pointer"
