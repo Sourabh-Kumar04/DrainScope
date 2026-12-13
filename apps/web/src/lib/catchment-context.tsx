@@ -46,7 +46,7 @@ export function CatchmentProvider({ children }: { children: React.ReactNode }) {
     return catchments[0];
   }, [catchments, requestedSlug]);
 
-  const slug = activeCatchment?.slug || requestedSlug || "barapullah";
+  const slug = activeCatchment?.slug || requestedSlug || "";
 
   const setCatchmentSlug = useCallback(
     (nextSlug: string) => {

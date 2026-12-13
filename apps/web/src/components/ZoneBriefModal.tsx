@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Download, FileText, Loader2, Printer, X } from "lucide-react";
 import type { ProjectionYear, ZoneProperties } from "@/lib/types";
 import { getApiAuthHeaders } from "@/lib/api-auth";
+import { useCatchment } from "@/lib/catchment-context";
 
 interface ZoneBriefData {
   catchment_slug: string;
@@ -60,7 +61,7 @@ const citationHref = (url?: string | null): string | undefined => {
 };
 
 export default function ZoneBriefModal({
-  catchmentSlug = "barapullah",
+  catchmentSlug,
   zone,
   rainfallMmHr,
   projectionYears,
@@ -68,6 +69,8 @@ export default function ZoneBriefModal({
   parkDetention,
   onClose,
 }: ZoneBriefModalProps) {
+  const { slug: ctxSlug } = useCatchment();
+  const activeSlug = catchmentSlug || ctxSlug;
   const [brief, setBrief] = useState<ZoneBriefData | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -77,7 +80,7 @@ export default function ZoneBriefModal({
     setDownloadingPdf(true);
     try {
       const res = await fetch(
-        `${API_BASE}/v1/catchments/${encodeURIComponent(catchmentSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
+        `${API_BASE}/v1/catchments/${encodeURIComponent(activeSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
@@ -112,7 +115,7 @@ export default function ZoneBriefModal({
     setError(null);
     void (async () => {
       try {
-        const response = await fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(catchmentSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
+        const response = await fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(activeSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
           signal: controller.signal,
@@ -132,7 +135,7 @@ export default function ZoneBriefModal({
       }
     })();
     return () => controller.abort();
-  }, [catchmentSlug, zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
+  }, [activeSlug, zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
 
   return (
     <div className="ds-print-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:static print:block print:bg-white print:p-0">

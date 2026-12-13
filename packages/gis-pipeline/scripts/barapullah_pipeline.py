@@ -565,6 +565,14 @@ def main() -> None:
 
     out_wgs.to_parquet(out_dir / f"{slug}_h3_scores.parquet", index=False)
     out_wgs.to_file(out_dir / f"{slug}_h3_scores.geojson", driver="GeoJSON")
+    try:
+        with rasterio.open(work_dir / "dem_utm.tif") as dem_ds:
+            dem_arr = dem_ds.read(1, masked=True)
+            if dem_arr.count() > 0:
+                cfg.setdefault("hydrology", {})["fallback_elevation_m"] = round(float(np.ma.median(dem_arr)), 1)
+                (out_dir / f"{slug}_config.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
     manifest = validate_and_manifest(
         args.config, out_dir, work_dir, osm_layer_sources=osm_layer_sources
     )

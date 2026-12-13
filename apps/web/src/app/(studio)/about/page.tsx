@@ -62,7 +62,6 @@ interface FieldIncidentReport {
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-const DRIVER_TAGS = ["Silted Roadside Grate", "Underpass Sump Overflow", "Main Drain Backwater", "Road Dip Pooling"];
 const DECIMAL_COORDINATE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 function parseCoordinate(value: string): number | null {
@@ -105,8 +104,18 @@ export default function AboutDataPage() {
     setRepLat(activeCatchment.center_wgs84[1].toFixed(4));
     setRepLng(activeCatchment.center_wgs84[0].toFixed(4));
   }
-  const [repDepth, setRepDepth] = useState(35);
-  const [repDriver, setRepDriver] = useState(DRIVER_TAGS[0]);
+  const driverTags = activeCatchment?.ui?.incident_driver_tags ?? [
+    "Silted Roadside Grate",
+    "Underpass Sump Overflow",
+    "Main Drain Backwater",
+    "Road Dip Pooling",
+  ];
+  const calPresets = activeCatchment?.ui?.calibration_presets ?? [
+    { label: "Equal Weights", w_terrain: 0.35, w_impervious: 0.25, w_drain_gap: 0.25, w_underpass: 0.15 },
+    { label: "Impervious + Underpass Focus", w_terrain: 0.10, w_impervious: 0.45, w_drain_gap: 0.10, w_underpass: 0.35 },
+  ];
+  const [repDepth, setRepDepth] = useState(activeCatchment?.ui?.default_incident_depth_cm ?? 35);
+  const [repDriver, setRepDriver] = useState(driverTags[0]);
   const [repSourceType, setRepSourceType] = useState<FieldIncidentReport["source_type"]>("field_observation");
   const [repSourceReference, setRepSourceReference] = useState("");
   const [repObservedAt, setRepObservedAt] = useState("");
@@ -127,6 +136,7 @@ export default function AboutDataPage() {
   }, [slug, workspaceId]);
 
   useEffect(() => {
+    if (!slug) return;
     const ctrl = new AbortController();
     setDataError(null);
     setAblation(null);
@@ -429,21 +439,24 @@ export default function AboutDataPage() {
               <h2 className="text-sm font-semibold text-white">Weight Calibration</h2>
               <p className="mt-0.5 text-xs text-slate-400">Evaluate custom factor weights against recorded South Delhi incidents.</p>
             </div>
-            <div className="flex gap-2 font-mono text-[11px]">
-              <button
-                type="button"
-                onClick={() => { setWTerrain(0.35); setWImpervious(0.25); setWDrainGap(0.25); setWUnderpass(0.15); }}
-                className="rounded-md border border-[#223042] px-2.5 py-1 text-slate-300 hover:text-white"
-              >
-                Equal Weights
-              </button>
-              <button
-                type="button"
-                onClick={() => { setWTerrain(0.10); setWImpervious(0.45); setWDrainGap(0.10); setWUnderpass(0.35); }}
-                className="rounded-md border border-[#5BB4F8]/40 bg-[#5BB4F8]/10 px-2.5 py-1 text-[#7DD3FC]"
-              >
-                Exploratory Weight Preset
-              </button>
+            <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+              {calPresets.map((preset, idx) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setWTerrain(preset.w_terrain);
+                    setWImpervious(preset.w_impervious);
+                    setWDrainGap(preset.w_drain_gap);
+                    setWUnderpass(preset.w_underpass);
+                  }}
+                  className={idx === 1
+                    ? "rounded-md border border-[#5BB4F8]/40 bg-[#5BB4F8]/10 px-2.5 py-1 text-[#7DD3FC]"
+                    : "rounded-md border border-[#223042] px-2.5 py-1 text-slate-300 hover:text-white"}
+                >
+                  {preset.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -563,7 +576,7 @@ export default function AboutDataPage() {
               <input type="number" min={5} max={250} step={1} value={repDepth} onChange={(e) => { setRepDepth(Number(e.target.value)); setRepStatus(null); }} className="w-16 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-white" />
             </label>
             <div className="flex flex-wrap gap-1.5">
-              {DRIVER_TAGS.map((tag) => (
+              {driverTags.map((tag) => (
                 <button
                   key={tag}
                   type="button"

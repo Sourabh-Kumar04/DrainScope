@@ -206,6 +206,7 @@ export default function CatchmentWorkspace() {
   }, [sandboxOpen, methodologyOpen, streetViewOpen, briefOpen, selectedZoneId]);
 
   useEffect(() => {
+    if (!SLUG) return;
     const controller = new AbortController();
     setLayerErrors([]);
     const reportFailure = (layer: string, err: Error) => {
@@ -267,6 +268,7 @@ export default function CatchmentWorkspace() {
   }, [SLUG, workspaceId]);
 
   useEffect(() => {
+    if (!SLUG) return;
     const controller = new AbortController();
     setLoading(true);
     const params = {
@@ -796,6 +798,9 @@ export default function CatchmentWorkspace() {
         onToggleFlow={() => setShowFlow((v) => !v)}
         rainfallMmHr={rainfallMmHr}
         rainfallPresets={activeCatchment?.rainfall_presets_mm_hr}
+        rainMin={activeCatchment?.hydrology?.rainfall_min_mm_hr}
+        rainMax={activeCatchment?.hydrology?.rainfall_max_mm_hr}
+        rainStep={activeCatchment?.hydrology?.rainfall_step_mm_hr}
         onRainfallChange={setRainfallMmHr}
         forecast={forecast}
       />

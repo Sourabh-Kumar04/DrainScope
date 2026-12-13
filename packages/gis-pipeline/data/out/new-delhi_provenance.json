@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "catchment_slug": "new-delhi",
-  "generated_at_utc": "2026-12-13T16:15:03.758211+00:00",
+  "generated_at_utc": "2026-12-13T16:26:06.825259+00:00",
   "config": {
     "path": "configs/new-delhi.json",
-    "sha256": "1e2bbcc433ce18762cc31e58a61142473e9fc377ba781637f2982fdabe759ede",
+    "sha256": "53d9943afb9c5cb5a05585fc4826ec573a0dd6152d40e7802ec9460007ffeb71",
     "declared_crs": "EPSG:32643",
     "bbox_wgs84": [
       77.166352,
@@ -175,7 +175,52 @@
       "product_year": 2021
     }
   ],
-  "osm_layer_sources": {},
+  "osm_layer_sources": {
+    "drains": {
+      "provider": "OpenStreetMap via Overpass API",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query_count": 1,
+      "source_timestamps_utc": [
+        "2026-12-13T16:04:50Z"
+      ],
+      "response_observed_at_utc": [
+        "2026-12-13T16:25:34.177811+00:00"
+      ]
+    },
+    "underpasses": {
+      "provider": "OpenStreetMap via Overpass API",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query_count": 1,
+      "source_timestamps_utc": [
+        "2026-12-13T16:07:51Z"
+      ],
+      "response_observed_at_utc": [
+        "2026-12-13T16:25:34.636732+00:00"
+      ]
+    },
+    "parks": {
+      "provider": "OpenStreetMap via Overpass API",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query_count": 1,
+      "source_timestamps_utc": [
+        "2026-12-13T16:10:52Z"
+      ],
+      "response_observed_at_utc": [
+        "2026-12-13T16:25:35.008489+00:00"
+      ]
+    },
+    "arterials": {
+      "provider": "OpenStreetMap via Overpass API",
+      "source_url": "https://overpass-api.de/api/interpreter",
+      "query_count": 1,
+      "source_timestamps_utc": [
+        "2026-12-13T16:11:52Z"
+      ],
+      "response_observed_at_utc": [
+        "2026-12-13T16:25:35.435347+00:00"
+      ]
+    }
+  },
   "source_files": [
     {
       "path": "data/raw/delhi_waterlogging_incidents.csv",

@@ -4,8 +4,6 @@ from pathlib import Path
 
 from app.services.spatial import load_polygon_geometries
 
-DEFAULT_BBOX = (77.175, 28.515, 77.275, 28.595)
-
 
 def geom_centroid(geom: dict) -> tuple[float, float]:
     gtype, coords = geom.get("type", ""), geom.get("coordinates", [])
@@ -18,7 +16,7 @@ def geom_centroid(geom: dict) -> tuple[float, float]:
         for poly in coords:
             if poly and poly[0]:
                 pts.extend((float(c[0]), float(c[1])) for c in poly[0])
-    return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)) if pts else (77.232, 28.562)
+    return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)) if pts else (0.0, 0.0)
 
 
 def _point_in_ring(lng: float, lat: float, ring: list[list[float]]) -> bool | None:
@@ -62,7 +60,14 @@ def _configured_bbox(inc_path: Path) -> tuple[float, float, float, float]:
         bbox = config.get("bbox_wgs84")
         if isinstance(bbox, list) and len(bbox) == 4:
             return tuple(float(value) for value in bbox)
-    return DEFAULT_BBOX
+    h3_path = inc_path.with_name(f"{slug}_h3_scores.geojson")
+    if h3_path.is_file():
+        feats = json.loads(h3_path.read_text(encoding="utf-8")).get("features", [])
+        coords = [geom_centroid(f.get("geometry") or {}) for f in feats if f.get("geometry")]
+        if coords:
+            xs, ys = [c[0] for c in coords], [c[1] for c in coords]
+            return (min(xs) - 0.01, min(ys) - 0.01, max(xs) + 0.01, max(ys) + 0.01)
+    return (-180.0, -90.0, 180.0, 90.0)
 
 
 def _configured_boundary(inc_path: Path) -> list[dict] | None:

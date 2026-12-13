@@ -23,6 +23,7 @@ export default function LandingPage() {
   }, [slug, defaultRain]);
 
   useEffect(() => {
+    if (!slug) return;
     const controller = new AbortController();
     setSummary(null);
     simulateOrganicZones(
@@ -36,6 +37,7 @@ export default function LandingPage() {
   }, [slug, previewRain]);
 
   useEffect(() => {
+    if (!slug) return;
     const controller = new AbortController();
     setValidation(null);
     setValidationUnavailable(false);

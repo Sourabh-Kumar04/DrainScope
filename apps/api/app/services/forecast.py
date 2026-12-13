@@ -5,6 +5,7 @@ import json
 import logging
 import threading
 import time
+from pathlib import Path
 import urllib.request
 
 from app.config import get_settings
@@ -15,10 +16,6 @@ _CACHE: dict[str, tuple[float, CatchmentForecastResponse]] = {}
 _CACHE_LOCK = threading.Lock()
 _CACHE_REFRESH_LOCK = threading.Lock()
 _TTL_SECONDS = 900.0  # 15 minutes
-
-_CATCHMENT_COORDS: dict[str, tuple[float, float, str]] = {
-    "barapullah": (28.562, 77.232, "Barapullah Sub-Catchment, South Delhi"),
-}
 
 
 def _classify_moisture(antecedent_mm: float) -> str:
@@ -44,9 +41,10 @@ def _forecast_cache_ttl(result: CatchmentForecastResponse) -> float:
     )
 
 
-def _build_fallback_forecast(slug: str, label: str) -> CatchmentForecastResponse:
+def _build_fallback_forecast(slug: str, label: str, lng: float = 0.0) -> CatchmentForecastResponse:
     now_utc = datetime.datetime.now(datetime.UTC)
-    now_ist = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30)))
+    tz_offset = datetime.timezone(datetime.timedelta(hours=round(lng / 15.0)))
+    now_ist = datetime.datetime.now(tz_offset)
     base_hour = now_ist.replace(minute=0, second=0, microsecond=0)
     pattern = [0.0, 0.4, 1.8, 6.5, 18.0, 42.0, 24.5, 9.0, 2.5, 0.5, 0.0, 0.0,
                0.0, 0.0, 1.2, 8.4, 15.0, 6.2, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -71,10 +69,35 @@ def _build_fallback_forecast(slug: str, label: str) -> CatchmentForecastResponse
     )
 
 
+def _resolve_catchment_coords(slug: str) -> tuple[float, float, str] | None:
+    api_root = Path(__file__).resolve().parents[2]
+    repo_root = api_root.parent.parent
+    settings_dir = Path(get_settings().gis_data_dir)
+    if not settings_dir.is_absolute():
+        settings_dir = (api_root / settings_dir).resolve()
+    candidates = [
+        settings_dir / f"{slug}_config.json",
+        api_root / "data" / f"{slug}_config.json",
+        repo_root / "packages" / "gis-pipeline" / "data" / "out" / f"{slug}_config.json",
+        repo_root / "packages" / "gis-pipeline" / "configs" / f"{slug}.json",
+    ]
+    for path in candidates:
+        if path.is_file():
+            try:
+                cfg = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            center = cfg.get("center_wgs84")
+            if isinstance(center, list) and len(center) == 2:
+                label = str(cfg.get("region_label") or cfg.get("display_name") or slug.replace("-", " ").title())
+                return (float(center[1]), float(center[0]), label)
+    return None
+
+
 def get_catchment_forecast(
     slug: str, coords: tuple[float, float, str] | None = None
 ) -> CatchmentForecastResponse:
-    resolved = coords or _CATCHMENT_COORDS.get(slug)
+    resolved = coords or _resolve_catchment_coords(slug)
     if resolved is None:
         raise ValueError(f"No forecast location configured for catchment '{slug}'.")
 
@@ -155,6 +178,6 @@ def _fetch_catchment_forecast(slug: str, coords: tuple[float, float, str]) -> Ca
             slug,
             type(exc).__name__,
         )
-        result = _build_fallback_forecast(slug, label)
+        result = _build_fallback_forecast(slug, label, lng=lng)
 
     return result

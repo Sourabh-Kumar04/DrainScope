@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
 import { fetchTerrainPatch } from "@/lib/api";
+import { useCatchment } from "@/lib/catchment-context";
 import type { TerrainPatchResponse, ZoneProperties } from "@/lib/types";
 
 interface FlowSandbox3DModalProps {
@@ -165,7 +166,11 @@ async function buildHybridMapTexture(
   return tex;
 }
 
-export default function FlowSandbox3DModal({ catchmentSlug = "barapullah", zone, initialRainfallMmHr, onClose }: FlowSandbox3DModalProps) {
+export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfallMmHr, onClose }: FlowSandbox3DModalProps) {
+  const { slug: ctxSlug, activeCatchment } = useCatchment();
+  const activeSlug = catchmentSlug || ctxSlug;
+  const sbCfg = activeCatchment?.sandbox;
+  const hyCfg = activeCatchment?.hydrology;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const terrainMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -193,11 +198,11 @@ export default function FlowSandbox3DModal({ catchmentSlug = "barapullah", zone,
   useEffect(() => {
     const controller = new AbortController();
     setWebglUnavailable(false);
-    fetchTerrainPatch(catchmentSlug, zone.zone_id, controller.signal)
+    fetchTerrainPatch(activeSlug, zone.zone_id, controller.signal)
       .then((d) => { setPatch(d); setError(null); })
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); });
     return () => controller.abort();
-  }, [catchmentSlug, zone.zone_id]);
+  }, [activeSlug, zone.zone_id]);
 
   useEffect(() => {
     const canvas = fallbackCanvasRef.current;
@@ -804,7 +809,7 @@ export default function FlowSandbox3DModal({ catchmentSlug = "barapullah", zone,
                   <span className="flex items-center gap-1.5 text-slate-300"><CloudRain className="h-3.5 w-3.5 text-[#22D3EE]" />Rainfall Rate</span>
                   <span className="font-mono font-bold text-[#22D3EE]">{rainfallMmHr} mm/hr</span>
                 </div>
-                <input disabled={webglUnavailable} type="range" min={10} max={150} step={5} value={rainfallMmHr} onChange={(e) => setRainfallMmHr(Number(e.target.value))} className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
+                <input disabled={webglUnavailable} type="range" min={hyCfg?.rainfall_min_mm_hr ?? 10} max={hyCfg?.rainfall_max_mm_hr ?? 150} step={hyCfg?.rainfall_step_mm_hr ?? 5} value={rainfallMmHr} onChange={(e) => setRainfallMmHr(Number(e.target.value))} className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
               </div>
 
               <div>

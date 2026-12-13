@@ -38,6 +38,7 @@ function HotspotsRegisterPage() {
   const pageSize = 25;
 
   useEffect(() => {
+    if (!slug) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);

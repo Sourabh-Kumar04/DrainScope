@@ -164,7 +164,99 @@ def main() -> None:
             "drain_deficit": 0.20,
             "storm": 0.15,
         },
-        "risk_tier_thresholds": {"critical": 0.68, "high": 0.52, "moderate": 0.38},
+        "wsi_weights": {
+                "twi": 0.25,
+                "trap": 0.2,
+                "runoff": 0.2,
+                "drain_deficit": 0.2,
+                "storm": 0.15
+        },
+        "ips_weights": {
+                "exposure": 0.55,
+                "nbs_feasibility": 0.25,
+                "baseline_priority": 0.2
+        },
+        "risk_tier_thresholds": {
+                "critical": 0.68,
+                "high": 0.52,
+                "moderate": 0.38
+        },
+        "hydrology": {
+                "storm_to_mm": {
+                        "2yr": 35.0,
+                        "5yr": 60.0,
+                        "10yr": 100.0
+                },
+                "rainfall_min_mm_hr": 10,
+                "rainfall_max_mm_hr": 150,
+                "rainfall_step_mm_hr": 5,
+                "default_rainfall_mm_hr": 60,
+                "rainfall_presets_mm_hr": [
+                        25,
+                        60,
+                        100,
+                        140
+                ],
+                "park_detention_multiplier": 0.72,
+                "park_search_radius_m": 350.0,
+                "park_min_area_sqm": 2500.0,
+                "park_storage_depth_m": 0.3,
+                "park_runoff_capture_coeff": 0.15,
+                "ponding_rain_coeff": 0.42,
+                "ponding_underpass_bonus_cm": 18.0,
+                "ponding_min_cm": 8.0,
+                "ponding_max_cm": 115.0,
+                "screener_nearby_radius_m": 220.0,
+                "screener_nearby_scale": 0.85,
+                "screener_outside_zones_score": 22,
+                "screener_outside_zones_onset_mm": 140.0,
+                "worldcover_impervious_map": {
+                        "50": 0.92,
+                        "60": 0.55,
+                        "80": 0.95
+                },
+                "default_impervious_fraction": 0.16,
+                "fallback_elevation_m": 216.0
+        },
+        "sandbox": {
+                "grid_size": 48,
+                "cell_size_m": 20.0,
+                "storm_duration_sec": 3600,
+                "k_sat_pervious_mm_hr": 12.0,
+                "k_bioswale_mm_hr": 150.0,
+                "bioswale_depth_m": 0.45,
+                "pump_rate_lps": 450.0,
+                "drain_carve_m": 0.35,
+                "underpass_carve_m": 0.95
+        },
+        "ui": {
+                "incident_driver_tags": [
+                        "Silted Roadside Grate",
+                        "Underpass Sump Overflow",
+                        "Main Drain Backwater",
+                        "Road Dip Pooling"
+                ],
+                "default_incident_depth_cm": 35,
+                "default_capex_inr_per_kl": 3200,
+                "nbs_sensitivity_delta_pct": 10,
+                "max_nbs_pct": 40,
+                "calibration_presets": [
+                        {
+                                "label": "Equal Weights",
+                                "w_terrain": 0.35,
+                                "w_impervious": 0.25,
+                                "w_drain_gap": 0.25,
+                                "w_underpass": 0.15
+                        },
+                        {
+                                "label": "Impervious + Underpass Focus",
+                                "w_terrain": 0.1,
+                                "w_impervious": 0.45,
+                                "w_drain_gap": 0.1,
+                                "w_underpass": 0.35
+                        }
+                ]
+        },
         "rasters": {
             "dem_filename": f"copernicus_{slug}.tif",
             "dem_fallback_filename": f"fabdem_{slug}.tif",

@@ -30,6 +30,7 @@ from app.schemas import (
     MethodologyReport,
     OrganicZonesResponse,
     PortfolioScreenResponse,
+    RiskTier,
     ScreenedSiteResult,
     ScreenRequest,
     SimulationRequest,
@@ -50,7 +51,6 @@ logger = logging.getLogger(__name__)
 SLUG_RE = re.compile(r"^[a-z0-9_-]{2,64}$")
 STORM_TO_MM = {"2yr": 35.0, "5yr": 60.0, "10yr": 100.0}
 BAND_OFFSETS = {"Moderate": 0.0, "High": 0.08, "Critical": 0.16}
-DEFAULT_BBOX = (77.175, 28.515, 77.275, 28.595)
 
 DEFAULT_DISPLAY_CUTOFF = 0.38
 DEFAULT_RATIONAL_MAX_HA = 50.0
@@ -123,31 +123,28 @@ def _minmax(series: pd.Series) -> pd.Series:
     return ((s.clip(lo, hi) - lo) / (hi - lo)).clip(0.0, 1.0)
 
 
-def _risk_tier(score: float) -> str:
-    if score >= 0.68:
+def _risk_tier(wsi: float, thresholds: dict[str, float] | None = None) -> RiskTier:
+    t = thresholds or {}
+    if wsi >= float(t.get("critical", 0.68)):
         return "Critical"
-    if score >= 0.52:
+    if wsi >= float(t.get("high", 0.52)):
         return "High"
-    if score >= 0.35:
+    if wsi >= float(t.get("moderate", 0.38)):
         return "Moderate"
     return "Low"
 
 
-def _resolve_rainfall(req: SimulationRequest) -> tuple[float, StormReturnPeriod]:
+def _resolve_rainfall(
+    req: SimulationRequest, storm_map: dict[str, float] | None = None
+) -> tuple[float, StormReturnPeriod]:
+    smap = storm_map or STORM_TO_MM
     if req.rainfall_mm_hr is not None:
         mm = float(req.rainfall_mm_hr)
-    elif req.storm_return_period is not None:
-        mm = STORM_TO_MM[req.storm_return_period]
-    else:
-        mm = 60.0
-
-    if mm < 45.0:
-        period: StormReturnPeriod = "2yr"
-    elif mm < 85.0:
-        period = "5yr"
-    else:
-        period = "10yr"
-    return mm, period
+        p2, p5 = float(smap.get("2yr", 35.0)), float(smap.get("5yr", 60.0))
+        mid_low, mid_high = (p2 + p5) / 2.0, (p5 + float(smap.get("10yr", 100.0))) / 2.0
+        period: StormReturnPeriod = "2yr" if mm <= mid_low else ("5yr" if mm <= mid_high else "10yr")
+        return mm, period
+    return float(smap.get(req.storm_return_period, STORM_TO_MM[req.storm_return_period])), req.storm_return_period
 
 
 def _rainfall_to_scalar_base(mm_hr: float) -> float:
@@ -695,6 +692,38 @@ class CatchmentEngine:
             "OpenStreetMap contributors (ODbL)."
         )
 
+    def _wsi_weights(self, slug: str) -> dict[str, float]:
+        w = self._load_config(slug).get("wsi_weights") or {}
+        return {
+            "twi": float(w.get("twi", 0.25)),
+            "trap": float(w.get("trap", 0.20)),
+            "runoff": float(w.get("runoff", 0.20)),
+            "drain_deficit": float(w.get("drain_deficit", 0.20)),
+            "storm": float(w.get("storm", 0.15)),
+        }
+
+    def _ips_weights(self, slug: str) -> dict[str, float]:
+        w = self._load_config(slug).get("ips_weights") or {}
+        return {
+            "exposure": float(w.get("exposure", 0.55)),
+            "nbs_feasibility": float(w.get("nbs_feasibility", 0.25)),
+            "baseline_priority": float(w.get("baseline_priority", 0.20)),
+        }
+
+    def _tier_thresholds(self, slug: str) -> dict[str, float]:
+        t = self._load_config(slug).get("risk_tier_thresholds") or {}
+        return {
+            "critical": float(t.get("critical", 0.68)),
+            "high": float(t.get("high", 0.52)),
+            "moderate": float(t.get("moderate", 0.38)),
+        }
+
+    def _hydro_cfg(self, slug: str) -> dict:
+        return self._load_config(slug).get("hydrology") or {}
+
+    def _sandbox_cfg(self, slug: str) -> dict:
+        return self._load_config(slug).get("sandbox") or {}
+
     def _get_scenarios(self, slug: str) -> dict[str, dict]:
         cfg = self._load_config(slug)
         return cfg.get("stress_scenarios") or DEFAULT_STRESS_SCENARIOS
@@ -712,7 +741,22 @@ class CatchmentEngine:
         b = cfg.get("bbox_wgs84")
         if b and len(b) == 4:
             return (float(b[0]), float(b[1]), float(b[2]), float(b[3]))
-        return DEFAULT_BBOX
+        boundary = self._get_boundary_geometries(slug)
+        if boundary is not None:
+            return geometry_bounds(boundary)
+        for suffix in ("_h3_scores.geojson", "_waterlogging_zones.geojson"):
+            gpath = self.data_dir / f"{slug}{suffix}"
+            if gpath.is_file():
+                raw = json.loads(gpath.read_text(encoding="utf-8"))
+                xs: list[float] = []
+                ys: list[float] = []
+                for feat in raw.get("features", []):
+                    for x, y in _iter_coords((feat or {}).get("geometry") or {}):
+                        xs.append(x)
+                        ys.append(y)
+                if xs and ys:
+                    return (min(xs), min(ys), max(xs), max(ys))
+        raise ValueError(f"No spatial extent configured for catchment '{slug}'.")
 
     def _get_boundary_geometries(self, slug: str) -> list[dict] | None:
         slug = _validate_slug(slug)
@@ -881,6 +925,11 @@ class CatchmentEngine:
             default_rainfall_mm_hr=int(cfg.get("default_rainfall_mm_hr") or 60),
             rainfall_presets_mm_hr=[int(v) for v in presets],
             landmarks=cfg.get("landmarks") or [],
+            wsi_weights=self._wsi_weights(slug),
+            risk_tier_thresholds=self._tier_thresholds(slug),
+            hydrology=self._hydro_cfg(slug),
+            sandbox=self._sandbox_cfg(slug),
+            ui=cfg.get("ui") or {},
         )
 
     def get_boundary_geojson(self, slug: str) -> GeoJSONFeatureCollection:
@@ -1269,21 +1318,26 @@ class CatchmentEngine:
         df["drain_def_n"] = _minmax(df["nearest_drain_m"])
         df["exposure_n"] = _minmax(df["arterial_road_m"])
         df["nbs_feas_n"] = (1.0 - _minmax(df["nearest_park_m"])).clip(0, 1)
+        w = self._wsi_weights(slug)
+        iw = self._ips_weights(slug)
+        hcfg = self._hydro_cfg(slug)
         base_runoff = (df["impervious_pct"] / 100.0).clip(0.0, 1.0)
-        base_storm = _rainfall_to_scalar(60.0)
+        base_storm = _rainfall_to_scalar(float(hcfg.get("default_rainfall_mm_hr", 60.0)))
         df["base_wsi"] = (
             (
-                0.25 * df["twi_n"]
-                + 0.20 * df["trap_n"]
-                + 0.20 * base_runoff
-                + 0.20 * df["drain_def_n"]
-                + 0.15 * base_storm
+                w["twi"] * df["twi_n"]
+                + w["trap"] * df["trap_n"]
+                + w["runoff"] * base_runoff
+                + w["drain_deficit"] * df["drain_def_n"]
+                + w["storm"] * base_storm
             )
             .clip(0.0, 1.0)
             .round(3)
         )
         df["impact_n"] = (
-            0.55 * df["exposure_n"] + 0.25 * df["nbs_feas_n"] + 0.20 * 0.5
+            iw["exposure"] * df["exposure_n"]
+            + iw["nbs_feasibility"] * df["nbs_feas_n"]
+            + iw["baseline_priority"] * 0.5
         ).clip(0.0, 1.0)
         df["base_ips"] = (
             np.sqrt(df["base_wsi"] * df["impact_n"]).clip(0.0, 1.0).round(3)
@@ -1352,16 +1406,30 @@ class CatchmentEngine:
     ) -> OrganicZonesResponse:
         feats = self._load_zones(slug)
         feats = self._filter_zones_to_boundary(slug, feats)
-        mm_hr, period = _resolve_rainfall(req)
+        cfg = self._load_config(slug)
+        w = self._wsi_weights(slug)
+        iw = self._ips_weights(slug)
+        thresholds = self._tier_thresholds(slug)
+        hcfg = self._hydro_cfg(slug)
+        mm_hr, period = _resolve_rainfall(req, hcfg.get("storm_to_mm"))
         scenarios = self._get_scenarios(slug)
         proj = scenarios[str(int(req.projection_years))]
-        display_cutoff = self._get_display_cutoff(slug)
-        rational_max_ha = self._get_rational_max_ha(slug)
+        display_cutoff = float(cfg.get("display_wsi_cutoff", thresholds["moderate"]))
+        rational_max_ha = float(cfg.get("rational_method_max_area_ha", 50.0))
+        park_mult = float(hcfg.get("park_detention_multiplier", 0.72))
+        park_radius = float(hcfg.get("park_search_radius_m", 350.0))
+        park_min_sqm = float(hcfg.get("park_min_area_sqm", 2500.0))
+        park_depth_m = float(hcfg.get("park_storage_depth_m", 0.30))
+        park_cap_coeff = float(hcfg.get("park_runoff_capture_coeff", 0.15))
+        pond_rain_c = float(hcfg.get("ponding_rain_coeff", 0.42))
+        pond_up_bonus = float(hcfg.get("ponding_underpass_bonus_cm", 18.0))
+        pond_min = float(hcfg.get("ponding_min_cm", 8.0))
+        pond_max = float(hcfg.get("ponding_max_cm", 115.0))
 
         rain_mult = float(proj["rain_mult"])
         effective_mm = mm_hr * rain_mult
         storm_scalar = _rainfall_to_scalar(effective_mm)
-        base_storm_scalar = _rainfall_to_scalar(60.0)
+        base_storm_scalar = _rainfall_to_scalar(float(hcfg.get('default_rainfall_mm_hr', 60.0)))
         target_set = set(req.target_zone_ids) if req.target_zone_ids else None
 
         out_features: list[dict] = []
@@ -1386,11 +1454,11 @@ class CatchmentEngine:
                     1.0,
                     max(
                         0.0,
-                        0.25 * twi_n
-                        + 0.20 * trap_n
-                        + 0.20 * base_runoff_n
-                        + 0.20 * drain_def_n
-                        + 0.15 * base_storm_scalar
+                        w["twi"] * twi_n
+                        + w["trap"] * trap_n
+                        + w["runoff"] * base_runoff_n
+                        + w["drain_deficit"] * drain_def_n
+                        + w["storm"] * base_storm_scalar
                         + band_offset,
                     ),
                 ),
@@ -1415,24 +1483,24 @@ class CatchmentEngine:
             if (
                 apply_nbs
                 and req.park_detention_enabled
-                and nearest_park_m <= 350.0
-                and park_area_sqm >= 2500.0
+                and nearest_park_m <= park_radius
+                and park_area_sqm >= park_min_sqm
             ):
-                drain_def_eff = drain_def_eff * 0.72
+                drain_def_eff = drain_def_eff * park_mult
 
             static_wsi = (
-                0.25 * twi_n
-                + 0.20 * trap_n
-                + 0.20 * runoff_n
-                + 0.20 * drain_def_eff
+                w["twi"] * twi_n
+                + w["trap"] * trap_n
+                + w["runoff"] * runoff_n
+                + w["drain_deficit"] * drain_def_eff
                 + band_offset
             )
-            sim_wsi = round(min(1.0, max(0.0, static_wsi + 0.15 * storm_scalar)), 3)
+            sim_wsi = round(min(1.0, max(0.0, static_wsi + w["storm"] * storm_scalar)), 3)
             sim_ips = round(min(1.0, max(0.0, float(math.sqrt(sim_wsi * impact_n)))), 3)
             wsi_delta = round(sim_wsi - base_wsi, 3)
             ips_delta = round(sim_ips - base_ips, 3)
-            tier = _risk_tier(sim_wsi)
-            rain_to_flood = _rain_to_flood_mm(static_wsi, rain_mult, threshold=0.52)
+            tier = _risk_tier(sim_wsi, thresholds)
+            rain_to_flood = _rain_to_flood_mm(static_wsi, rain_mult, threshold=thresholds["high"])
 
             if (
                 sim_wsi < display_cutoff
@@ -1471,19 +1539,19 @@ class CatchmentEngine:
                 else f"Zone area ({area_ha:.1f} ha) exceeds Rational Method small-catchment limit (>{rational_max_ha:.0f} ha); peak flow suppressed."
             )
             est_ponding_cm = round(
-                    min(
-                        115.0,
-                        max(
-                            8.0,
-                            (effective_mm * 0.42 * sim_wsi)
-                            + (18.0 if underpass_trap else 0.0),
-                        ),
-                    )
+                min(
+                    pond_max,
+                    max(
+                        pond_min,
+                        (effective_mm * pond_rain_c * sim_wsi)
+                        + (pond_up_bonus if underpass_trap else 0.0),
+                    ),
                 )
+            )
 
             park_capacity_kl = (
-                round(0.15 * park_area_sqm * 0.30, 1)
-                if park_area_sqm >= 2500.0
+                round(park_cap_coeff * park_area_sqm * park_depth_m, 1)
+                if park_area_sqm >= park_min_sqm
                 else 0.0
             )
             park_offset_pct = (
@@ -1599,6 +1667,12 @@ class CatchmentEngine:
         )
         zone_feats = sim.zones_geojson.features
         has_configured_polygon = self._get_boundary_geometries(slug) is not None
+        hcfg = self._hydro_cfg(slug)
+        thresholds = self._tier_thresholds(slug)
+        nearby_radius_m = float(hcfg.get("screener_nearby_radius_m", 220.0))
+        nearby_scale = float(hcfg.get("screener_nearby_scale", 0.85))
+        outside_score = int(hcfg.get("screener_outside_zones_score", 22))
+        outside_onset = float(hcfg.get("screener_outside_zones_onset_mm", 140.0))
         drain_anchors, park_anchors, _ = self._load_anchors(slug)
 
         results: list[ScreenedSiteResult] = []
@@ -1654,15 +1728,15 @@ class CatchmentEngine:
                     if d < best_dist:
                         best_dist = d
                         best_f = f
-                if best_f is not None and best_dist <= 220.0:
+                if best_f is not None and best_dist <= nearby_radius_m:
                     hit_feat = best_f
                     match_type = "nearby_zone"
 
             if hit_feat is not None:
                 p = hit_feat["properties"]
-                scale = 1.0 if match_type == "inside_zone" else 0.85
+                scale = 1.0 if match_type == "inside_zone" else nearby_scale
                 score_100 = round(min(100.0, max(0.0, p["wsi_score"] * 100.0 * scale)))
-                tier = _risk_tier(score_100 / 100.0)
+                tier = _risk_tier(score_100 / 100.0, thresholds)
                 counts[tier] += 1
                 in_catchment_scores.append(score_100)
                 top_drv = (
@@ -1709,7 +1783,7 @@ class CatchmentEngine:
                     else None
                 )
                 counts["Low"] += 1
-                in_catchment_scores.append(22)
+                in_catchment_scores.append(outside_score)
                 results.append(
                     ScreenedSiteResult(
                         name=site.name,
@@ -1719,10 +1793,10 @@ class CatchmentEngine:
                         matched_zone_id=None,
                         match_type="outside_zones",
                         assessment_note="Inside the pilot boundary but outside mapped pooling zones; the low score is a model fallback, not evidence of no flood risk.",
-                        screening_score_100=22,
+                        screening_score_100=outside_score,
                         risk_tier="Low",
                         est_ponding_cm=0,
-                        rain_to_flood_mm=140.0,
+                        rain_to_flood_mm=outside_onset,
                         nearest_drain_name=nd["name"]
                         if nd
                         else "Mapped Trunk Drain (OSM)",
@@ -1766,8 +1840,14 @@ class CatchmentEngine:
         self, slug: str, req: SimulationRequest, workspace_id: str = "default"
     ) -> CatchmentResponse:
         base = self._filter_cells_to_boundary(slug, self._load_catchment(slug))
-        mm_hr, period = _resolve_rainfall(req)
+        w = self._wsi_weights(slug)
+        thresholds = self._tier_thresholds(slug)
+        hcfg = self._hydro_cfg(slug)
+        mm_hr, period = _resolve_rainfall(req, hcfg.get("storm_to_mm"))
         proj = self._get_scenarios(slug)[str(int(req.projection_years))]
+        park_mult = float(hcfg.get("park_detention_multiplier", 0.72))
+        park_radius = float(hcfg.get("park_search_radius_m", 350.0))
+        park_min_sqm = float(hcfg.get("park_min_area_sqm", 2500.0))
         storm_scalar = _rainfall_to_scalar(mm_hr * float(proj["rain_mult"]))
 
         mask = (
@@ -1787,18 +1867,18 @@ class CatchmentEngine:
         if req.park_detention_enabled:
             eligible_park = (
                 mask.to_numpy()
-                & (base["nearest_park_m"].to_numpy() <= 350.0)
-                & (base["park_area_sqm"].to_numpy() >= 2500.0)
+                & (base["nearest_park_m"].to_numpy() <= park_radius)
+                & (base["park_area_sqm"].to_numpy() >= park_min_sqm)
             )
-            drain_def_eff = np.where(eligible_park, drain_def_eff * 0.72, drain_def_eff)
+            drain_def_eff = np.where(eligible_park, drain_def_eff * park_mult, drain_def_eff)
 
         sim_wsi = (
             (
-                0.25 * base["twi_n"]
-                + 0.20 * base["trap_n"]
-                + 0.20 * runoff_n
-                + 0.20 * drain_def_eff
-                + 0.15 * storm_scalar
+                w["twi"] * base["twi_n"]
+                + w["trap"] * base["trap_n"]
+                + w["runoff"] * runoff_n
+                + w["drain_deficit"] * drain_def_eff
+                + w["storm"] * storm_scalar
             )
             .clip(0.0, 1.0)
             .round(3)
@@ -1818,7 +1898,7 @@ class CatchmentEngine:
             wsi_delta,
             ips_delta,
         ):
-            tier = _risk_tier(float(sw))
+            tier = _risk_tier(float(sw), thresholds)
             tier_counts[tier] += 1
             hexes.append(
                 HexFeature(
@@ -1867,8 +1947,11 @@ class CatchmentEngine:
             raise KeyError(f"Hexagon '{h3_id}' not found in catchment '{slug}'.")
 
         row = matches.iloc[0]
+        w = self._wsi_weights(slug)
+        thresholds = self._tier_thresholds(slug)
+        hcfg = self._hydro_cfg(slug)
         req = SimulationRequest()
-        mm_hr, _period = _resolve_rainfall(req)
+        mm_hr, _period = _resolve_rainfall(req, hcfg.get("storm_to_mm"))
         proj = self._get_scenarios(slug)[str(int(req.projection_years))]
         storm_scalar = _rainfall_to_scalar(mm_hr * float(proj["rain_mult"]))
         targeted = not req.target_h3_ids or h3_id in req.target_h3_ids
@@ -1886,21 +1969,21 @@ class CatchmentEngine:
         if (
             req.park_detention_enabled
             and targeted
-            and float(row["nearest_park_m"]) <= 350.0
-            and float(row["park_area_sqm"]) >= 2500.0
+            and float(row["nearest_park_m"]) <= float(hcfg.get("park_search_radius_m", 350.0))
+            and float(row["park_area_sqm"]) >= float(hcfg.get("park_min_area_sqm", 2500.0))
         ):
-            drain_deficit *= 0.72
+            drain_deficit *= float(hcfg.get("park_detention_multiplier", 0.72))
 
         wsi = round(
             min(
                 1.0,
                 max(
                     0.0,
-                    0.25 * float(row["twi_n"])
-                    + 0.20 * float(row["trap_n"])
-                    + 0.20 * min(1.0, max(0.0, impervious / 100.0))
-                    + 0.20 * drain_deficit
-                    + 0.15 * storm_scalar,
+                    w["twi"] * float(row["twi_n"])
+                    + w["trap"] * float(row["trap_n"])
+                    + w["runoff"] * min(1.0, max(0.0, impervious / 100.0))
+                    + w["drain_deficit"] * drain_deficit
+                    + w["storm"] * storm_scalar,
                 ),
             ),
             3,
@@ -1914,7 +1997,7 @@ class CatchmentEngine:
             h3_id=str(row["h3_id"]),
             wsi_score=wsi,
             ips_score=ips,
-            risk_tier=_risk_tier(wsi),
+            risk_tier=_risk_tier(wsi, thresholds),
             twi_p90=round(float(row["twi_p90"]), 2),
             sink_max_m=_clean_sink_m(row["sink_max_m"]),
             impervious_pct=round(impervious, 1),
@@ -1927,6 +2010,7 @@ class CatchmentEngine:
             wsi_delta=wsi_delta,
             ips_delta=ips_delta,
         )
+
 
     def _read_geojson_file(self, slug: str, suffix: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)
@@ -2259,7 +2343,7 @@ class CatchmentEngine:
             else:
                 sx, sy = -0.7, -0.7
             elev_grid = (
-                216.0 + 1.4 * (u * sx + v * sy) - (sink_m * 1.15) * np.exp(-dist2 * 3.8)
+                float(hcfg.get('fallback_elevation_m', 216.0)) + 1.4 * (u * sx + v * sy) - (sink_m * 1.15) * np.exp(-dist2 * 3.8)
             )
 
         # 3. Spatial imperviousness from real zones + rasterized OSM parks (no synthetic sin*cos noise)

@@ -22,6 +22,9 @@ interface BottomControlDeckProps {
   onToggleFlow: () => void;
   rainfallMmHr: number;
   rainfallPresets?: number[];
+  rainMin?: number;
+  rainMax?: number;
+  rainStep?: number;
   onRainfallChange: (mm: number) => void;
   forecast: CatchmentForecastInfo | null;
 }
@@ -35,6 +38,9 @@ export default function BottomControlDeck({
   onToggleFlow,
   rainfallMmHr,
   rainfallPresets = [25, 60, 100, 140],
+  rainMin = 10,
+  rainMax = 150,
+  rainStep = 5,
   onRainfallChange,
   forecast,
 }: BottomControlDeckProps) {

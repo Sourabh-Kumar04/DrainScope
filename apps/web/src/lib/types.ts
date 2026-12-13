@@ -85,6 +85,38 @@ export interface CatchmentMeta {
   default_rainfall_mm_hr: number;
   rainfall_presets_mm_hr: number[];
   landmarks: CatchmentLandmark[];
+  wsi_weights?: Record<string, number>;
+  risk_tier_thresholds?: { critical?: number; high?: number; moderate?: number };
+  hydrology?: {
+    rainfall_min_mm_hr?: number;
+    rainfall_max_mm_hr?: number;
+    rainfall_step_mm_hr?: number;
+    default_rainfall_mm_hr?: number;
+    rainfall_presets_mm_hr?: number[];
+  };
+  sandbox?: {
+    grid_size?: number;
+    cell_size_m?: number;
+    storm_duration_sec?: number;
+    k_sat_pervious_mm_hr?: number;
+    k_bioswale_mm_hr?: number;
+    bioswale_depth_m?: number;
+    pump_rate_lps?: number;
+  };
+  ui?: {
+    incident_driver_tags?: string[];
+    default_incident_depth_cm?: number;
+    default_capex_inr_per_kl?: number;
+    nbs_sensitivity_delta_pct?: number;
+    max_nbs_pct?: number;
+    calibration_presets?: Array<{
+      label: string;
+      w_terrain: number;
+      w_impervious: number;
+      w_drain_gap: number;
+      w_underpass: number;
+    }>;
+  };
 }
 
 export interface HexFeature {

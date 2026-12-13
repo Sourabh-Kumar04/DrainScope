@@ -25,14 +25,23 @@ function AnalyticsRoiPage() {
   const requestRain = useDebouncedValue(rain);
   const requestStressYr = useDebouncedValue(stressYr);
   const requestNbsPct = useDebouncedValue(nbsPct);
-  const sensitivityNbsLow = Math.max(0, requestNbsPct - 10);
-  const sensitivityNbsHigh = Math.min(35, requestNbsPct + 10);
+  const uiCfg = activeCatchment?.ui;
+  const deltaPct = uiCfg?.nbs_sensitivity_delta_pct ?? 10;
+  const maxNbs = uiCfg?.max_nbs_pct ?? 40;
+  const sensitivityNbsLow = Math.max(0, requestNbsPct - deltaPct);
+  const sensitivityNbsHigh = Math.min(maxNbs, requestNbsPct + deltaPct);
   const sensitivityReductions = useMemo(
     () => [...new Set([sensitivityNbsLow, sensitivityNbsHigh])].filter((reductionPct) => reductionPct !== requestNbsPct),
     [sensitivityNbsLow, sensitivityNbsHigh, requestNbsPct],
   );
   const requestParkDetention = useDebouncedValue(parkDetention);
-  const [costInput, setCostInput] = useState("3200");
+  const defaultCapex = String(uiCfg?.default_capex_inr_per_kl ?? 3200);
+  const [costInput, setCostInput] = useState(defaultCapex);
+  const [capexSlug, setCapexSlug] = useState<string | null>(null);
+  if (activeCatchment && capexSlug !== activeCatchment.slug) {
+    setCapexSlug(activeCatchment.slug);
+    setCostInput(String(activeCatchment.ui?.default_capex_inr_per_kl ?? 3200));
+  }
   const parsedCost = Number(costInput);
   const isCostValid = costInput.trim() !== "" && Number.isFinite(parsedCost) && parsedCost >= 500 && parsedCost <= 50000;
   const bioswaleCostPerM3 = isCostValid ? parsedCost : null;
@@ -53,6 +62,7 @@ function AnalyticsRoiPage() {
   };
 
   useEffect(() => {
+    if (!slug) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
