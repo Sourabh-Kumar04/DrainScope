@@ -22,7 +22,7 @@ from app.schemas import (
 )
 
 _WS_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
-_SCHEMA_VERSION = 5
+_SCHEMA_VERSION = 6
 
 
 class _DatabaseConnection:
@@ -241,6 +241,22 @@ class ScenarioStore:
                     "INSERT INTO schema_migrations(version, applied_at_utc) VALUES (?, ?)",
                     (5, datetime.datetime.now(datetime.UTC).isoformat()),
                 )
+            if current_version < 6:
+                columns = self._table_columns(conn, "field_incident_reports")
+                if "image_url" not in columns:
+                    conn.execute(
+                        "ALTER TABLE field_incident_reports ADD COLUMN "
+                        "image_url TEXT NOT NULL DEFAULT ''"
+                    )
+                if "image_credit" not in columns:
+                    conn.execute(
+                        "ALTER TABLE field_incident_reports ADD COLUMN "
+                        "image_credit TEXT NOT NULL DEFAULT ''"
+                    )
+                conn.execute(
+                    "INSERT INTO schema_migrations(version, applied_at_utc) VALUES (?, ?)",
+                    (6, datetime.datetime.now(datetime.UTC).isoformat()),
+                )
             if current_version > _SCHEMA_VERSION:
                 raise RuntimeError(
                     f"Workspace database schema version {current_version} is newer than supported "
@@ -368,6 +384,8 @@ class ScenarioStore:
                 reviewed_by=r["reviewed_by"],
                 source_type=r["source_type"],
                 source_reference=r["source_reference"],
+                image_url=r["image_url"],
+                image_credit=r["image_credit"],
                 consent_to_calibration=bool(r["consent_to_calibration"]),
                 observed_at_utc=r["observed_at_utc"],
             )
@@ -415,6 +433,8 @@ class ScenarioStore:
             reviewed_by=row["reviewed_by"],
             source_type=row["source_type"],
             source_reference=row["source_reference"],
+            image_url=row["image_url"],
+            image_credit=row["image_credit"],
             consent_to_calibration=bool(row["consent_to_calibration"]),
             observed_at_utc=row["observed_at_utc"],
         )
@@ -436,7 +456,8 @@ class ScenarioStore:
                 "id, catchment_slug, location, lat, lng, observed_depth_cm, "
                 "driver_tag, reporter_note, reported_at_utc, workspace_id, review_status, "
                 "source_type, source_reference, consent_to_calibration, observed_at_utc"
-                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
+                ", image_url, image_credit"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)",
                 (
                     rep_id,
                     catchment_slug,
@@ -452,6 +473,8 @@ class ScenarioStore:
                     req.source_reference.strip(),
                     1 if req.consent_to_calibration else 0,
                     req.observed_at_utc.isoformat() if req.observed_at_utc else None,
+                    req.image_url.strip(),
+                    req.image_credit.strip(),
                 ),
             )
         return FieldIncidentRecord(
@@ -467,6 +490,8 @@ class ScenarioStore:
             reported_at_utc=now_iso,
             source_type=req.source_type,
             source_reference=req.source_reference.strip(),
+            image_url=req.image_url.strip(),
+            image_credit=req.image_credit.strip(),
             consent_to_calibration=req.consent_to_calibration,
             observed_at_utc=req.observed_at_utc,
         )

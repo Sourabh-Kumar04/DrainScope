@@ -29,8 +29,9 @@ import whitebox
 from rasterio.features import rasterize, shapes
 from rasterio.warp import Resampling, reproject
 from rasterstats import zonal_stats
-from scipy.ndimage import distance_transform_edt, gaussian_filter
-from shapely.geometry import Polygon, box, shape
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+from shapely.geometry import GeometryCollection, Polygon, box, shape
+from shapely.ops import unary_union
 from validate_artifacts import validate_and_manifest
 
 CRS_WGS84 = "EPSG:4326"
@@ -282,31 +283,67 @@ def extract_organic_waterlogging_zones(
         # Clip contour extraction to the exact study bounding box
         aoi_utm = gpd.GeoSeries([box(*bbox)], crs=CRS_WGS84).to_crs(crs_utm).iloc[0]
 
-        # Extract 3 nested flood severity tiers (outer pooling -> high -> critical core)
+        # Label connected outer pooling areas once; each hotspot owns exclusive
+        # Moderate/High/Critical sub-geometries so scenario area totals never double-count.
         bands = [
-            ("Moderate", 0.44),
-            ("High", 0.54),
-            ("Critical", 0.64),
+            ("Critical", 0.64, float("inf")),
+            ("High", 0.54, 0.64),
+            ("Moderate", 0.44, 0.54),
         ]
         records = []
         zone_idx = 1
-        for band_tier, thresh in bands:
-            mask = (pixel_wsi >= thresh).astype("uint8")
-            for geom_dict, val in shapes(mask, mask=(mask == 1), transform=transform):
-                if val != 1:
+        component_labels, component_count = label(
+            valid & (pixel_wsi >= bands[-1][1]),
+            structure=np.ones((3, 3), dtype="uint8"),
+        )
+        globally_claimed_geometry = GeometryCollection()
+        for component_id in range(1, component_count + 1):
+            component_mask = component_labels == component_id
+            hotspot_id = f"H-{component_id:04d}"
+            claimed_geometry = GeometryCollection()
+            for band_tier, lower, upper in bands:
+                band_mask = component_mask & (pixel_wsi >= lower) & (pixel_wsi < upper)
+                smooth_parts = []
+                for geom_dict, val in shapes(
+                    band_mask.astype("uint8"), mask=band_mask, transform=transform
+                ):
+                    if val != 1:
+                        continue
+                    poly = shape(geom_dict).intersection(aoi_utm)
+                    if poly.is_empty or poly.area < 2200.0:
+                        continue
+                    smooth = poly.buffer(16.0).buffer(-11.0).simplify(
+                        6.0, preserve_topology=True
+                    )
+                    if not smooth.is_empty:
+                        smooth_parts.append(smooth)
+                if not smooth_parts:
                     continue
-                poly = shape(geom_dict).intersection(aoi_utm)
-                if poly.is_empty or poly.area < 2200.0:  # Drop tiny <0.22 ha noise specks
+
+                band_geometry = unary_union(smooth_parts).intersection(aoi_utm)
+                # Smoothing expands adjacent tiers and nearby hotspot components.
+                # Claim geometry globally so all output bands have exclusive area.
+                exclusive_geometry = band_geometry.difference(
+                    unary_union([claimed_geometry, globally_claimed_geometry])
+                )
+                polygon_parts = [
+                    part for part in getattr(exclusive_geometry, "geoms", [exclusive_geometry])
+                    if part.geom_type in {"Polygon", "MultiPolygon"} and not part.is_empty
+                ]
+                exclusive_geometry = unary_union(polygon_parts) if polygon_parts else GeometryCollection()
+                if exclusive_geometry.is_empty or exclusive_geometry.area < 1800.0:
                     continue
-                # Organic contour smoothing (buffer out + in + simplify)
-                smooth = poly.buffer(16.0).buffer(-11.0).simplify(6.0, preserve_topology=True)
-                if smooth.is_empty or smooth.area < 1800.0:
-                    continue
+                claimed_geometry = unary_union([claimed_geometry, exclusive_geometry])
+                globally_claimed_geometry = unary_union(
+                    [globally_claimed_geometry, exclusive_geometry]
+                )
                 records.append({
                     "zone_id": f"Z-{zone_idx:03d}",
+                    "hotspot_id": hotspot_id,
                     "contour_band": band_tier,
-                    "area_ha": round(smooth.area / 10000.0, 2),
-                    "geometry": smooth,
+                    "area_ha": round(exclusive_geometry.area / 10000.0, 2),
+                    "area_is_exclusive": True,
+                    "geometry": exclusive_geometry,
                 })
                 zone_idx += 1
 

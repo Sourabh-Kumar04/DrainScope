@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "catchment_slug": "barapullah",
-  "generated_at_utc": "2026-12-13T06:18:16.735826+00:00",
+  "generated_at_utc": "2026-12-13T17:45:54.799908+00:00",
   "config": {
     "path": "configs/barapullah.json",
-    "sha256": "bd298b9ffb0ecc54cd522462c3017d6a92edd1fc4a286bb4f39da6549e1b66b6",
+    "sha256": "7ff300738306c021ccb10dcd96385705e40852dc58fc510d4c8dd5b019521d87",
     "declared_crs": "EPSG:32643",
     "bbox_wgs84": [
       77.175,
@@ -17,6 +17,7 @@
       "dem_fallback_filename": "fabdem_barapullah.tif",
       "dem_license": "Copernicus GLO-30 DEM (Open Commercial License). Note: FABDEM v1-2 is CC BY-NC-SA 4.0 (non-commercial research only unless licensed from Fathom).",
       "worldcover_filename": "worldcover_barapullah.tif",
+      "worldcover_product_year": 2021,
       "worldcover_s3_url": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
       "copernicus_s3_url": "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E077_00_DEM/Copernicus_DSM_COG_10_N28_00_E077_00_DEM.tif"
     }
@@ -127,7 +128,13 @@
       "width": 3600,
       "height": 3600,
       "nodata": null,
-      "sampled_valid_pixel_fraction": 1.0
+      "sampled_valid_pixel_fraction": 1.0,
+      "retrieval": {
+        "source_url": null,
+        "retrieved_at_utc": null,
+        "method": null
+      },
+      "configured_source": null
     },
     {
       "path": "data/raw/worldcover_barapullah.tif",
@@ -152,9 +159,17 @@
       "width": 1440,
       "height": 1320,
       "nodata": 0.0,
-      "sampled_valid_pixel_fraction": 1.0
+      "sampled_valid_pixel_fraction": 1.0,
+      "retrieval": {
+        "source_url": null,
+        "retrieved_at_utc": null,
+        "method": null
+      },
+      "configured_source": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
+      "product_year": 2021
     }
   ],
+  "osm_layer_sources": {},
   "source_files": [
     {
       "path": "data/raw/delhi_waterlogging_incidents.csv",
@@ -164,9 +179,9 @@
   "vector_outputs": [
     {
       "path": "data/out/barapullah_waterlogging_zones.geojson",
-      "sha256": "26c6488f0645b4e98c73a7312be1ef8c2e2065ea08c9f38287c0293d8d0380d7",
+      "sha256": "1949bc956c2650d78b2e13579bd0c1ca941c7631b985bd5662452f8803fe9430",
       "crs": "EPSG:4326",
-      "feature_count": 262,
+      "feature_count": 194,
       "geometry_types": [
         "MultiPolygon",
         "Polygon"

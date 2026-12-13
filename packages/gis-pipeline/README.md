@@ -13,6 +13,8 @@ Runs offline on a developer workstation (WSL2 + NVIDIA RTX 3050) or Kaggle T4 GP
 | `scripts/extract_micro_drains.py` | `{slug}_micro_drain_*_review.csv` | Writes per-frame and per-detection annotation templates, including frames with zero detections and scan failures |
 | `scripts/evaluate_micro_drain_reviews.py` | User-selected JSON report | Computes frame-presence precision/recall, candidate validity precision, condition-class precision/recall, raw pairwise agreement, nominal Krippendorff alpha, and a guarded item-cluster bootstrap interval |
 | `scripts/validate_incidents.py` | `{slug}_validation.json` | Evaluates WSI against geocoded historical waterlogging incidents (ROC-AUC, PR-AUC, Lift) |
+
+Organic zone GeoJSON groups severity polygons with `hotspot_id`. Each connected Moderate-or-higher component is divided into mutually exclusive Critical, High, and Moderate bands; `area_ha` describes only that band and `area_is_exclusive` allows safe area aggregation without counting nested contours twice. Rebuild and redeploy the zone artifact for these fields to appear in the API.
 | `scripts/validate_artifacts.py` | `{slug}_provenance.json` | Checks raster CRS, catchment coverage, resolution and valid-pixel fractions; checks vector CRS, geometry and extent; hashes inputs and outputs |
 
 ## Quick Run

@@ -146,6 +146,7 @@ class ScreenedSiteResult(BaseModel):
     lng: float
     in_catchment: bool
     matched_zone_id: str | None = None
+    matched_hotspot_id: str | None = None
     match_type: Literal[
         "inside_zone", "nearby_zone", "outside_zones", "outside_catchment"
     ]
@@ -301,6 +302,7 @@ class BriefCitation(BaseModel):
 class ZoneBriefResponse(BaseModel):
     catchment_slug: str
     zone_id: str
+    hotspot_id: str | None = None
     risk_tier: RiskTier
     headline: str
     executive_summary: str
@@ -314,6 +316,18 @@ class ZoneBriefResponse(BaseModel):
     park_name: str
     park_capacity_kl: float
     field_checklist: list[str]
+    nearby_incidents: list[dict[str, Any]] = Field(default_factory=list)
+    historical_summary: str = "No nearby incident records are available."
+    cause_assessment: list[str] = Field(default_factory=list)
+    documented_temporary_fixes: str = "No temporary repair information is present in the available records."
+    responsible_authority: str = "Not identified in the available records."
+    prevention_actions: list[str] = Field(default_factory=list)
+    high_risk_area_ha: float | None = None
+    baseline_high_risk_area_ha: float | None = None
+    high_risk_area_change_pct: float | None = None
+    gemini_web_research_text: str | None = None
+    gemini_search_suggestions_html: str | None = None
+    web_research_sources: list[BriefCitation] = Field(default_factory=list)
     citations: list[BriefCitation]
     provenance_disclaimer: str
     synthesis_mode: Literal["deterministic_grounded", "gemini_grounded"]
@@ -416,11 +430,14 @@ class FieldIncidentCreate(BaseModel):
         "field_observation", "official_record", "media_report", "other"
     ] = "field_observation"
     source_reference: str = Field(default="", max_length=500)
+    image_url: str = Field(default="", max_length=1000)
+    image_credit: str = Field(default="", max_length=160)
     observed_at_utc: datetime | None = None
     consent_to_calibration: bool = False
 
     @field_validator(
-        "location", "driver_tag", "reporter_note", "source_reference", mode="before"
+        "location", "driver_tag", "reporter_note", "source_reference",
+        "image_url", "image_credit", mode="before"
     )
     @classmethod
     def strip_report_text(cls, value: Any) -> Any:
@@ -441,6 +458,18 @@ class FieldIncidentCreate(BaseModel):
         if hasattr(self, "id"):
             return self
         reference = self.source_reference.strip()
+        image_url = self.image_url.strip()
+        if image_url:
+            parsed_image = urlsplit(image_url)
+            if (
+                parsed_image.scheme != "https"
+                or not parsed_image.hostname
+                or parsed_image.username is not None
+                or parsed_image.password is not None
+            ):
+                raise ValueError("Photo links must use HTTPS and include a valid host.")
+            if not self.image_credit.strip():
+                raise ValueError("Photo attribution is required when a photo link is supplied.")
         if self.source_type in {"official_record", "media_report"}:
             parsed = urlsplit(reference)
             if (
@@ -463,6 +492,8 @@ class FieldIncidentCreate(BaseModel):
                 raise ValueError("Source URLs must use HTTP(S) and include a hostname.")
         if any(ord(char) < 32 or ord(char) == 127 for char in reference):
             raise ValueError("Source references cannot contain control characters.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in image_url):
+            raise ValueError("Photo links cannot contain control characters.")
         return self
 
 

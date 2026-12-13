@@ -93,12 +93,14 @@ function HotspotsRegisterPage() {
     let critical = 0;
     let high = 0;
     let underpasses = 0;
+    const hotspotIds = new Set<string>();
     for (const r of rows) {
+      hotspotIds.add(r.hotspot_id ?? r.zone_id);
       if (r.risk_tier === "Critical") critical += 1;
       else if (r.risk_tier === "High") high += 1;
       if (r.underpass_trap) underpasses += 1;
     }
-    return { total: rows.length, critical, high, underpasses };
+    return { total: rows.length, hotspots: hotspotIds.size, critical, high, underpasses };
   }, [rows]);
 
   const toggleSort = (key: SortKey) => {
@@ -117,6 +119,7 @@ function HotspotsRegisterPage() {
   const handleExportCsv = () => {
     const flat = rows.map((z) => ({
       zone_id: z.zone_id,
+      hotspot_id: z.hotspot_id ?? "",
       risk_tier: z.risk_tier,
       fix_first_ips: z.ips_score,
       susceptibility_wsi: z.wsi_score,
@@ -204,8 +207,9 @@ function HotspotsRegisterPage() {
       {/* Hairline KPI Strip */}
       <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] border-b border-[#223042] font-mono sm:grid-cols-4 sm:divide-y-0">
         <div className="py-4 pr-4">
-          <dt className="font-sans text-[11px] text-slate-400">Filtered Zones</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{loading ? "—" : kpis.total}</dd>
+          <dt className="font-sans text-[11px] text-slate-400">Distinct Hotspots</dt>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{loading ? "—" : kpis.hotspots}</dd>
+          <dd className="text-[10px] text-slate-500">{loading ? "" : `${kpis.total} severity zones`}</dd>
         </div>
         <div className="py-4 px-4">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
@@ -229,7 +233,7 @@ function HotspotsRegisterPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by zone ID, diagnosis, drain, or park…"
+            placeholder="Filter by hotspot or zone ID, diagnosis, drain, or park…"
             className="w-full rounded-md border border-[#223042] bg-[#101722] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8]"
           />
         </div>
@@ -360,7 +364,8 @@ function HotspotsRegisterPage() {
                 <tr key={z.zone_id} className="transition hover:bg-white/[0.025]">
                   <td className="px-4 py-3">
                     <p className="font-mono font-semibold text-white">{z.zone_id}</p>
-                    <p className="max-w-[300px] text-[11px] text-slate-400">{z.diagnosis_headline}</p>
+                    <p className="font-mono text-[10px] text-[#7DD3FC]">{z.hotspot_id ?? "Hotspot group unavailable"}</p>
+                    <p className="max-w-[300px] text-[11px] text-slate-400">{z.contour_band} band · {z.diagnosis_headline}</p>
                   </td>
                   <td className="px-3 py-3">
                     <span className={`rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${TIER_TEXT[z.risk_tier]}`}>

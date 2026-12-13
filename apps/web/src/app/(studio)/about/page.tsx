@@ -57,6 +57,8 @@ interface FieldIncidentReport {
   reported_at_utc: string;
   source_type: "field_observation" | "official_record" | "media_report" | "other";
   source_reference: string;
+  image_url: string;
+  image_credit: string;
   observed_at_utc: string | null;
   consent_to_calibration: boolean;
 }
@@ -118,6 +120,8 @@ export default function AboutDataPage() {
   const [repDriver, setRepDriver] = useState(driverTags[0]);
   const [repSourceType, setRepSourceType] = useState<FieldIncidentReport["source_type"]>("field_observation");
   const [repSourceReference, setRepSourceReference] = useState("");
+  const [repImageUrl, setRepImageUrl] = useState("");
+  const [repImageCredit, setRepImageCredit] = useState("");
   const [repObservedAt, setRepObservedAt] = useState("");
   const [repCalibrationConsent, setRepCalibrationConsent] = useState(false);
   const [repStatus, setRepStatus] = useState<string | null>(null);
@@ -273,6 +277,14 @@ export default function AboutDataPage() {
       setRepStatus("Error: Official records and media reports need a valid HTTP(S) source URL.");
       return;
     }
+    if (repImageUrl.trim() && !/^https:\/\/[^\s]+$/i.test(repImageUrl.trim())) {
+      setRepStatus("Error: Photo evidence must use a direct HTTPS image link.");
+      return;
+    }
+    if (repImageUrl.trim() && !repImageCredit.trim()) {
+      setRepStatus("Error: Enter the photographer or image source for this photo.");
+      return;
+    }
     setRepSubmitting(true);
     setRepStatus(null);
     try {
@@ -290,6 +302,8 @@ export default function AboutDataPage() {
           reporter_note: "Logged via DrainScope Field Console",
           source_type: repSourceType,
           source_reference: repSourceReference.trim(),
+          image_url: repImageUrl.trim(),
+          image_credit: repImageCredit.trim(),
           observed_at_utc: observedAt?.toISOString() ?? null,
           consent_to_calibration: repCalibrationConsent,
         }),
@@ -304,6 +318,8 @@ export default function AboutDataPage() {
       setRepLocation("");
       setRepSourceType("field_observation");
       setRepSourceReference("");
+      setRepImageUrl("");
+      setRepImageCredit("");
       setRepObservedAt("");
       setRepCalibrationConsent(false);
       if (reviewAccess) setReviewRefresh((value) => value + 1);
@@ -550,6 +566,28 @@ export default function AboutDataPage() {
               className="mt-1 w-full rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8]"
             />
           </label>
+          <label className="block text-xs text-slate-400">
+            Direct flood-photo link (optional; HTTPS)
+            <input
+              type="url"
+              value={repImageUrl}
+              onChange={(event) => setRepImageUrl(event.target.value)}
+              maxLength={1000}
+              placeholder="https://source.example/flood-photo.jpg"
+              className="mt-1 w-full rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8]"
+            />
+          </label>
+          <label className="block text-xs text-slate-400">
+            Photo attribution {repImageUrl.trim() ? "(required)" : "(optional)"}
+            <input
+              type="text"
+              value={repImageCredit}
+              onChange={(event) => setRepImageCredit(event.target.value)}
+              maxLength={160}
+              placeholder="Photographer, publisher, or licence"
+              className="mt-1 w-full rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8]"
+            />
+          </label>
           </div>
           <label className="mt-3 block text-xs text-slate-400">
             Observed at (optional; local time)
@@ -615,6 +653,11 @@ export default function AboutDataPage() {
                         {report.reporter_note && <p className="mt-1 text-slate-300">{report.reporter_note}</p>}
                         <p className="mt-1 text-slate-400">Source: {report.source_type.replaceAll("_", " ")}{report.source_reference ? ` · ${report.source_reference}` : " · no reference supplied"}</p>
                         <p className="text-slate-400">Observed: {report.observed_at_utc ? new Date(report.observed_at_utc).toLocaleString() : "time not recorded"}</p>
+                        {report.image_url && <div className="mt-2 max-w-xs">
+                          <a href={report.image_url} target="_blank" rel="noreferrer" className="text-[#7DD3FC] underline">Open flood photo</a>
+                          <img src={report.image_url} alt={`Flood evidence at ${report.location}`} referrerPolicy="no-referrer" loading="lazy" className="mt-1 max-h-40 w-full rounded border border-[#223042] object-cover" />
+                          <p className="text-[10px] text-slate-500">Photo: {report.image_credit}</p>
+                        </div>}
                         <p className="text-slate-400">Calibration consent: {report.consent_to_calibration ? "granted" : "not granted"}</p>
                       </div>
                       <div className="flex gap-2">

@@ -155,7 +155,7 @@ def render_zone_brief_pdf(brief: ZoneBriefResponse) -> bytes:
     cards = [
         ("EST. PONDING", f"~{brief.est_ponding_cm} cm"),
         ("1-HR RUNOFF", f"{brief.runoff_volume_kl:,.1f} KL"),
-        ("FLOOD ONSET", f">={brief.rain_to_flood_mm:.0f} mm/hr"),
+        ("EST. HIGH-RISK THRESHOLD", f">={brief.rain_to_flood_mm:.0f} mm/hr"),
         ("IMPERVIOUS", f"{brief.impervious_pct:.0f}%"),
     ]
     card_data = [[_p(label, styles["card_label"]) for label, _ in cards],
@@ -172,6 +172,40 @@ def render_zone_brief_pdf(brief: ZoneBriefResponse) -> bytes:
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     story.extend([card_table, Spacer(1, 8)])
+    change = (
+        "change unavailable" if brief.high_risk_area_change_pct is None
+        else f"{brief.high_risk_area_change_pct:+.1f}%"
+    )
+    area_comparison = (
+        "High/Critical screening area unavailable until exclusive hotspot geometry is built. "
+        if brief.high_risk_area_ha is None or brief.baseline_high_risk_area_ha is None
+        else (
+            f"Modeled High/Critical screening footprint: {brief.high_risk_area_ha:.2f} ha, "
+            f"versus {brief.baseline_high_risk_area_ha:.2f} ha at 60 mm/hr ({change}). "
+        )
+    )
+    story.append(_p(
+        area_comparison +
+        "This is a screening-zone estimate, not measured flooded area. The 10–150 mm/hr crossing estimate is not a guaranteed safe-rain limit or official warning level.",
+        styles["small"],
+    ))
+
+    story.append(_p("HISTORICAL RECORDS NEAR THIS HOTSPOT", styles["section"]))
+    story.append(_p(brief.historical_summary, styles["body"]))
+    for incident in brief.nearby_incidents:
+        story.append(_p(
+            f"{incident.get('name', 'Unnamed record')} — {incident.get('distance_m', '?')} m; "
+            f"source: {incident.get('source', 'not recorded')}", styles["small"],
+        ))
+
+    story.append(_p("CAUSE INDICATORS AND RESPONSE", styles["section"]))
+    for item in brief.cause_assessment:
+        story.append(_p(f"• {item}", styles["body"]))
+    story.append(_p(f"Temporary repairs: {brief.documented_temporary_fixes}", styles["body"]))
+    story.append(_p(f"Responsible authority: {brief.responsible_authority}", styles["body"]))
+    story.append(_p("PREVENTION OPTIONS", styles["section"]))
+    for item in brief.prevention_actions:
+        story.append(_p(f"• {item}", styles["body"]))
 
     park_sub = (
         f"~{brief.park_capacity_kl:,.0f} KL est. detention"

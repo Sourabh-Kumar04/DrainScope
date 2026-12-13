@@ -21,6 +21,8 @@ export interface NearbyUnderpass {
 
 export interface ZoneProperties {
   zone_id: string;
+  hotspot_id?: string;
+  area_is_exclusive?: boolean;
   contour_band: string;
   area_ha: number;
   wsi_score: number;

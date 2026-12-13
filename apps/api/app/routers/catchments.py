@@ -477,12 +477,15 @@ def get_zone_brief(
 def get_zone_brief_pdf(
     slug: str,
     zone_id: str,
-    req: ZoneBriefRequest,
-    engine: CatchmentEngine = Depends(get_engine),
+    brief: ZoneBriefResponse,
     _workspace_id: str = Depends(get_workspace_id),
 ):
     try:
-        brief = engine.generate_zone_brief(slug, zone_id, req)
+        if brief.catchment_slug != slug or brief.zone_id != zone_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Brief identity does not match the requested export path.",
+            )
         pdf_bytes = render_zone_brief_pdf(brief)
         return Response(
             content=pdf_bytes,

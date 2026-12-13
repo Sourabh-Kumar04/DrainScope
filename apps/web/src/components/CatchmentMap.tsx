@@ -336,7 +336,13 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       return null;
     };
 
-    const showPopup = (lngLat: maplibregl.LngLatLike, title: string, accent: string, sub: string) => {
+    const showPopup = (
+      lngLat: maplibregl.LngLatLike,
+      title: string,
+      accent: string,
+      sub: string,
+      evidence?: { imageUrl?: string; imageCredit?: string; sourceUrl?: string },
+    ) => {
       closePopup();
       const content = document.createElement("div");
       content.style.cssText = "background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;";
@@ -347,6 +353,30 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       detail.style.cssText = "color:#94A3B8;margin-top:2px;";
       detail.textContent = sub;
       content.append(heading, detail);
+      if (evidence?.imageUrl?.startsWith("https://")) {
+        const image = document.createElement("img");
+        image.src = evidence.imageUrl;
+        image.alt = `Approved flood evidence at ${title}`;
+        image.referrerPolicy = "no-referrer";
+        image.loading = "lazy";
+        image.style.cssText = "display:block;max-height:150px;max-width:230px;object-fit:cover;border-radius:4px;margin-top:7px;";
+        content.append(image);
+        if (evidence.imageCredit) {
+          const credit = document.createElement("div");
+          credit.style.cssText = "color:#94A3B8;font-size:10px;margin-top:3px;";
+          credit.textContent = `Photo: ${evidence.imageCredit}`;
+          content.append(credit);
+        }
+        if (evidence.sourceUrl?.startsWith("https://")) {
+          const source = document.createElement("a");
+          source.href = evidence.sourceUrl;
+          source.target = "_blank";
+          source.rel = "noreferrer";
+          source.textContent = "Open source report";
+          source.style.cssText = "display:inline-block;color:#7DD3FC;font-size:10px;margin-top:4px;";
+          content.append(source);
+        }
+      }
       activePopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "260px", className: "ds-map-popup" })
         .setLngLat(lngLat)
         .setDOMContent(content)
@@ -378,6 +408,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           String(p.name || p.location || "Historical Waterlogging Incident"),
           "#FBBF24",
           `Source: ${String(p.source || "Public Monsoon Record")}${observedAt}${reported || observed}${sourceReference}`,
+          {
+            imageUrl: typeof p.image_url === "string" ? p.image_url : undefined,
+            imageCredit: typeof p.image_credit === "string" ? p.image_credit : undefined,
+            sourceUrl: typeof p.source_reference === "string" ? p.source_reference : undefined,
+          },
         );
       } else if (hit.layerId === "ds-underpasses-pts") {
         showPopup(e.lngLat, String(p.name || "Sunken Road Underpass / DEM Dip"), "#FB7185", "Road Underpass / Low-Lying Dip (OSM / DEM)");

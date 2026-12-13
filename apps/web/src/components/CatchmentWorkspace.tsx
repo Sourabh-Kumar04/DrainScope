@@ -148,6 +148,7 @@ export default function CatchmentWorkspace() {
       .filter(
         (z) =>
           z.zone_id.toLowerCase().includes(q) ||
+          (z.hotspot_id ?? "").toLowerCase().includes(q) ||
           z.diagnosis_headline.toLowerCase().includes(q) ||
           z.nearest_drain_name.toLowerCase().includes(q) ||
           z.park_name.toLowerCase().includes(q),
@@ -477,6 +478,7 @@ export default function CatchmentWorkspace() {
                   >
                     <div className="min-w-0 pr-2">
                       <span className="font-mono font-semibold text-white">{z.zone_id}</span>
+                      <p className="font-mono text-[9px] text-[#7DD3FC]">{z.hotspot_id ?? "Group unavailable"}</p>
                       <p className="truncate text-[10px] text-slate-400">{z.diagnosis_headline}</p>
                     </div>
                     <span className="font-mono text-[10px] text-[#5BB4F8]">{z.risk_tier}</span>

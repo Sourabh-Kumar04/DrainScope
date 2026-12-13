@@ -63,9 +63,15 @@ For catchment membership, a config may set `catchment_boundary_filename` to a lo
 | `GET` | `/v1/catchments/{slug}/validation` | Historical incident validation metrics (ROC-AUC, PR-AUC, Lift) |
 | `GET` | `/v1/catchments/{slug}/methodology` | Model weights, spatial uncertainty notes, stress scenario parameters, and the active boundary source (configured polygon or exploratory bbox) |
 | `GET` | `/v1/catchments/{slug}/data-sources` | Source citations, product years, available retrieval/source timestamps, filenames, checksums, and caveats from the served provenance manifest |
+| `POST` | `/v1/catchments/{slug}/zones/{zone_id}/brief` | Deterministic hotspot telemetry, nearby incident records, modeled high-risk threshold and screening-area comparison; optional Gemini Google Search synthesis with returned web citations |
+| `POST` | `/v1/catchments/{slug}/zones/{zone_id}/brief/pdf` | Render the returned brief as PDF without repeating model computation or web search |
 | `POST` | `/v1/catchments/street/depth-flood` | Fetches Mapillary frame and computes ground-plane height mask (`Depth-Anything-V2-Small` or NumPy fallback) |
 
 ---
+
+Zone briefs use point-based historical records within 2 km of the modeled zone centroid. When Gemini is configured and returns Google Search citations plus the associated search suggestions, its unmodified structured result is shown in a separate research view; the normal screening view and PDF use deterministic telemetry and supplied records. The modeled rainfall threshold is not a guaranteed safe limit, and modeled High/Critical zone footprints are not observed flood extent. PDF export uses the already generated deterministic brief and does not repeat Gemini searches. GIS hotspot components share a `hotspot_id` across mutually exclusive severity band polygons. Zone area sums are enabled only when the served artifact flags these areas as exclusive, preventing legacy nested contours from being counted more than once.
+
+Field incident reports may provide an HTTPS flood-event photo URL and attribution. These are stored on the workspace-scoped report and shown to reviewers; map popups receive the photo only after approval. Mapillary street imagery and simulated flood overlays remain a separate street-context feature and do not claim to depict historical flood events.
 
 ## 4. 3D MapLibre Rendering & Z-Order Stack (`CatchmentMap.tsx`)
 

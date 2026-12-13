@@ -9,6 +9,7 @@ import { useCatchment } from "@/lib/catchment-context";
 interface ZoneBriefData {
   catchment_slug: string;
   zone_id: string;
+  hotspot_id: string | null;
   risk_tier: string;
   headline: string;
   executive_summary: string;
@@ -22,6 +23,22 @@ interface ZoneBriefData {
   park_name: string;
   park_capacity_kl: number;
   field_checklist: string[];
+  nearby_incidents: { name: string; source: string; distance_m: number }[];
+  historical_summary: string;
+  cause_assessment: string[];
+  documented_temporary_fixes: string;
+  responsible_authority: string;
+  prevention_actions: string[];
+  high_risk_area_ha: number | null;
+  baseline_high_risk_area_ha: number | null;
+  high_risk_area_change_pct: number | null;
+  gemini_web_research_text?: string | null;
+  gemini_search_suggestions_html?: string | null;
+  web_research_sources: {
+    supports: string;
+    source_name: string;
+    url?: string | null;
+  }[];
   citations: {
     supports: string;
     source_name: string;
@@ -75,8 +92,10 @@ export default function ZoneBriefModal({
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<"screening" | "web">("screening");
 
   const handleDownloadPdf = async () => {
+    if (!brief) return;
     setDownloadingPdf(true);
     try {
       const res = await fetch(
@@ -85,10 +104,10 @@ export default function ZoneBriefModal({
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
           body: JSON.stringify({
-            rainfall_mm_hr: rainfallMmHr,
-            projection_years: projectionYears,
-            nbs_impervious_reduction_pct: nbsPct,
-            park_detention_enabled: parkDetention,
+            ...brief,
+            gemini_web_research_text: null,
+            gemini_search_suggestions_html: null,
+            web_research_sources: [],
           }),
         }
       );
@@ -144,7 +163,7 @@ export default function ZoneBriefModal({
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-[#22C5E5]" />
             <span className="text-xs font-semibold uppercase tracking-wider text-[#22C5E5]">
-              1-Page Field Verification Zone Brief
+              Hotspot Evidence & Intervention Brief
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -179,7 +198,7 @@ export default function ZoneBriefModal({
         {loading && (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#94A3B8]">
             <Loader2 className="h-4 w-4 animate-spin text-[#22C5E5]" />
-            Generating grounded zone verification brief...
+            Loading hotspot evidence and Gemini research...
           </div>
         )}
 
@@ -190,15 +209,48 @@ export default function ZoneBriefModal({
         )}
 
         {brief && (
+          <>
+          <div role="tablist" aria-label="Hotspot brief views" className="mb-4 flex gap-2 print:hidden">
+            <button type="button" role="tab" aria-selected={view === "screening"} onClick={() => setView("screening")}
+              className={`rounded border px-3 py-1.5 text-xs ${view === "screening" ? "border-[#22C5E5] text-[#7DD3FC]" : "border-[#263445] text-[#94A3B8]"}`}>
+              Hotspot analysis
+            </button>
+            {brief.gemini_web_research_text ? <button type="button" role="tab" aria-selected={view === "web"} onClick={() => setView("web")}
+              className={`rounded border px-3 py-1.5 text-xs ${view === "web" ? "border-[#22C5E5] text-[#7DD3FC]" : "border-[#263445] text-[#94A3B8]"}`}>
+              Gemini web research
+            </button> : <span className="self-center text-[10px] text-[#64748B]">Web research unavailable</span>}
+          </div>
+
+          {view === "web" && brief.gemini_web_research_text ? (
+            <section aria-label="Gemini Google Search results" className="space-y-3 rounded border border-[#263445] bg-[#151D29] p-4">
+              <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-[#E6EDF5]">
+                {brief.gemini_web_research_text}
+              </pre>
+              {brief.gemini_search_suggestions_html && <iframe
+                title="Google Search suggestions"
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                srcDoc={brief.gemini_search_suggestions_html}
+                className="min-h-12 w-full border-0"
+              />}
+              {brief.web_research_sources.length > 0 && <ul className="space-y-1 border-t border-[#263445] pt-2 text-xs">
+                {brief.web_research_sources.map((source, i) => <li key={`${source.source_name}-${i}`}>
+                  {citationHref(source.url) ? <a href={citationHref(source.url)} target="_blank" rel="noreferrer" className="text-[#7DD3FC] hover:underline">{source.source_name}</a> : source.source_name}
+                </li>)}
+              </ul>}
+            </section>
+          ) : (
           <div className="space-y-4">
             <div className="flex items-start justify-between border-b border-[#263445] pb-3 print:border-slate-300">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] print:text-slate-600">
-                  DrainScope · Barapullah pilot extent · South Delhi
+                  DrainScope · {brief.catchment_slug} screening area
                 </p>
                 <h2 className="mt-1 font-mono text-xl font-bold text-white print:text-black">
                   {brief.zone_id} — {brief.risk_tier} Flood Risk
                 </h2>
+                <p className="mt-0.5 font-mono text-[10px] text-[#7DD3FC] print:text-sky-700">
+                  Hotspot group {brief.hotspot_id ?? "unavailable"}
+                </p>
                 <p className="mt-0.5 text-xs font-medium text-[#22C5E5] print:text-sky-700">
                   {brief.headline} · Scenario: {brief.scenario_label}
                 </p>
@@ -222,7 +274,7 @@ export default function ZoneBriefModal({
                 <p className="mt-1 text-base font-bold text-white print:text-black">{brief.runoff_volume_kl.toLocaleString()} KL</p>
               </div>
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
-                <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Flood Onset</p>
+                <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Est. High-Risk Threshold</p>
                 <p className="mt-1 text-base font-bold text-[#22C5E5] print:text-sky-700">&ge;{brief.rain_to_flood_mm} mm/hr</p>
               </div>
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
@@ -230,6 +282,52 @@ export default function ZoneBriefModal({
                 <p className="mt-1 text-base font-bold text-white print:text-black">{brief.impervious_pct}%</p>
               </div>
             </div>
+
+            <p className="text-[10px] leading-relaxed text-amber-200 print:text-amber-800">
+              Model crossing estimate only (10–150 mm/hr model range); it is not a guaranteed safe limit or official warning level.
+            </p>
+
+            <section className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Modeled High / Critical Screening Area</h3>
+                <span className="font-mono text-xs text-white print:text-black">{brief.high_risk_area_ha === null ? "Unavailable" : `${brief.high_risk_area_ha.toFixed(2)} ha`}</span>
+              </div>
+              <p className="mt-1 text-[10px] text-[#94A3B8] print:text-slate-600">
+                {brief.high_risk_area_ha === null || brief.baseline_high_risk_area_ha === null
+                  ? "Area comparison unavailable until exclusive hotspot geometry is built."
+                  : `Compared with ${brief.baseline_high_risk_area_ha.toFixed(2)} ha at 60 mm/hr under the same scenario assumptions${brief.high_risk_area_change_pct === null ? ". Change unavailable." : ` · ${brief.high_risk_area_change_pct > 0 ? "+" : ""}${brief.high_risk_area_change_pct}%`}. `}
+                These are screening-zone footprints, not measured flooded area.
+              </p>
+            </section>
+
+            <section className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Waterlogging History</h3>
+                <p className="text-xs text-[#CBD5E1] print:text-slate-800">{brief.historical_summary}</p>
+                {brief.nearby_incidents.length > 0 && <ul className="mt-2 space-y-1 text-[11px] text-[#CBD5E1] print:text-slate-800">
+                  {brief.nearby_incidents.map((incident, i) => <li key={`${incident.name}-${i}`}>
+                    <strong>{incident.name}</strong> · {incident.distance_m} m · {incident.source}
+                  </li>)}
+                </ul>}
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Possible Contributing Factors</h3>
+                <ul className="list-disc space-y-1 pl-4 text-xs text-[#CBD5E1] print:text-slate-800">
+                  {brief.cause_assessment.map((cause, i) => <li key={i}>{cause}</li>)}
+                </ul>
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Temporary Repairs & Responsibility</h3>
+                <p className="text-xs text-[#CBD5E1] print:text-slate-800"><strong>Repairs:</strong> {brief.documented_temporary_fixes}</p>
+                <p className="mt-1 text-xs text-[#CBD5E1] print:text-slate-800"><strong>Responsible authority:</strong> {brief.responsible_authority}</p>
+              </div>
+              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Prevention Options</h3>
+                <ul className="list-disc space-y-1 pl-4 text-xs text-[#CBD5E1] print:text-slate-800">
+                  {brief.prevention_actions.map((action, i) => <li key={i}>{action}</li>)}
+                </ul>
+              </div>
+            </section>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
@@ -278,6 +376,8 @@ export default function ZoneBriefModal({
               ))}
             </div>
           </div>
+          )}
+          </>
         )}
       </div>
     </div>

@@ -1141,6 +1141,8 @@ class CatchmentEngine:
                     "source": f"Field Report ({r.driver_tag}, ~{r.observed_depth_cm} cm)",
                     "source_type": r.source_type,
                     "source_reference": r.source_reference,
+                    "image_url": r.image_url,
+                    "image_credit": r.image_credit,
                     "consent_to_calibration": r.consent_to_calibration,
                     "note": r.reporter_note,
                 },
@@ -1408,7 +1410,6 @@ class CatchmentEngine:
         feats = self._filter_zones_to_boundary(slug, feats)
         cfg = self._load_config(slug)
         w = self._wsi_weights(slug)
-        iw = self._ips_weights(slug)
         thresholds = self._tier_thresholds(slug)
         hcfg = self._hydro_cfg(slug)
         mm_hr, period = _resolve_rainfall(req, hcfg.get("storm_to_mm"))
@@ -1583,6 +1584,8 @@ class CatchmentEngine:
                     "geometry": f["geometry"],
                     "properties": {
                         "zone_id": zone_id,
+                        "hotspot_id": p.get("hotspot_id") or f"{slug}:{zone_id}",
+                        "area_is_exclusive": p.get("area_is_exclusive", False),
                         "contour_band": str(p.get("contour_band", "Moderate")),
                         "area_ha": area_ha,
                         "wsi_score": sim_wsi,
@@ -1749,6 +1752,7 @@ class CatchmentEngine:
                         lng=site.lng,
                         in_catchment=True,
                         matched_zone_id=p["zone_id"],
+                        matched_hotspot_id=p.get("hotspot_id"),
                         match_type=match_type,
                         assessment_note=(
                             "Directly matched to a modeled waterlogging zone. This is a scenario screening score, not a site-specific probability."
@@ -2196,6 +2200,7 @@ class CatchmentEngine:
         self, slug: str, zone_id: str, grid_size: int = 48
     ) -> TerrainPatchResponse:
         slug = _validate_slug(slug)
+        hcfg = self._hydro_cfg(slug)
         sim = self.simulate_zones(
             slug, SimulationRequest(rainfall_mm_hr=60.0, projection_years=0)
         )
@@ -2237,6 +2242,7 @@ class CatchmentEngine:
         impervious_source = "Zone-derived imperviousness fallback"
         raw_dir = self.data_dir.parent / "raw"
         cfg = self._load_config(slug)
+        hcfg = self._hydro_cfg(slug)
 
         # 1a. Prefer local Copernicus/FABDEM 30m GeoTIFF + ESA WorldCover 10m GeoTIFF if present.
         try:
@@ -2533,6 +2539,7 @@ class CatchmentEngine:
                 projection_years=req.projection_years,
                 nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
                 park_detention_enabled=req.park_detention_enabled,
+                include_below_cutoff_zones=True,
             ),
         )
         target = None
@@ -2543,6 +2550,65 @@ class CatchmentEngine:
                 break
         if target is None:
             raise KeyError(f"Zone '{zone_id}' not found in catchment '{slug}'")
+
+        # Match the point-based historical records to this screening pocket by distance.
+        center_lng = float(target.get("centroid_lng", 77.232))
+        center_lat = float(target.get("centroid_lat", 28.562))
+        nearby_incidents: list[dict] = []
+        for incident in self._base_incidents_geojson(slug).features:
+            coords = (incident.get("geometry") or {}).get("coordinates") or []
+            if len(coords) < 2:
+                continue
+            lng, lat = float(coords[0]), float(coords[1])
+            # Haversine distance in meters.
+            phi1, phi2 = math.radians(center_lat), math.radians(lat)
+            dphi, dlambda = phi2 - phi1, math.radians(lng - center_lng)
+            hav = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+            distance_m = 6_371_000 * 2 * math.asin(min(1.0, math.sqrt(hav)))
+            if distance_m <= 2000:
+                props = incident.get("properties") or {}
+                nearby_incidents.append({
+                    "name": str(props.get("name") or props.get("id") or "Unnamed record"),
+                    "source": str(props.get("source") or "Source not recorded"),
+                    "distance_m": round(distance_m),
+                })
+        nearby_incidents.sort(key=lambda item: item["distance_m"])
+        nearby_incidents = nearby_incidents[:8]
+
+        # Compare modeled High/Critical screening footprints at the selected rain rate
+        # with the same scenario assumptions at the catchment's 60 mm/hr reference.
+        def sum_high_risk_area(features: list[dict]) -> float | None:
+            if any(
+                not (feature.get("properties") or {}).get("area_is_exclusive", False)
+                for feature in features
+            ):
+                return None
+            return round(sum(
+                float((feature.get("properties") or {}).get("area_ha", 0.0))
+                for feature in features
+                if (feature.get("properties") or {}).get("risk_tier") in {"High", "Critical"}
+            ), 2)
+
+        def high_risk_area(rainfall: float) -> float:
+            result = self.simulate_zones(
+                slug,
+                SimulationRequest(
+                    rainfall_mm_hr=rainfall,
+                    projection_years=req.projection_years,
+                    nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
+                    park_detention_enabled=req.park_detention_enabled,
+                    include_below_cutoff_zones=True,
+                ),
+            )
+            return sum_high_risk_area(result.zones_geojson.features)
+
+        selected_area = sum_high_risk_area(sim_res.zones_geojson.features)
+        reference_area = high_risk_area(60.0)
+        area_change_pct = (
+            round(100.0 * (selected_area - reference_area) / reference_area, 1)
+            if selected_area is not None and reference_area is not None and reference_area > 0
+            else None
+        )
 
         tier = target["risk_tier"]
         ponding_cm = int(target["est_ponding_cm"])
@@ -2588,7 +2654,9 @@ class CatchmentEngine:
 
         gemini_out = synthesize_gemini_brief(
             {
+                "catchment_slug": slug,
                 "zone_id": zone_id,
+                "hotspot_coordinates_wgs84": [round(center_lng, 6), round(center_lat, 6)],
                 "risk_tier": tier,
                 "headline": headline,
                 "scenario": scenario_label,
@@ -2601,15 +2669,35 @@ class CatchmentEngine:
                 "park_name": park_name,
                 "park_capacity_kl": park_kl,
                 "deterministic_actions": actions,
+                "nearby_incidents": nearby_incidents,
+                "incident_data_limits": (
+                    "Available records provide place and source label only; they do not contain verified event dates,"
+                    " event-specific causes, temporary repairs, or responsible agency assignments."
+                ),
+                "modeled_cause_indicators": target.get("drivers", []),
+                "modeled_high_critical_screening_area_ha": selected_area,
+                "reference_60mm_high_critical_screening_area_ha": reference_area,
+                "screening_area_change_percent_vs_60mm": area_change_pct,
             }
         )
-        if gemini_out is not None:
-            exec_summary, checklist = gemini_out
-            synthesis_mode = "gemini_grounded"
+        web_sources = (gemini_out or {}).get("web_sources", [])
+        search_suggestions_html = (gemini_out or {}).get("search_suggestions_html", "")
+        web_grounded = bool(gemini_out and web_sources and search_suggestions_html)
+        web_citations = [
+            BriefCitation(
+                supports="Gemini web research",
+                source_name=str(source.get("title") or "Web source"),
+                url=str(source.get("url")),
+                note="Retrieved for this hotspot brief.",
+            )
+            for source in web_sources
+            if str(source.get("url") or "").startswith(("https://", "http://"))
+        ] if web_grounded else []
 
         return ZoneBriefResponse(
             catchment_slug=slug,
             zone_id=zone_id,
+            hotspot_id=str(target.get("hotspot_id") or f"{slug}:{zone_id}"),
             risk_tier=tier,
             headline=headline,
             executive_summary=exec_summary,
@@ -2623,6 +2711,28 @@ class CatchmentEngine:
             park_name=park_name,
             park_capacity_kl=park_kl,
             field_checklist=checklist,
+            nearby_incidents=nearby_incidents,
+            historical_summary=(
+                f"{len(nearby_incidents)} nearby location record(s) within 2 km; source labels are available, but event dates and details are not recorded."
+                if nearby_incidents else "No nearby incident locations appear in the available records within 2 km."
+            ),
+            cause_assessment=(
+                [
+                    f"Screening driver: {item.get('label', item.get('key', 'Unknown'))} "
+                    f"({item.get('pct', 0)}% relative model contribution; not a verified historical cause)."
+                    for item in (target.get("drivers") or [])[:4]
+                    if isinstance(item, dict)
+                ]
+            ),
+            documented_temporary_fixes="No temporary repair information is present in the supplied incident records.",
+            responsible_authority="Not identified in the supplied incident records. A report source is not proof of maintenance responsibility.",
+            prevention_actions=actions[:5],
+            high_risk_area_ha=selected_area,
+            baseline_high_risk_area_ha=reference_area,
+            high_risk_area_change_pct=area_change_pct,
+            gemini_web_research_text=(gemini_out.get("grounded_result_text") if web_grounded else None),
+            gemini_search_suggestions_html=(search_suggestions_html if web_grounded else None),
+            web_research_sources=web_citations,
             citations=self._get_brief_citations(slug),
             provenance_disclaimer=(
                 "Screening brief derived from configured 30m DEM inputs, ESA WorldCover (10m), and OSM features. "

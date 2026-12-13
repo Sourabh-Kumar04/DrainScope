@@ -24,7 +24,13 @@ $$\text{WSI} = \text{clip}_{[0,1]}\left(0.25 \cdot \text{TWI}_n + 0.20 \cdot \te
 * **Low:** `WSI < 0.35`
 
 ### Analytical `rain_to_flood_mm` Threshold
-For every zone, the engine analytically inverts $S(I)$ to report the rainfall intensity (`mm/hr`) at which that pocket crosses into **High** susceptibility (`WSI >= 0.52`), given its current static drivers and active NbS interventions.
+For every zone, the engine analytically inverts $S(I)$ to report the rainfall intensity (`mm/hr`) at which that pocket crosses into **High** susceptibility (`WSI >= 0.52`), given its current static drivers and active NbS interventions. This is a modeled screening threshold, not a maximum safe rainfall or an official warning level. Hotspot briefs compare summed High/Critical screening-zone areas at the selected intensity with 60 mm/hr under the same scenario assumptions; they do not measure actual inundated area.
+
+### Nested hotspot geometry
+The GIS build labels connected areas above the Moderate contour threshold as hotspot groups (`hotspot_id`). Critical, High, and Moderate contour polygons are emitted as mutually exclusive severity bands across the full catchment; stronger bands are claimed before weaker bands, including across nearby components whose smoothed edges meet. `area_ha` is therefore the area of that exclusive band, not the area of the full nested contour. Summing High and Critical band areas avoids double counting. Until the served GeoJSON explicitly marks `area_is_exclusive`, area comparisons are unavailable rather than summing legacy overlapping polygons. This is a screening footprint and does not represent observed flood extent.
+
+### Event photographs
+Field reports may include an HTTPS link to an actual flood-event photograph and required attribution. The link and credit are retained with the report; a reviewer must approve the report before its photograph appears in the incident map popup. Mapillary street imagery remains street context and is not labeled as an observed flood photograph unless the submitted evidence identifies it as such. Photo hosts may restrict embedding, so the source link remains available.
 
 ---
 
