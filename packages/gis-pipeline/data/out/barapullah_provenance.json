@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "catchment_slug": "barapullah",
+  "generated_at_utc": "2026-12-13T06:18:16.735826+00:00",
+  "config": {
+    "path": "configs/barapullah.json",
+    "sha256": "bd298b9ffb0ecc54cd522462c3017d6a92edd1fc4a286bb4f39da6549e1b66b6",
+    "declared_crs": "EPSG:32643",
+    "bbox_wgs84": [
+      77.175,
+      28.515,
+      77.275,
+      28.595
+    ],
+    "rasters": {
+      "dem_filename": "copernicus_barapullah.tif",
+      "dem_fallback_filename": "fabdem_barapullah.tif",
+      "dem_license": "Copernicus GLO-30 DEM (Open Commercial License). Note: FABDEM v1-2 is CC BY-NC-SA 4.0 (non-commercial research only unless licensed from Fathom).",
+      "worldcover_filename": "worldcover_barapullah.tif",
+      "worldcover_s3_url": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
+      "copernicus_s3_url": "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E077_00_DEM/Copernicus_DSM_COG_10_N28_00_E077_00_DEM.tif"
+    }
+  },
+  "input_rasters": [
+    {
+      "path": "data/work/barapullah/dem_utm.tif",
+      "sha256": "52efeb7fe701510a1c77d9ff164cf53770c1b91fb2488b7c59740a79cda28027",
+      "crs": "EPSG:32643",
+      "bounds": [
+        712163.936,
+        3155055.764,
+        724133.936,
+        3167475.764
+      ],
+      "resolution": [
+        30.0,
+        30.0
+      ],
+      "width": 399,
+      "height": 414,
+      "nodata": -9999.0,
+      "valid_pixel_fraction": 1.0,
+      "nominal_resolution_m": 30.0
+    },
+    {
+      "path": "data/work/barapullah/worldcover_utm.tif",
+      "sha256": "11f9ebfd4a0f3365e1e6eb60e60468b9091dee4b54f969ea00117fab0d6608ac",
+      "crs": "EPSG:32643",
+      "bounds": [
+        712163.936,
+        3155065.764,
+        724133.936,
+        3167475.764
+      ],
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "width": 1197,
+      "height": 1241,
+      "nodata": 0.0,
+      "valid_pixel_fraction": 0.964025,
+      "nominal_resolution_m": 10.0
+    },
+    {
+      "path": "data/work/barapullah/sink_depth.tif",
+      "sha256": "3ecb6d15f508254a8e0667210983a7a7fb67384c3ca7940d9e547d960afb6865",
+      "crs": "EPSG:32643",
+      "bounds": [
+        712163.936,
+        3155055.764,
+        724133.936,
+        3167475.764
+      ],
+      "resolution": [
+        30.0,
+        30.0
+      ],
+      "width": 399,
+      "height": 414,
+      "nodata": -32768.0,
+      "valid_pixel_fraction": 0.314318,
+      "nominal_resolution_m": 30.0
+    },
+    {
+      "path": "data/work/barapullah/twi.tif",
+      "sha256": "a4698fe7fa82d793aea5e0e6131f2c401d885ca5fa020c20b5a09d3f068ef00e",
+      "crs": "EPSG:32643",
+      "bounds": [
+        712163.936,
+        3155055.764,
+        724133.936,
+        3167475.764
+      ],
+      "resolution": [
+        30.0,
+        30.0
+      ],
+      "width": 399,
+      "height": 414,
+      "nodata": -32768.0,
+      "valid_pixel_fraction": 1.0,
+      "nominal_resolution_m": 30.0
+    }
+  ],
+  "source_rasters": [
+    {
+      "path": "data/raw/fabdem_barapullah.tif",
+      "sha256": "a8e69d432869bf85a63b7cfcaa61b5a770c7705125b3cfde9b892d65dfed98b4",
+      "crs": "EPSG:4326",
+      "bounds": [
+        76.999861,
+        28.000139,
+        77.999861,
+        29.000139
+      ],
+      "bounds_wgs84": [
+        76.999861,
+        28.000139,
+        77.999861,
+        29.000139
+      ],
+      "resolution": [
+        0.000278,
+        0.000278
+      ],
+      "width": 3600,
+      "height": 3600,
+      "nodata": null,
+      "sampled_valid_pixel_fraction": 1.0
+    },
+    {
+      "path": "data/raw/worldcover_barapullah.tif",
+      "sha256": "5035f6e6d21673760ff3e5f60aa5db264cb8fb1c69ba94c07b1088f2a3c87005",
+      "crs": "EPSG:4326",
+      "bounds": [
+        77.17,
+        28.505,
+        77.29,
+        28.615
+      ],
+      "bounds_wgs84": [
+        77.17,
+        28.505,
+        77.29,
+        28.615
+      ],
+      "resolution": [
+        8.3e-05,
+        8.3e-05
+      ],
+      "width": 1440,
+      "height": 1320,
+      "nodata": 0.0,
+      "sampled_valid_pixel_fraction": 1.0
+    }
+  ],
+  "source_files": [
+    {
+      "path": "data/raw/delhi_waterlogging_incidents.csv",
+      "sha256": "59a84f117eaa33bc4bae33e58d69de8e18a9eecf45ca97a4dcc4a32023cbe546"
+    }
+  ],
+  "vector_outputs": [
+    {
+      "path": "data/out/barapullah_waterlogging_zones.geojson",
+      "sha256": "26c6488f0645b4e98c73a7312be1ef8c2e2065ea08c9f38287c0293d8d0380d7",
+      "crs": "EPSG:4326",
+      "feature_count": 262,
+      "geometry_types": [
+        "MultiPolygon",
+        "Polygon"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_h3_scores.geojson",
+      "sha256": "b3da98b60363f317349d349435690ae0d29b62bdae5b7290789626577035709e",
+      "crs": "EPSG:4326",
+      "feature_count": 716,
+      "geometry_types": [
+        "Polygon"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_drains.geojson",
+      "sha256": "6a1f9e1ee982d36fab6e7e4d6abfcc62c595edffec2a4ebfbc9d3ee065faf15b",
+      "crs": "EPSG:4326",
+      "feature_count": 184,
+      "geometry_types": [
+        "LineString"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_parks.geojson",
+      "sha256": "146ed6aa6282f42ca11fd097c0ba3472bcb4fdbed883c19b603de68b869c2acc",
+      "crs": "EPSG:4326",
+      "feature_count": 379,
+      "geometry_types": [
+        "MultiPolygon",
+        "Polygon"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_underpasses.geojson",
+      "sha256": "f08400848372ffdfe7ed59e838bb3c1349b2d6d2c98f4dc96e77ef2d56132d6f",
+      "crs": "EPSG:4326",
+      "feature_count": 435,
+      "geometry_types": [
+        "Point"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_flow_paths.geojson",
+      "sha256": "e01e9eaa2f210277689af46bbaca6e9dfb30f5896d9d4d905d615a9fb43f068e",
+      "crs": "EPSG:4326",
+      "feature_count": 420,
+      "geometry_types": [
+        "LineString"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_road_flow.geojson",
+      "sha256": "be57902c6194f51390c7bacf9d0e4ca1979fca16a99d0c1cc86143aa324658e8",
+      "crs": "EPSG:4326",
+      "feature_count": 650,
+      "geometry_types": [
+        "LineString"
+      ]
+    },
+    {
+      "path": "data/out/barapullah_micro_drains.geojson",
+      "sha256": "d518a4f6c6fd20055189dff253cf83cebff43812e139300870489aba19338d61",
+      "crs": "EPSG:4326",
+      "feature_count": 57,
+      "geometry_types": [
+        "Point"
+      ]
+    }
+  ],
+  "tabular_outputs": [
+    {
+      "path": "data/out/barapullah_h3_scores.parquet",
+      "sha256": "c8c17bf32327b5003952310f7c3b44e09752ab315c805f5b1e6286282457ede7",
+      "crs": "EPSG:4326",
+      "feature_count": 716
+    }
+  ],
+  "review_outputs": []
+}

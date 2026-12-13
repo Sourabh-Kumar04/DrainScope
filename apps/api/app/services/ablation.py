@@ -1,6 +1,11 @@
 from pathlib import Path
+
 from app.schemas import AblationReport, AblationRow, SpatialBlockFold
-from app.services.geo_metrics import load_aoi_incidents, ranking_metrics, tag_positive_cells
+from app.services.geo_metrics import (
+    load_aoi_incidents,
+    ranking_metrics,
+    tag_positive_cells,
+)
 
 ABLATION_SPECS = [
     ("f_imp", "Impervious Surface Runoff (ESA WorldCover 10m)", "0.25", 0.25),

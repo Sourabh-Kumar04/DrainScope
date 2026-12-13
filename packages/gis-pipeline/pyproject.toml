@@ -8,7 +8,7 @@ dependencies = [
     "rasterio>=1.4.0",
     "rasterstats>=0.20.0",
     "whitebox>=2.3.0",
-    "osmnx>=2.0.0",
+    "osmnx>=2.0.0,<3.0.0",
     "h3>=4.1.0",
     "shapely>=2.0.0",
     "scipy>=1.13.0",
@@ -19,3 +19,10 @@ dependencies = [
     "torch>=2.15.0",
     "transformers>=5.24.0",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8.3.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

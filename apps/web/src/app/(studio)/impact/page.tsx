@@ -6,6 +6,7 @@ import { ArrowRight, ArrowUpDown, IndianRupee } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
 import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 interface ParkRoiRow {
   parkName: string;
@@ -35,6 +36,16 @@ const SEED_NBS_SUMMARY: CatchmentSummary = {
 
 function AnalyticsRoiPage() {
   const { rain, setRain, yr: stressYr, setYr: setStressYr, nbsPct, setNbsPct, parkDetention, setParkDetention } = useScenarioParams({ yr: 5, nbs: 25 });
+  const requestRain = useDebouncedValue(rain);
+  const requestStressYr = useDebouncedValue(stressYr);
+  const requestNbsPct = useDebouncedValue(nbsPct);
+  const sensitivityNbsLow = Math.max(0, requestNbsPct - 10);
+  const sensitivityNbsHigh = Math.min(35, requestNbsPct + 10);
+  const sensitivityReductions = useMemo(
+    () => [...new Set([sensitivityNbsLow, sensitivityNbsHigh])].filter((reductionPct) => reductionPct !== requestNbsPct),
+    [sensitivityNbsLow, sensitivityNbsHigh, requestNbsPct],
+  );
+  const requestParkDetention = useDebouncedValue(parkDetention);
   const [costInput, setCostInput] = useState("3200");
   const parsedCost = Number(costInput);
   const isCostValid = costInput.trim() !== "" && Number.isFinite(parsedCost) && parsedCost >= 500 && parsedCost <= 50000;
@@ -43,10 +54,12 @@ function AnalyticsRoiPage() {
   const [baseSummary, setBaseSummary] = useState<CatchmentSummary | null>(SEED_BASE_SUMMARY);
   const [stressSummary, setStressSummary] = useState<CatchmentSummary | null>(SEED_STRESS_SUMMARY);
   const [nbsSummary, setNbsSummary] = useState<CatchmentSummary | null>(SEED_NBS_SUMMARY);
+  const [sensitivitySummaries, setSensitivitySummaries] = useState<CatchmentSummary[]>([]);
   const [zones, setZones] = useState<ZoneProperties[]>([]);
   const [sortBy, setSortBy] = useState<"capacityKl" | "areaHa" | "zonesServed" | "estCapexLakhs">("capacityKl");
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
   const toggleSort = (col: "capacityKl" | "areaHa" | "zonesServed" | "estCapexLakhs") => {
     if (sortBy === col) setSortAsc((v) => !v);
@@ -56,21 +69,26 @@ function AnalyticsRoiPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setError(null);
     Promise.all([
-      simulateOrganicZones("barapullah", { rainfall_mm_hr: rain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
-      simulateOrganicZones("barapullah", { rainfall_mm_hr: rain, projection_years: stressYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
-      simulateOrganicZones("barapullah", { rainfall_mm_hr: rain, projection_years: stressYr, nbs_impervious_reduction_pct: nbsPct, park_detention_enabled: parkDetention }, controller.signal),
+      simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
+      simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
+      simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: requestNbsPct, park_detention_enabled: requestParkDetention }, controller.signal),
+      ...sensitivityReductions.map((reductionPct) =>
+        simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: reductionPct, park_detention_enabled: requestParkDetention }, controller.signal),
+      ),
     ])
-      .then(([b, s, n]) => {
+      .then(([b, s, n, ...sensitivity]) => {
         setBaseSummary(b.summary);
         setStressSummary(s.summary);
         setNbsSummary(n.summary);
+        setSensitivitySummaries(sensitivity.map((result) => result.summary));
         setZones(s.zones_geojson.features.map((f) => f.properties));
       })
-      .catch(() => {})
+      .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [rain, stressYr, nbsPct, parkDetention]);
+  }, [requestRain, requestStressYr, requestNbsPct, requestParkDetention, sensitivityReductions]);
 
   const topParks = useMemo<ParkRoiRow[]>(() => {
     const map = new Map<string, { areaSqm: number; capKl: number; zones: number; sampleZoneId: string }>();
@@ -103,9 +121,16 @@ function AnalyticsRoiPage() {
   const stressCritDelta = (stressSummary?.critical_count ?? 0) - (baseSummary?.critical_count ?? 0);
   const nbsCritDelta = (nbsSummary?.critical_count ?? 0) - (stressSummary?.critical_count ?? 0);
   const nbsRiskDelta = Math.round(((nbsSummary?.mean_wsi ?? 0) - (stressSummary?.mean_wsi ?? 0)) * 100);
+  const sensitivityCritical = [nbsSummary, ...sensitivitySummaries].flatMap((summary) => summary ? [summary.critical_count] : []);
+  const sensitivityMeanWsi = [nbsSummary, ...sensitivitySummaries].flatMap((summary) => summary ? [summary.mean_wsi] : []);
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
+      {error && (
+        <div role="alert" className="mb-4 rounded-lg border border-rose-500/30 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
+          Could not load scenario comparison: {error}
+        </div>
+      )}
       <div className="border-b border-[#223042] pb-6">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">Scenario Comparison</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Park Relief &amp; Scenario Impact</h1>
@@ -214,6 +239,16 @@ function AnalyticsRoiPage() {
           </div>
         ))}
       </div>
+
+      <section aria-label="NbS assumption sensitivity" className="mt-3 rounded-lg border border-[#223042] bg-[#101722] px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xs font-semibold text-white">NbS assumption sensitivity</h2>
+          <p className="font-mono text-[10px] text-slate-400">Impervious reduction {sensitivityNbsLow}–{sensitivityNbsHigh}% · selected {requestNbsPct}%</p>
+        </div>
+        <p className="mt-1 text-[11px] text-slate-400">
+          Holding rainfall, horizon, and park setting fixed, {error ? "sensitivity results are unavailable." : loading || sensitivityCritical.length === 0 ? "the modeled range is loading…" : `the modeled range is ${Math.min(...sensitivityCritical)}–${Math.max(...sensitivityCritical)} critical zones and ${Math.round(Math.min(...sensitivityMeanWsi) * 100)}–${Math.round(Math.max(...sensitivityMeanWsi) * 100)}% mean WSI.`} This is a scenario sensitivity range, not a confidence interval.
+        </p>
+      </section>
 
       {/* Park Detention Table */}
       <div className="mt-6 rounded-xl border border-[#223042] bg-[#101722] p-5">

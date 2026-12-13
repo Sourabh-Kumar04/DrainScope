@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import {
   fetchFlowPaths,
+  fetchDataSources,
   fetchMethodology,
   fetchOverlay,
   fetchValidation,
@@ -29,6 +30,7 @@ import {
 import type {
   BasemapMode,
   CatchmentSummary,
+  DataSourceCitation,
   DisplayMode,
   FlowPathItem,
   GenericFeatureCollection,
@@ -47,6 +49,8 @@ import HydroTelemetryPane from "./HydroTelemetryPane";
 import BottomControlDeck, { type CatchmentForecastInfo } from "./BottomControlDeck";
 import MethodologyModal from "./MethodologyModal";
 import MicroDrainEvidenceCard from "./MicroDrainEvidenceCard";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { useOidcSession } from "@/lib/oidc-context";
 
 const StreetViewModal = dynamic(() => import("./StreetViewModal"), { ssr: false });
 const FlowSandbox3DModal = dynamic(() => import("./FlowSandbox3DModal"), { ssr: false });
@@ -54,6 +58,17 @@ const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false })
 
 const SLUG = "barapullah";
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+
+function artifactDate(value: string | null | undefined): string {
+  if (!value) return "date not recorded";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "date unavailable" : parsed.toISOString().slice(0, 10);
+}
+
+function sourceFilename(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return path.split(/[\\/]/).at(-1) || null;
+}
 
 const BARAPULLAH_LANDMARKS: LandmarkTarget[] = [
   { label: "Moolchand Underpass", subtitle: "Ring Rd · Chronic dip", lng: 77.2342, lat: 28.5642, zoom: 15.6 },
@@ -76,7 +91,7 @@ export default function CatchmentWorkspace() {
   const initialNbs = Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0));
   const initialPark = searchParams.get("park") === "1";
   const initialZoneParam = searchParams.get("zone");
-  const workspaceId = (searchParams.get("workspace") || "default").trim() || "default";
+  const { workspaceId } = useOidcSession();
 
   const [metric, setMetric] = useState<MetricMode>("ips_score");
   const [displayMode, setDisplayMode] = useState<DisplayMode>("contours");
@@ -108,6 +123,7 @@ export default function CatchmentWorkspace() {
   const [flowPaths, setFlowPaths] = useState<FlowPathItem[]>([]);
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [methodology, setMethodology] = useState<MethodologyReport | null>(null);
+  const [dataSources, setDataSources] = useState<DataSourceCitation[] | null>(null);
   const [summary, setSummary] = useState<CatchmentSummary | null>(() =>
     initialRain === 60 && initialYr === 0 && initialNbs === 0 && !initialPark
       ? {
@@ -131,6 +147,7 @@ export default function CatchmentWorkspace() {
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [layerErrors, setLayerErrors] = useState<string[]>([]);
 
   const [layersOpen, setLayersOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
@@ -138,6 +155,11 @@ export default function CatchmentWorkspace() {
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   const selectedZoneId = selectedZone?.zone_id ?? null;
+  const requestRain = useDebouncedValue(rainfallMmHr);
+  const requestProjectionYears = useDebouncedValue(projectionYears);
+  const requestNbsPct = useDebouncedValue(nbsPct);
+  const requestParkDetention = useDebouncedValue(parkDetention);
+  const requestTargetZoneId = useDebouncedValue(zoneOnlyFix ? selectedZoneId : null);
 
   const topZones = useMemo(() => {
     if (!zones) return [];
@@ -213,30 +235,73 @@ export default function CatchmentWorkspace() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchOverlay(SLUG, "drains", controller.signal).then(setDrains).catch(() => {});
-    fetchOverlay(SLUG, "parks", controller.signal).then(setParks).catch(() => {});
-    fetchOverlay(SLUG, "underpasses", controller.signal).then(setUnderpasses).catch(() => {});
-    fetchOverlay(SLUG, "incidents", controller.signal).then(setIncidents).catch(() => {});
-    fetchOverlay(SLUG, "micro-drains", controller.signal).then(setMicroDrains).catch(() => {});
-    fetchFlowPaths(SLUG, controller.signal).then((r) => setFlowPaths(r.paths)).catch(() => {});
-    fetchValidation(SLUG, controller.signal).then(setValidation).catch(() => {});
-    fetchMethodology(SLUG, controller.signal).then(setMethodology).catch(() => {});
-    fetch(`${API_BASE}/v1/catchments/${SLUG}/forecast`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: CatchmentForecastInfo | null) => { if (d) setForecast(d); })
-      .catch(() => {});
-    return () => controller.abort();
+    setLayerErrors([]);
+    const reportFailure = (layer: string, err: Error) => {
+      if (err.name !== "AbortError") setLayerErrors((prev) => prev.includes(layer) ? prev : [...prev, layer]);
+    };
+    fetchOverlay(SLUG, "drains", controller.signal).then(setDrains).catch((err: Error) => reportFailure("drains", err));
+    fetchOverlay(SLUG, "parks", controller.signal).then(setParks).catch((err: Error) => reportFailure("parks", err));
+    fetchOverlay(SLUG, "underpasses", controller.signal).then(setUnderpasses).catch((err: Error) => reportFailure("underpasses", err));
+    fetchOverlay(SLUG, "micro-drains", controller.signal).then(setMicroDrains).catch((err: Error) => reportFailure("micro-drains", err));
+    fetchFlowPaths(SLUG, controller.signal).then((r) => setFlowPaths(r.paths)).catch((err: Error) => reportFailure("flow paths", err));
+    fetchValidation(SLUG, controller.signal).then(setValidation).catch((err: Error) => reportFailure("validation", err));
+    fetchMethodology(SLUG, controller.signal).then(setMethodology).catch((err: Error) => reportFailure("methodology", err));
+    fetchDataSources(SLUG, controller.signal).then(setDataSources).catch((err: Error) => reportFailure("data sources", err));
+    let forecastInFlight = false;
+    const loadForecast = async () => {
+      if (forecastInFlight || controller.signal.aborted) return;
+      forecastInFlight = true;
+      try {
+        const response = await fetch(`${API_BASE}/v1/catchments/${SLUG}/forecast`, { signal: controller.signal });
+        if (!response.ok) throw new Error(`Forecast request failed (${response.status})`);
+        const data = await response.json() as CatchmentForecastInfo;
+        if (!controller.signal.aborted) {
+          setForecast(data);
+          setLayerErrors((prev) => prev.filter((layer) => layer !== "forecast"));
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) reportFailure("forecast", err instanceof Error ? err : new Error("Forecast request failed."));
+      } finally {
+        forecastInFlight = false;
+      }
+    };
+    void loadForecast();
+    const forecastRefreshTimer = window.setInterval(() => { void loadForecast(); }, 15 * 60 * 1000);
+    return () => {
+      window.clearInterval(forecastRefreshTimer);
+      controller.abort();
+    };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIncidents(null);
+    setLayerErrors((prev) => prev.filter((layer) => layer !== "incidents"));
+    if (!workspaceId) {
+      setLayerErrors((prev) => prev.includes("incidents") ? prev : [...prev, "incidents"]);
+      return () => controller.abort();
+    }
+    fetchOverlay(SLUG, "incidents", controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setIncidents(data);
+      })
+      .catch((err: Error) => {
+        if (!controller.signal.aborted && err.name !== "AbortError") {
+          setLayerErrors((prev) => prev.includes("incidents") ? prev : [...prev, "incidents"]);
+        }
+      });
+    return () => controller.abort();
+  }, [workspaceId]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     const params = {
-      rainfall_mm_hr: rainfallMmHr,
-      projection_years: projectionYears,
-      nbs_impervious_reduction_pct: nbsPct,
-      park_detention_enabled: parkDetention,
-      target_zone_ids: zoneOnlyFix && selectedZoneId ? [selectedZoneId] : null,
+      rainfall_mm_hr: requestRain,
+      projection_years: requestProjectionYears,
+      nbs_impervious_reduction_pct: requestNbsPct,
+      park_detention_enabled: requestParkDetention,
+      target_zone_ids: requestTargetZoneId ? [requestTargetZoneId] : null,
     };
 
     const applyZones = (data: Awaited<ReturnType<typeof simulateOrganicZones>>) => {
@@ -269,12 +334,12 @@ export default function CatchmentWorkspace() {
 
     req
       .catch((err: Error) => {
-        if (err.name !== "AbortError") setError(err.message);
+        if (err.name !== "AbortError" && !controller.signal.aborted) setError(err.message);
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
 
     return () => controller.abort();
-  }, [displayMode, rainfallMmHr, projectionYears, nbsPct, parkDetention, zoneOnlyFix, selectedZoneId, pendingZoneId]);
+  }, [displayMode, requestRain, requestProjectionYears, requestNbsPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -309,13 +374,66 @@ export default function CatchmentWorkspace() {
     window.setTimeout(() => setCopiedLink(false), 2400);
   };
 
+  const supportingLayers = [
+    {
+      key: "drains",
+      label: "Trunk Drains (OSM)",
+      active: showDrains,
+      onClick: () => setShowDrains((v) => !v),
+      dot: "bg-[#5BB4F8]",
+      count: drains?.features.length,
+      failed: layerErrors.includes("drains"),
+      available: true,
+    },
+    {
+      key: "micro-drains",
+      label: "Street Inlet Candidates",
+      active: showMicroDrains,
+      onClick: () => setShowMicroDrains((v) => !v),
+      dot: "bg-[#34D399]",
+      count: microDrains?.features.length,
+      failed: layerErrors.includes("micro-drains"),
+      available: true,
+    },
+    {
+      key: "parks",
+      label: "Mapped Public Parks",
+      active: showParks,
+      onClick: () => setShowParks((v) => !v),
+      dot: "bg-emerald-500",
+      count: parks?.features.length,
+      failed: layerErrors.includes("parks"),
+      available: true,
+    },
+    {
+      key: "incidents",
+      label: "Historical Incident Records",
+      active: showIncidents,
+      onClick: () => setShowIncidents((v) => !v),
+      dot: "bg-[#F59E0B]",
+      count: incidents?.features.length,
+      failed: layerErrors.includes("incidents"),
+      available: Boolean(workspaceId),
+    },
+    {
+      key: "underpasses",
+      label: "Road Underpass Dips",
+      active: showUnderpasses,
+      onClick: () => setShowUnderpasses((v) => !v),
+      dot: "bg-rose-400",
+      count: underpasses?.features.length,
+      failed: layerErrors.includes("underpasses"),
+      available: true,
+    },
+  ];
+
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto bg-[#0B1017] lg:overflow-hidden">
       <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#223042] bg-[#0F1622] px-4 py-1.5">
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200">
             <MapPin className="h-3 w-3 text-[#34D399]" />
-            BARAPULLAH AOI · 78 km²
+            BARAPULLAH PILOT EXTENT · 78 km² · {methodology?.boundary_source === "configured_polygon" ? "CONFIGURED POLYGON" : methodology ? "EXPLORATORY BBOX" : "BOUNDARY LOADING"}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded border border-[#5BB4F8]/35 bg-[#122031] px-2 py-1 text-[#7DD3FC]">
             <CloudRain className="h-3 w-3" />
@@ -350,6 +468,7 @@ export default function CatchmentWorkspace() {
               <input
                 ref={searchRef}
                 type="text"
+                aria-label="Jump to zone or landmark"
                 value={query}
                 onFocus={() => { setJumpOpen(true); setLayersOpen(false); }}
                 onChange={(e) => { setQuery(e.target.value); setJumpOpen(true); }}
@@ -421,6 +540,7 @@ export default function CatchmentWorkspace() {
           <button
             type="button"
             onClick={() => setIs3D((v) => !v)}
+            aria-pressed={is3D}
             className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-semibold transition ${
               is3D ? "border-[#5BB4F8]/50 bg-[#17263A] text-[#5BB4F8]" : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
             }`}
@@ -431,6 +551,8 @@ export default function CatchmentWorkspace() {
           <button
             type="button"
             onClick={() => { setLayersOpen((v) => !v); setJumpOpen(false); }}
+            aria-expanded={layersOpen}
+            aria-controls="catchment-layers-panel"
             className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-medium transition ${
               layersOpen ? "border-[#5BB4F8] bg-[#17263A] text-[#5BB4F8]" : "border-[#223042] bg-[#0B1017] text-slate-200 hover:border-[#364C68]"
             }`}
@@ -479,7 +601,7 @@ export default function CatchmentWorkspace() {
           </button>
 
           {layersOpen && (
-            <div className="absolute right-0 top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-[#223042] bg-[#101722] p-3.5 text-xs shadow-2xl">
+            <div id="catchment-layers-panel" role="region" aria-label="Map layers and coverage" className="absolute right-0 top-9 z-50 max-h-[min(75vh,36rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-[#223042] bg-[#101722] p-3.5 text-xs shadow-2xl">
               <div className="mb-2.5 flex items-center justify-between border-b border-[#223042] pb-2">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
                   Map Layers &amp; Surface
@@ -491,25 +613,25 @@ export default function CatchmentWorkspace() {
               <div className="mb-3 grid grid-cols-2 gap-2">
                 <div>
                   <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Metric</p>
-                  <div className="grid grid-cols-2 gap-1 rounded bg-[#0B1017] p-0.5 text-[10px]">
-                    <button type="button" onClick={() => setMetric("ips_score")} className={`rounded py-1 ${metric === "ips_score" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Priority</button>
-                    <button type="button" onClick={() => setMetric("wsi_score")} className={`rounded py-1 ${metric === "wsi_score" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Risk</button>
+                  <div role="group" aria-label="Map metric" className="grid grid-cols-2 gap-1 rounded bg-[#0B1017] p-0.5 text-[10px]">
+                    <button type="button" aria-pressed={metric === "ips_score"} onClick={() => setMetric("ips_score")} className={`rounded py-1 ${metric === "ips_score" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Priority</button>
+                    <button type="button" aria-pressed={metric === "wsi_score"} onClick={() => setMetric("wsi_score")} className={`rounded py-1 ${metric === "wsi_score" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Risk</button>
                   </div>
                 </div>
                 <div>
                   <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Basemap</p>
-                  <div className="grid grid-cols-2 gap-1 rounded bg-[#0B1017] p-0.5 text-[10px]">
-                    <button type="button" onClick={() => setBasemap("dark")} className={`rounded py-1 ${basemap === "dark" ? "bg-[#17263A] text-white" : "text-slate-400"}`}>Vector</button>
-                    <button type="button" onClick={() => setBasemap("satellite")} className={`rounded py-1 ${basemap === "satellite" ? "bg-[#17263A] text-white" : "text-slate-400"}`}>Satellite</button>
+                  <div role="group" aria-label="Basemap" className="grid grid-cols-2 gap-1 rounded bg-[#0B1017] p-0.5 text-[10px]">
+                    <button type="button" aria-pressed={basemap === "dark"} onClick={() => setBasemap("dark")} className={`rounded py-1 ${basemap === "dark" ? "bg-[#17263A] text-white" : "text-slate-400"}`}>Vector</button>
+                    <button type="button" aria-pressed={basemap === "satellite"} onClick={() => setBasemap("satellite")} className={`rounded py-1 ${basemap === "satellite" ? "bg-[#17263A] text-white" : "text-slate-400"}`}>Satellite</button>
                   </div>
                 </div>
               </div>
               <div className="mb-3">
                 <div className="mb-1 flex justify-between text-[10px]">
                   <span className="text-slate-400">Surface Geometry</span>
-                  <div className="flex gap-1 font-mono">
-                    <button type="button" onClick={() => setDisplayMode("contours")} className={`rounded px-1.5 py-0.5 ${displayMode === "contours" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Zones</button>
-                    <button type="button" onClick={() => { setDisplayMode("h3"); setSelectedZone(null); }} className={`rounded px-1.5 py-0.5 ${displayMode === "h3" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>H3 Grid</button>
+                  <div role="group" aria-label="Surface geometry" className="flex gap-1 font-mono">
+                    <button type="button" aria-pressed={displayMode === "contours"} onClick={() => setDisplayMode("contours")} className={`rounded px-1.5 py-0.5 ${displayMode === "contours" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Zones</button>
+                    <button type="button" aria-pressed={displayMode === "h3"} onClick={() => { setDisplayMode("h3"); setSelectedZone(null); }} className={`rounded px-1.5 py-0.5 ${displayMode === "h3" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>H3 Grid</button>
                   </div>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[10px]">
@@ -527,29 +649,74 @@ export default function CatchmentWorkspace() {
                 />
               </div>
               <div className="space-y-1 border-t border-[#223042] pt-2">
-                {[
-                  { label: "Trunk Drains (OSM)", active: showDrains, onClick: () => setShowDrains((v) => !v), dot: "bg-[#5BB4F8]" },
-                  { label: `Street Inlets (${microDrains?.features.length ?? 0})`, active: showMicroDrains, onClick: () => setShowMicroDrains((v) => !v), dot: "bg-[#34D399]" },
-                  { label: "NbS Park Reservoirs", active: showParks, onClick: () => setShowParks((v) => !v), dot: "bg-emerald-500" },
-                  { label: `Past Flood Reports (${incidents?.features.length ?? 0})`, active: showIncidents, onClick: () => setShowIncidents((v) => !v), dot: "bg-[#F59E0B]" },
-                  { label: `Road Underpass Dips (${underpasses?.features.length ?? 0})`, active: showUnderpasses, onClick: () => setShowUnderpasses((v) => !v), dot: "bg-rose-400" },
-                ].map((item) => (
+                {supportingLayers.map((item) => (
                   <button
-                    key={item.label}
+                    key={item.key}
                     type="button"
                     onClick={item.onClick}
-                    className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11px] hover:bg-[#172233]"
+                    aria-pressed={item.active}
+                    disabled={!item.available || item.count === undefined}
+                    title={item.failed ? "Layer data failed to load" : !item.available ? "Sign in to load workspace incident reports" : undefined}
+                    className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11px] hover:bg-[#172233] disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    <span className="flex items-center gap-2 text-slate-200">
-                      <span className={`h-2 w-2 rounded-full ${item.active ? item.dot : "bg-slate-600"}`} />
-                      {item.label}
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2 text-slate-200">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${item.active ? item.dot : "bg-slate-600"}`} />
+                        {item.label}
+                      </span>
+                      <span className={`ml-4 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-500"}`}>
+                        {item.count !== undefined ? `${item.count} features` : item.failed ? "load failed" : item.available ? "loading…" : "sign in required"}
+                      </span>
                     </span>
                     <span className={`font-mono text-[10px] ${item.active ? "text-[#5BB4F8]" : "text-slate-500"}`}>
-                      {item.active ? "ON" : "OFF"}
+                      {item.available && item.count !== undefined ? item.active ? "ON" : "OFF" : "—"}
                     </span>
                   </button>
                 ))}
               </div>
+              <section aria-label="Coverage and evidence" className="mt-3 border-t border-[#223042] pt-3">
+                <h3 className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-300">
+                  Coverage &amp; Evidence
+                </h3>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                  {summary?.total_hexes ?? 716} modeled cells · {methodology ? `${methodology.dem_resolution_m} m terrain grid` : "terrain resolution loading"}
+                </p>
+                {validation && (
+                  <p className="mt-1 rounded bg-amber-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-amber-200/90">
+                    {validation.incident_points_in_aoi} incident points · {validation.evaluation_scope === "spatial_holdout" ? "spatial holdout" : "exploratory in-sample"}
+                    {validation.evaluation_boundary ? ` · ${validation.evaluation_boundary}` : ""}
+                  </p>
+                )}
+                {dataSources ? (
+                  <ul className="mt-2 space-y-2">
+                    {dataSources.filter((source) => source.supports !== "Risk tier, scenario thresholds, and deterministic screening assumptions").map((source) => (
+                      <li key={source.supports} className="rounded border border-[#223042] bg-[#0B1017] px-2 py-1.5">
+                        <p className="text-[10px] font-medium text-slate-200">
+                          {source.url?.startsWith("https://") || source.url?.startsWith("http://") ? (
+                            <a href={source.url} target="_blank" rel="noreferrer" className="hover:text-[#7DD3FC]">{source.source_name}</a>
+                          ) : source.source_name}
+                        </p>
+                        <p className="mt-0.5 text-[9px] leading-relaxed text-slate-400">{source.supports}</p>
+                        <p className="mt-0.5 text-[9px] leading-relaxed text-slate-500">
+                          {source.product_year ? `Product ${source.product_year} · ` : ""}
+                          Retrieved {artifactDate(source.retrieved_at_utc)}
+                          {source.source_timestamp_utc ? ` · source snapshot ${artifactDate(source.source_timestamp_utc)}` : ""}
+                          {sourceFilename(source.source_file) ? ` · ${sourceFilename(source.source_file)}` : ""}
+                          {source.source_sha256 ? ` · SHA-256 ${source.source_sha256.slice(0, 12)}…` : ""}
+                        </p>
+                        {source.note && <p className="mt-1 text-[9px] leading-relaxed text-slate-500">{source.note}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : layerErrors.includes("data sources") ? (
+                  <p role="status" className="mt-2 text-[10px] text-amber-200">Source provenance could not be loaded.</p>
+                ) : (
+                  <p role="status" className="mt-2 text-[10px] text-slate-500">Loading source provenance…</p>
+                )}
+                <p className="mt-2 text-[9px] leading-relaxed text-slate-500">
+                  Inlet detections are candidate locations and need field review. Source dates are shown only when recorded in the build manifest.
+                </p>
+              </section>
             </div>
           )}
         </div>
@@ -568,6 +735,8 @@ export default function CatchmentWorkspace() {
             flowPaths={flowPaths}
             metric={metric}
             displayMode={displayMode}
+            h3DataLoading={loading}
+            h3DataError={error}
             basemap={basemap}
             is3D={is3D}
             showFlow={showFlow}
@@ -601,14 +770,15 @@ export default function CatchmentWorkspace() {
                 </span>
               ) : (
                 <span className="text-slate-300">
-                  BARAPULLAH CATCHMENT · <strong className="text-white">{summary?.total_hexes ?? 716} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "62%"}
+                  BARAPULLAH SCREENING EXTENT · <strong className="text-white">{summary?.total_hexes ?? 716} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "62%"}
                 </span>
               )}
             </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-10 left-3 z-20 rounded border border-[#223042] bg-[#0B1017]/88 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
-            <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-400">Inundation Depth</p>
+            <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-300">Estimated Ponding · Scenario Output</p>
+            <p className="mb-1 text-[8px] text-slate-500">30 m screening estimate, not observed water depth</p>
             <div className="flex items-center gap-2.5">
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#0ea5e9]" />6–18cm</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#2563eb]" />18–30cm</span>
@@ -723,6 +893,11 @@ export default function CatchmentWorkspace() {
       {error && (
         <div className="fixed left-1/2 top-24 z-50 max-w-lg -translate-x-1/2 rounded border border-rose-500/40 bg-[#251318] px-4 py-2 text-xs text-rose-200 shadow-lg">
           {error}
+        </div>
+      )}
+      {layerErrors.length > 0 && (
+        <div role="status" className="fixed bottom-4 right-4 z-40 max-w-md rounded border border-amber-500/40 bg-[#211b12] px-4 py-2 text-xs text-amber-200 shadow-lg">
+          Some supporting data did not load: {layerErrors.join(", ")}.
         </div>
       )}
     </div>

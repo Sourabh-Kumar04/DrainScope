@@ -76,13 +76,8 @@ def _call_gemini_model(api_key: str, model: str, system_instruction: str, prompt
             return summary, checklist[:5]
         logger.warning("Gemini brief (%s) returned incomplete JSON payload", model)
     except urllib.error.HTTPError as exc:
-        err_body = ""
-        try:
-            err_body = exc.read().decode("utf-8", errors="ignore")[:220]
-        except Exception:
-            pass
-        logger.warning("Gemini brief (%s) HTTP %s: %s", model, exc.code, err_body)
-    except Exception as exc:
+        logger.warning("Gemini brief (%s) returned HTTP %s", model, exc.code)
+    except Exception as exc:  # noqa: BLE001 - AI synthesis is optional and falls back to deterministic output.
         logger.warning("Gemini brief (%s) failed: %s", model, type(exc).__name__)
     return None
 

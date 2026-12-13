@@ -1,18 +1,6 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
+import { OidcProvider } from "@/lib/oidc-context";
 
 export const metadata: Metadata = {
   title: "DrainScope — Pluvial Drainage & Flood Risk Studio",
@@ -26,9 +14,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`dark ${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className="dark">
       <body className="bg-[#090D12] font-sans text-[#E6EDF5] antialiased">
-        {children}
+        <OidcProvider>{children}</OidcProvider>
       </body>
     </html>
   );

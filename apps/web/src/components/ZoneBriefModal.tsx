@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, FileText, Loader2, Printer, ShieldAlert, X } from "lucide-react";
 import type { ProjectionYear, ZoneProperties } from "@/lib/types";
+import { getApiAuthHeaders } from "@/lib/api-auth";
 
 interface ZoneBriefData {
   catchment_slug: string;
@@ -20,6 +21,17 @@ interface ZoneBriefData {
   park_name: string;
   park_capacity_kl: number;
   field_checklist: string[];
+  citations: {
+    supports: string;
+    source_name: string;
+    url?: string | null;
+    note?: string;
+    source_file?: string | null;
+    source_sha256?: string | null;
+    product_year?: number | null;
+    retrieved_at_utc?: string | null;
+    source_timestamp_utc?: string | null;
+  }[];
   provenance_disclaimer: string;
   synthesis_mode: string;
 }
@@ -34,6 +46,17 @@ interface ZoneBriefModalProps {
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+const citationHref = (url?: string | null): string | undefined => {
+  if (!url) return undefined;
+  if (url.startsWith("/v1/")) return `${API_BASE}${url}`;
+  if (!/^https?:\/\//i.test(url)) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 export default function ZoneBriefModal({
   zone,
@@ -55,7 +78,7 @@ export default function ZoneBriefModal({
         `${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
           body: JSON.stringify({
             rainfall_mm_hr: rainfallMmHr,
             projection_years: projectionYears,
@@ -85,29 +108,27 @@ export default function ZoneBriefModal({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    fetch(`${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        rainfall_mm_hr: rainfallMmHr,
-        projection_years: projectionYears,
-        nbs_impervious_reduction_pct: nbsPct,
-        park_detention_enabled: parkDetention,
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Brief endpoint returned HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data: ZoneBriefData) => setBrief(data))
-      .catch((err) => {
-        if (err.name !== "AbortError") setError(err.message);
-      })
-      .finally(() => {
+    void (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
+          signal: controller.signal,
+          body: JSON.stringify({
+            rainfall_mm_hr: rainfallMmHr,
+            projection_years: projectionYears,
+            nbs_impervious_reduction_pct: nbsPct,
+            park_detention_enabled: parkDetention,
+          }),
+        });
+        if (!response.ok) throw new Error(`Brief endpoint returned HTTP ${response.status}`);
+        setBrief(await response.json());
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Brief request failed.");
+      } finally {
         if (!controller.signal.aborted) setLoading(false);
-      });
-
+      }
+    })();
     return () => controller.abort();
   }, [zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
 
@@ -168,7 +189,7 @@ export default function ZoneBriefModal({
             <div className="flex items-start justify-between border-b border-[#263445] pb-3 print:border-slate-300">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] print:text-slate-600">
-                  DrainScope · Barapullah Sub-Catchment · South Delhi
+                  DrainScope · Barapullah pilot extent · South Delhi
                 </p>
                 <h2 className="mt-1 font-mono text-xl font-bold text-white print:text-black">
                   {brief.zone_id} — {brief.risk_tier} Flood Risk
@@ -237,6 +258,24 @@ export default function ZoneBriefModal({
                 ))}
               </ul>
             </div>
+
+            <section aria-label="Sources supporting this brief" className="rounded border border-[#263445] bg-[#0B1018] p-3 print:border-slate-300 print:bg-slate-100">
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Sources &amp; claim context</h3>
+              <ul className="space-y-2">
+                {brief.citations.map((citation) => (
+                  <li key={`${citation.source_name}-${citation.supports}`} className="text-[10px] leading-relaxed text-[#94A3B8] print:text-slate-700">
+                    <span className="font-semibold text-[#CBD5E1] print:text-slate-900">{citation.supports}: </span>
+                    {citationHref(citation.url) ? <a href={citationHref(citation.url)} target="_blank" rel="noreferrer" className="text-[#7DD3FC] underline print:text-sky-800">{citation.source_name}</a> : <span>{citation.source_name}</span>}
+                    {citation.source_file && <span className="block break-all font-mono text-[9px]">Input: {citation.source_file}</span>}
+                    {citation.source_sha256 && <span className="block break-all font-mono text-[9px]">SHA-256: {citation.source_sha256}</span>}
+                    {citation.product_year && <span className="block">Product year: {citation.product_year}</span>}
+                    {citation.retrieved_at_utc && <span className="block">Retrieved: {new Date(citation.retrieved_at_utc).toLocaleDateString(undefined, { timeZone: "UTC" })} UTC</span>}
+                    {citation.source_timestamp_utc && <span className="block">Source snapshot: {new Date(citation.source_timestamp_utc).toLocaleDateString(undefined, { timeZone: "UTC" })} UTC</span>}
+                    {citation.note && <span> — {citation.note}</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
 
             <div className="flex items-start gap-2 rounded border border-[#263445] bg-[#0B1018] p-3 text-[10px] leading-relaxed text-[#94A3B8] print:border-slate-300 print:bg-slate-100 print:text-slate-700">
               <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22C5E5] print:text-sky-700" />

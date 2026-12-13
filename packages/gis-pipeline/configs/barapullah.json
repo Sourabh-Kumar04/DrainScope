@@ -7,6 +7,7 @@
     77.275,
     28.595
   ],
+  "validation_incidents_filename": "delhi_waterlogging_incidents.csv",
   "buffer_deg": 0.015,
   "crs_utm": "EPSG:32643",
   "h3_resolution": 9,
@@ -19,6 +20,7 @@
     "dem_fallback_filename": "fabdem_barapullah.tif",
     "dem_license": "Copernicus GLO-30 DEM (Open Commercial License). Note: FABDEM v1-2 is CC BY-NC-SA 4.0 (non-commercial research only unless licensed from Fathom).",
     "worldcover_filename": "worldcover_barapullah.tif",
+    "worldcover_product_year": 2021,
     "worldcover_s3_url": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
     "copernicus_s3_url": "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E077_00_DEM/Copernicus_DSM_COG_10_N28_00_E077_00_DEM.tif"
   },

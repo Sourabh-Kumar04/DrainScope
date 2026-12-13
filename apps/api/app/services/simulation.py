@@ -1,15 +1,28 @@
 import csv
+import datetime
 import json
+import logging
 import math
 import re
 from pathlib import Path
+
 import duckdb
 import numpy as np
 import pandas as pd
+
 from app.schemas import (
+    AblationReport,
+    BasinRegistryEntry,
+    BriefCitation,
+    CalibrateWeightsRequest,
+    CalibrateWeightsResponse,
+    CatchmentForecastResponse,
     CatchmentMeta,
     CatchmentResponse,
     CatchmentSummary,
+    FieldIncidentCreate,
+    FieldIncidentRecord,
+    FieldIncidentReviewRequest,
     FlowPathItem,
     FlowPathsResponse,
     GeoJSONFeatureCollection,
@@ -22,17 +35,17 @@ from app.schemas import (
     SimulationRequest,
     StormReturnPeriod,
     TerrainPatchResponse,
-    AblationReport,
-    BasinRegistryEntry,
-    CalibrateWeightsRequest,
-    CalibrateWeightsResponse,
-    CatchmentForecastResponse,
-    FieldIncidentCreate,
-    FieldIncidentRecord,
+    ValidationReport,
     ZoneBriefRequest,
     ZoneBriefResponse,
-    ValidationReport,
 )
+from app.services.spatial import (
+    geometry_bounds,
+    load_polygon_geometries,
+    point_in_geometries,
+)
+
+logger = logging.getLogger(__name__)
 
 SLUG_RE = re.compile(r"^[a-z0-9_-]{2,64}$")
 STORM_TO_MM = {"2yr": 35.0, "5yr": 60.0, "10yr": 100.0}
@@ -79,10 +92,26 @@ DEFAULT_STRESS_SCENARIOS: dict[str, dict] = {
     },
 }
 
+FileSignature = tuple[tuple[str, int | None, int | None], ...]
+
+
+def _file_signature(paths: list[Path]) -> FileSignature:
+    signature = []
+    for path in paths:
+        try:
+            stat = path.stat()
+        except OSError:
+            signature.append((str(path), None, None))
+        else:
+            signature.append((str(path), stat.st_mtime_ns, stat.st_size))
+    return tuple(signature)
+
 
 def _validate_slug(slug: str) -> str:
     if not SLUG_RE.match(slug):
-        raise ValueError(f"Invalid catchment slug '{slug}'. Must match {SLUG_RE.pattern}")
+        raise ValueError(
+            f"Invalid catchment slug '{slug}'. Must match {SLUG_RE.pattern}"
+        )
     return slug
 
 
@@ -133,7 +162,10 @@ def _rainfall_to_scalar(mm_hr: float) -> float:
     at_100 = _rainfall_to_scalar_base(100.0)
     return min(1.40, at_100 + 0.28 * ((mm_hr - 100.0) / 80.0))
 
-def _rain_to_flood_mm(static_wsi: float, rain_mult: float, threshold: float = 0.52) -> float:
+
+def _rain_to_flood_mm(
+    static_wsi: float, rain_mult: float, threshold: float = 0.52
+) -> float:
     """Analytical inverse of storm_scalar: mm/hr required to cross High susceptibility (WSI >= 0.52)."""
     needed_scalar = (threshold - static_wsi) / 0.15
     if needed_scalar <= 0.10:
@@ -154,12 +186,35 @@ def _clean_sink_m(value: object) -> float:
     return round(v, 2) if -50.0 < v < 500.0 else 0.0
 
 
+def _raster_window_for_wgs84(src, bounds_wgs84: tuple[float, float, float, float]):
+    """Return a raster window for WGS84 bounds, transforming to the raster CRS."""
+    if src.crs is None:
+        raise ValueError(f"Raster has no CRS: {src.name}")
+    from rasterio.warp import transform_bounds
+    from rasterio.windows import from_bounds
+
+    min_lng, min_lat, max_lng, max_lat = bounds_wgs84
+    bounds = transform_bounds(
+        "EPSG:4326",
+        src.crs,
+        min_lng,
+        min_lat,
+        max_lng,
+        max_lat,
+        densify_pts=21,
+    )
+    return from_bounds(*bounds, transform=src.transform)
+
+
 def _haversine_m(p1: list[float], p2: list[float]) -> float:
     lon1, lat1 = math.radians(p1[0]), math.radians(p1[1])
     lon2, lat2 = math.radians(p2[0]), math.radians(p2[1])
     dlat = lat2 - lat1
     dlon = lon2 - lon1
-    a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    )
     return 6371000.0 * 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
 
 
@@ -172,7 +227,9 @@ def _point_in_ring(x: float, y: float, ring: list) -> bool:
     for i in range(n):
         xi, yi = ring[i][0], ring[i][1]
         xj, yj = ring[j][0], ring[j][1]
-        if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-12) + xi):
+        if ((yi > y) != (yj > y)) and (
+            x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-12) + xi
+        ):
             inside = not inside
         j = i
     return inside
@@ -190,9 +247,12 @@ def _point_in_geom(lng: float, lat: float, geom: dict) -> bool:
         return True
     if gtype == "MultiPolygon":
         for poly in coords:
-            if poly and _point_in_ring(lng, lat, poly[0]):
-                if not any(_point_in_ring(lng, lat, h) for h in poly[1:]):
-                    return True
+            if (
+                poly
+                and _point_in_ring(lng, lat, poly[0])
+                and not any(_point_in_ring(lng, lat, h) for h in poly[1:])
+            ):
+                return True
     return False
 
 
@@ -275,7 +335,7 @@ def _build_diagnosis(
     total = sum(v for _, _, v in raw_drivers) or 1.0
     ranked = sorted(
         [
-            {"key": k, "label": lbl, "pct": int(round(100.0 * v / total))}
+            {"key": k, "label": lbl, "pct": round(100.0 * v / total)}
             for k, lbl, v in raw_drivers
         ],
         key=lambda d: d["pct"],
@@ -305,7 +365,9 @@ def _build_diagnosis(
     if underpass_trap:
         parts.append("a sunken road underpass (layer=-1) traps stormwater")
     elif nearest_drain_m >= 180.0:
-        parts.append(f"the nearest OSM-mapped trunk drain ({nearest_drain_name}) is {nearest_drain_m:.0f} m away")
+        parts.append(
+            f"the nearest OSM-mapped trunk drain ({nearest_drain_name}) is {nearest_drain_m:.0f} m away"
+        )
     elif sink_max_m >= 0.8:
         parts.append(f"a {sink_max_m:.1f} m DEM depression holds standing water")
     else:
@@ -315,7 +377,9 @@ def _build_diagnosis(
 
     actions: list[str] = []
     if underpass_trap:
-        actions.append("Install dual-float sump pumps, trash screens & high-water warning sensors at the underpass dip.")
+        actions.append(
+            "Install dual-float sump pumps, trash screens & high-water warning sensors at the underpass dip."
+        )
     if nearest_drain_m >= 150.0:
         actions.append(
             f"Field-verify unmapped roadside drains first; if absent, connect via a {nearest_drain_m:.0f} m feeder culvert to {nearest_drain_name}."
@@ -326,10 +390,15 @@ def _build_diagnosis(
         )
     if nearest_park_m <= 350.0 and park_name != "None mapped":
         actions.append(
-            f"Evaluate a 30 cm shallow bioswale at {park_name} (screening capacity ~{park_offset_pct}% of 1-hr zone runoff).".replace("(screening capacity ~0% of 1-hr zone runoff)", "(screening capacity <1% of 1-hr zone runoff)")
+            f"Evaluate a 30 cm shallow bioswale at {park_name} (screening capacity ~{park_offset_pct}% of 1-hr zone runoff).".replace(
+                "(screening capacity ~0% of 1-hr zone runoff)",
+                "(screening capacity <1% of 1-hr zone runoff)",
+            )
         )
     elif impervious_pct >= 70.0:
-        actions.append("Retrofit roadside parking bays and colony lanes with permeable paver blocks & recharge trenches.")
+        actions.append(
+            "Retrofit roadside parking bays and colony lanes with permeable paver blocks & recharge trenches."
+        )
 
     return headline, summary, ranked, actions[:3]
 
@@ -344,6 +413,7 @@ def _fetch_terrarium_tile(z: int, x: int, y: int) -> np.ndarray | None:
     try:
         import io
         import urllib.request
+
         from PIL import Image
 
         url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
@@ -354,24 +424,38 @@ def _fetch_terrarium_tile(z: int, x: int, y: int) -> np.ndarray | None:
         elev = (rgb[:, :, 0] * 256.0 + rgb[:, :, 1] + rgb[:, :, 2] / 256.0) - 32768.0
         _TERRARIUM_TILE_CACHE[key] = elev
         return elev
-    except Exception:
+    except Exception:  # noqa: BLE001 - tile/network/decoder failures use the offline terrain fallback.
         return None
 
 
-def _sample_aws_terrarium_dem(min_lng: float, min_lat: float, max_lng: float, max_lat: float, n: int, z: int = 14) -> np.ndarray | None:
-    scale = (2 ** z) * 256.0
+def _sample_aws_terrarium_dem(
+    min_lng: float, min_lat: float, max_lng: float, max_lat: float, n: int, z: int = 14
+) -> np.ndarray | None:
+    scale = (2**z) * 256.0
     lats = np.linspace(max_lat, min_lat, n)
     lngs = np.linspace(min_lng, max_lng, n)
     lat_rads = np.radians(lats)
     px = (lngs + 180.0) / 360.0 * scale
-    py = (1.0 - np.log(np.tan(lat_rads) + 1.0 / np.cos(lat_rads)) / math.pi) / 2.0 * scale
+    py = (
+        (1.0 - np.log(np.tan(lat_rads) + 1.0 / np.cos(lat_rads)) / math.pi)
+        / 2.0
+        * scale
+    )
 
-    tx_min, tx_max = int(math.floor(px.min() / 256.0)), int(math.floor(px.max() / 256.0))
-    ty_min, ty_max = int(math.floor(py.min() / 256.0)), int(math.floor(py.max() / 256.0))
+    tx_min, tx_max = (
+        math.floor(px.min() / 256.0),
+        math.floor(px.max() / 256.0),
+    )
+    ty_min, ty_max = (
+        math.floor(py.min() / 256.0),
+        math.floor(py.max() / 256.0),
+    )
     if (tx_max - tx_min + 1) * (ty_max - ty_min + 1) > 9:
         return None
 
-    mosaic = np.zeros(((ty_max - ty_min + 1) * 256, (tx_max - tx_min + 1) * 256), dtype=np.float64)
+    mosaic = np.zeros(
+        ((ty_max - ty_min + 1) * 256, (tx_max - tx_min + 1) * 256), dtype=np.float64
+    )
     for ty in range(ty_min, ty_max + 1):
         for tx in range(tx_min, tx_max + 1):
             tile = _fetch_terrarium_tile(z, tx, ty)
@@ -391,8 +475,12 @@ def _sample_aws_terrarium_dem(min_lng: float, min_lat: float, max_lng: float, ma
     v01 = mosaic[np.ix_(iy, ix + 1)]
     v10 = mosaic[np.ix_(iy + 1, ix)]
     v11 = mosaic[np.ix_(iy + 1, ix + 1)]
-    grid = (v00 * (1.0 - fx) + v01 * fx) * (1.0 - fy) + (v10 * (1.0 - fx) + v11 * fx) * fy
-    return grid if np.isfinite(grid).all() and (grid.max() - grid.min()) > 0.05 else None
+    grid = (v00 * (1.0 - fx) + v01 * fx) * (1.0 - fy) + (
+        v10 * (1.0 - fx) + v11 * fx
+    ) * fy
+    return (
+        grid if np.isfinite(grid).all() and (grid.max() - grid.min()) > 0.05 else None
+    )
 
 
 class CatchmentEngine:
@@ -400,29 +488,212 @@ class CatchmentEngine:
 
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
-        self._cache: dict[str, pd.DataFrame] = {}
-        self._zones_cache: dict[str, list[dict]] = {}
-        self._flow_paths_cache: dict[str, FlowPathsResponse] = {}
-        self._drain_anchors_cache: dict[str, list[dict]] = {}
-        self._park_anchors_cache: dict[str, list[dict]] = {}
-        self._underpass_anchors_cache: dict[str, list[dict]] = {}
-        self._config_cache: dict[str, dict] = {}
+        self._cache: dict[str, tuple[FileSignature, pd.DataFrame]] = {}
+        self._zones_cache: dict[str, tuple[FileSignature, list[dict]]] = {}
+        self._flow_paths_cache: dict[str, tuple[FileSignature, FlowPathsResponse]] = {}
+        self._drain_anchors_cache: dict[str, tuple[FileSignature, list[dict]]] = {}
+        self._park_anchors_cache: dict[str, tuple[FileSignature, list[dict]]] = {}
+        self._underpass_anchors_cache: dict[str, tuple[FileSignature, list[dict]]] = {}
+        self._config_cache: dict[
+            str, tuple[str | None, int | None, int | None, dict]
+        ] = {}
+        self._boundary_cache: dict[
+            str, tuple[str, int, int, list[dict]] | None
+        ] = {}
+        self._cell_center_cache: dict[
+            str, tuple[FileSignature, dict[str, list[float]]]
+        ] = {}
 
     def _load_config(self, slug: str) -> dict:
         slug = _validate_slug(slug)
-        if slug in self._config_cache:
-            return self._config_cache[slug]
         candidates = [
             self.data_dir.parent.parent / "configs" / f"{slug}.json",
             self.data_dir / f"{slug}_config.json",
         ]
         for c in candidates:
-            if c.exists():
+            if c.is_file():
+                stat = c.stat()
+                cached = self._config_cache.get(slug)
+                signature = (str(c), stat.st_mtime_ns, stat.st_size)
+                if cached and cached[:3] == signature:
+                    return cached[3]
                 cfg = json.loads(c.read_text(encoding="utf-8"))
-                self._config_cache[slug] = cfg
+                self._config_cache[slug] = (*signature, cfg)
                 return cfg
-        self._config_cache[slug] = {}
+        cached = self._config_cache.get(slug)
+        if cached and cached[0] is None:
+            return cached[3]
+        self._config_cache[slug] = (None, None, None, {})
         return {}
+
+    def _get_brief_citations(self, slug: str) -> list[BriefCitation]:
+        cfg = self._load_config(slug)
+        manifest_path = self.data_dir / f"{slug}_provenance.json"
+        manifest: dict = {}
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                manifest = {}
+
+        road_flow_record = next(
+            (
+                item
+                for item in manifest.get("vector_outputs", [])
+                if Path(str(item.get("path", ""))).name == f"{slug}_road_flow.geojson"
+            ),
+            None,
+        )
+        road_source_metadata = (road_flow_record or {}).get("source_metadata") or {}
+        osm_layer_sources = manifest.get("osm_layer_sources") or {}
+        osm_snapshot_details = []
+        for layer_name in ("drains", "parks", "underpasses"):
+            layer_metadata = osm_layer_sources.get(layer_name) or {}
+            snapshots = layer_metadata.get("source_timestamps_utc") or []
+            if snapshots:
+                dates = ", ".join(
+                    str(timestamp).replace("T", " ").removesuffix("Z")
+                    for timestamp in snapshots
+                )
+                osm_snapshot_details.append(f"{layer_name}: {dates} UTC")
+            else:
+                osm_snapshot_details.append(f"{layer_name}: date not recorded")
+        osm_snapshot_note = "OSM query snapshots (UTC): " + "; ".join(
+            osm_snapshot_details
+        )
+
+        # The manifest describes the artifacts being served. Prefer its build
+        # configuration over the current pipeline config, which may have changed
+        # since those outputs were generated.
+        raster_cfg = (
+            (manifest.get("config") or {}).get("rasters")
+            or cfg.get("rasters")
+            or {}
+        )
+        input_rasters = manifest.get("source_rasters") or []
+
+        def find_input(filename: str | None) -> dict | None:
+            if not filename:
+                return None
+            return next(
+                (item for item in input_rasters if Path(str(item.get("path", ""))).name == filename),
+                None,
+            )
+
+        configured_dem = raster_cfg.get("dem_filename")
+        fallback_dem = raster_cfg.get("dem_fallback_filename")
+        dem_record = find_input(configured_dem) or find_input(fallback_dem)
+        dem_filename = Path(str(dem_record.get("path", ""))).name if dem_record else None
+        dem_license_note = str(raster_cfg.get("dem_license", "")).split("Note:", 1)[0].strip()
+        if dem_filename == configured_dem:
+            dem_source = BriefCitation(
+                supports="Terrain pooling and elevation-derived factors",
+                source_name="Copernicus DEM GLO-30",
+                url="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+                source_file=str(dem_record.get("path")),
+                source_sha256=dem_record.get("sha256"),
+                retrieved_at_utc=(dem_record.get("retrieval") or {}).get("retrieved_at_utc"),
+                note="; ".join(filter(None, (
+                    dem_license_note,
+                    "Raster retrieval date was not recorded for this artifact."
+                    if not (dem_record.get("retrieval") or {}).get("retrieved_at_utc")
+                    else "",
+                ))),
+            )
+        elif dem_filename == fallback_dem:
+            dem_source = BriefCitation(
+                supports="Terrain pooling and elevation-derived factors",
+                source_name="FABDEM v1-2 (configured DEM fallback)",
+                url="https://data.bris.ac.uk/data/dataset/25wfy0f9ukoge2gs7a5mpq2j7",
+                note=(
+                    "FABDEM v1-2 is CC BY-NC-SA 4.0; commercial use requires separate licensing. "
+                    + (
+                        "Raster retrieval date was not recorded for this artifact."
+                        if not (dem_record.get("retrieval") or {}).get("retrieved_at_utc")
+                        else ""
+                    )
+                ),
+                source_file=str(dem_record.get("path")),
+                source_sha256=dem_record.get("sha256"),
+                retrieved_at_utc=(dem_record.get("retrieval") or {}).get("retrieved_at_utc"),
+            )
+        else:
+            dem_source = BriefCitation(
+                supports="Terrain pooling and elevation-derived factors",
+                source_name="30 m DEM input (exact product unverified)",
+                note="No matching source raster was present in the provenance manifest for this deployment.",
+            )
+
+        worldcover_record = find_input(raster_cfg.get("worldcover_filename"))
+        worldcover_source = BriefCitation(
+            supports="Impervious-cover and land-cover factors",
+            source_name="ESA WorldCover 2021",
+            url="https://esa-worldcover.org/en/data-access",
+            source_file=str(worldcover_record.get("path")) if worldcover_record else None,
+            source_sha256=worldcover_record.get("sha256") if worldcover_record else None,
+            product_year=raster_cfg.get("worldcover_product_year"),
+            retrieved_at_utc=(worldcover_record.get("retrieval") or {}).get("retrieved_at_utc")
+            if worldcover_record
+            else None,
+            note=(
+                "Exact input checksum is included when the GIS provenance manifest is available."
+                if not worldcover_record
+                else "Raster retrieval date was not recorded for this artifact."
+                if not (worldcover_record.get("retrieval") or {}).get("retrieved_at_utc")
+                else ""
+            ),
+        )
+
+        return [
+            BriefCitation(
+                supports="Risk tier, scenario thresholds, and deterministic screening assumptions",
+                source_name="DrainScope model methodology",
+                url=f"/v1/catchments/{slug}/methodology",
+                note="Model-derived estimates; this is a screening result, not a parcel-level flood forecast.",
+            ),
+            dem_source,
+            worldcover_source,
+            BriefCitation(
+                supports="Mapped trunk drains, parks, and nearby feature distances",
+                source_name="OpenStreetMap contributors and license",
+                url="https://www.openstreetmap.org/copyright",
+                note=(
+                    "OSM completeness varies; unmapped local drains may be absent. "
+                    + osm_snapshot_note
+                    + " "
+                    + (
+                        "Road-flow paths use the Overpass snapshot recorded below."
+                        if road_source_metadata.get("source_timestamp_utc")
+                        else "Road-flow snapshot date is not recorded for this build."
+                    )
+                ),
+                retrieved_at_utc=road_source_metadata.get("retrieved_at_utc"),
+                source_timestamp_utc=road_source_metadata.get("source_timestamp_utc"),
+            ),
+        ]
+
+    def get_data_sources(self, slug: str) -> list[BriefCitation]:
+        """Return source provenance for the artifacts currently served."""
+        return self._get_brief_citations(_validate_slug(slug))
+
+    def _get_data_attribution(self, slug: str) -> str:
+        """Describe the actual raster and vector sources for downloadable data."""
+        citations = self._get_brief_citations(slug)
+        dem = next(
+            citation for citation in citations
+            if citation.supports == "Terrain pooling and elevation-derived factors"
+        )
+        worldcover = next(
+            citation for citation in citations
+            if citation.supports == "Impervious-cover and land-cover factors"
+        )
+        dem_text = f"DEM: {dem.source_name}"
+        if dem.note:
+            dem_text += f" ({dem.note})"
+        return (
+            f"{dem_text}; {worldcover.source_name} (CC BY 4.0); "
+            "OpenStreetMap contributors (ODbL)."
+        )
 
     def _get_scenarios(self, slug: str) -> dict[str, dict]:
         cfg = self._load_config(slug)
@@ -443,6 +714,123 @@ class CatchmentEngine:
             return (float(b[0]), float(b[1]), float(b[2]), float(b[3]))
         return DEFAULT_BBOX
 
+    def _get_boundary_geometries(self, slug: str) -> list[dict] | None:
+        slug = _validate_slug(slug)
+        filename = self._load_config(slug).get("catchment_boundary_filename")
+        if not filename:
+            self._boundary_cache[slug] = None
+            return None
+        if not isinstance(filename, str) or Path(filename).name != filename:
+            raise ValueError("catchment_boundary_filename must be a local filename")
+        boundary_path = self.data_dir / filename
+        if not boundary_path.is_file():
+            raise FileNotFoundError(f"Configured catchment boundary is missing: {filename}")
+        stat = boundary_path.stat()
+        cached = self._boundary_cache.get(slug)
+        signature = (str(boundary_path), stat.st_mtime_ns, stat.st_size)
+        if cached and cached[:3] == signature:
+            return cached[3]
+        geometries = load_polygon_geometries(boundary_path)
+        boundary_bounds = geometry_bounds(geometries)
+        configured_bbox = self._get_bbox(slug)
+        if any(
+            boundary_bounds[index] < configured_bbox[index] - 1e-6
+            or boundary_bounds[index + 2] > configured_bbox[index + 2] + 1e-6
+            for index in (0, 1)
+        ):
+            raise ValueError(
+                "Configured catchment boundary extends beyond bbox_wgs84; "
+                "update the catchment envelope before enabling this polygon."
+            )
+        self._boundary_cache[slug] = (*signature, geometries)
+        return geometries
+
+    def _is_inside_catchment(self, slug: str, lng: float, lat: float) -> bool:
+        boundary = self._get_boundary_geometries(slug)
+        if boundary is None:
+            min_lng, min_lat, max_lng, max_lat = self._get_bbox(slug)
+            return min_lng <= lng <= max_lng and min_lat <= lat <= max_lat
+        min_lng, min_lat, max_lng, max_lat = geometry_bounds(boundary)
+        return (
+            min_lng <= lng <= max_lng
+            and min_lat <= lat <= max_lat
+            and point_in_geometries(lng, lat, boundary)
+        )
+
+    def _filter_zones_to_boundary(self, slug: str, features: list[dict]) -> list[dict]:
+        boundary = self._get_boundary_geometries(slug)
+        if boundary is None:
+            return features
+        min_lng, min_lat, max_lng, max_lat = geometry_bounds(boundary)
+
+        def inside(lng: float, lat: float) -> bool:
+            return (
+                min_lng <= lng <= max_lng
+                and min_lat <= lat <= max_lat
+                and point_in_geometries(lng, lat, boundary)
+            )
+
+        return [
+            feature
+            for feature in features
+            if inside(
+                float(feature.get("properties", {}).get("_centroid", [0.0, 0.0])[0]),
+                float(feature.get("properties", {}).get("_centroid", [0.0, 0.0])[1]),
+            )
+        ]
+
+    def _load_cell_centers(self, slug: str) -> dict[str, list[float]]:
+        slug = _validate_slug(slug)
+        path = self.data_dir / f"{slug}_h3_scores.geojson"
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Cell geometry '{path.name}' is required when a catchment polygon is configured."
+            )
+        signature = _file_signature([path])
+        cached = self._cell_center_cache.get(slug)
+        if cached and cached[0] == signature:
+            return cached[1]
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Could not read cell geometry file: {path.name}") from exc
+        centers: dict[str, list[float]] = {}
+        for feature in raw.get("features", []):
+            properties = (feature or {}).get("properties") or {}
+            h3_id = properties.get("h3_id")
+            geometry = (feature or {}).get("geometry") or {}
+            if not isinstance(h3_id, str) or not h3_id:
+                continue
+            _bbox, center = _geom_bbox_and_centroid(geometry)
+            centers[h3_id] = center
+        if not centers:
+            raise ValueError(f"Cell geometry file has no indexed cells: {path.name}")
+        self._cell_center_cache[slug] = (signature, centers)
+        return centers
+
+    def _filter_cells_to_boundary(self, slug: str, frame: pd.DataFrame) -> pd.DataFrame:
+        boundary = self._get_boundary_geometries(slug)
+        if boundary is None:
+            return frame
+        centers = self._load_cell_centers(slug)
+        min_lng, min_lat, max_lng, max_lat = geometry_bounds(boundary)
+        known_ids = frame["h3_id"].astype(str)
+        missing = sorted(set(known_ids) - centers.keys())
+        if missing:
+            raise ValueError(
+                f"Cell geometry is missing {len(missing)} H3 IDs required for polygon membership."
+            )
+        inside = known_ids.map(
+            lambda h3_id: (
+                min_lng <= centers[h3_id][0] <= max_lng
+                and min_lat <= centers[h3_id][1] <= max_lat
+                and point_in_geometries(
+                    centers[h3_id][0], centers[h3_id][1], boundary
+                )
+            )
+        )
+        return frame.loc[inside].reset_index(drop=True)
+
     def list_catchments(self) -> list[CatchmentMeta]:
         if not self.data_dir.exists():
             return []
@@ -453,7 +841,11 @@ class CatchmentEngine:
                 continue
             df = self._load_catchment(slug)
             drains_exists = (self.data_dir / f"{slug}_drains.geojson").exists()
-            metas.append(CatchmentMeta(slug=slug, hex_count=len(df), has_drains_layer=drains_exists))
+            metas.append(
+                CatchmentMeta(
+                    slug=slug, hex_count=len(df), has_drains_layer=drains_exists
+                )
+            )
         return metas
 
     def get_validation_report(self, slug: str) -> ValidationReport:
@@ -476,13 +868,20 @@ class CatchmentEngine:
     def get_methodology_report(self, slug: str) -> MethodologyReport:
         slug = _validate_slug(slug)
         cfg = self._load_config(slug)
-        dem_license = (
-            cfg.get("rasters", {}).get("dem_license")
-            or "Copernicus GLO-30 DEM (Open Commercial License). FABDEM v1-2 is CC BY-NC-SA 4.0 (non-commercial research only)."
+        dem_citation = next(
+            citation for citation in self._get_brief_citations(slug)
+            if citation.supports == "Terrain pooling and elevation-derived factors"
         )
+        dem_license = dem_citation.note or "License details are not recorded for this build."
         return MethodologyReport(
             catchment_slug=slug,
             dem_resolution_m=30,
+            boundary_source=(
+                "configured_polygon"
+                if self._get_boundary_geometries(slug) is not None
+                else "exploratory_bbox"
+            ),
+            dem_source_name=dem_citation.source_name,
             spatial_uncertainty_note=(
                 "Organic contours are Gaussian-smoothed (sigma=1.15) from a 30m DEM for visual readability. "
                 "Treat boundaries as ±30m screening susceptibility zones, not parcel-exact flood lines."
@@ -510,19 +909,76 @@ class CatchmentEngine:
 
         return compute_ablation_report(self.data_dir, slug)
 
-    def calibrate_weights(self, slug: str, req: CalibrateWeightsRequest) -> CalibrateWeightsResponse:
+    def calibrate_weights(
+        self,
+        slug: str,
+        req: CalibrateWeightsRequest,
+        workspace_id: str = "default",
+    ) -> CalibrateWeightsResponse:
         slug = _validate_slug(slug)
         from app.routers.workspaces import get_scenario_store
         from app.services.calibration import evaluate_calibrated_weights
 
-        extra = [(r.lat, r.lng) for r in get_scenario_store().list_field_incidents(slug)]
+        extra = [
+            (r.lat, r.lng)
+            for r in get_scenario_store().list_field_incidents(
+                slug, workspace_id, review_status="approved"
+            )
+            if r.consent_to_calibration
+            and r.observed_at_utc is not None
+        ]
         return evaluate_calibrated_weights(self.data_dir, slug, req, extra_points=extra)
 
-    def report_field_incident(self, slug: str, req: FieldIncidentCreate) -> FieldIncidentRecord:
+    def report_field_incident(
+        self,
+        slug: str,
+        req: FieldIncidentCreate,
+        workspace_id: str = "default",
+    ) -> FieldIncidentRecord:
+        slug = _validate_slug(slug)
+        if not self._is_inside_catchment(slug, req.lng, req.lat):
+            raise ValueError(
+                f"Incident coordinate is outside the configured {slug} pilot boundary."
+            )
+        if req.observed_at_utc and req.observed_at_utc > datetime.datetime.now(
+            datetime.UTC
+        ):
+            raise ValueError("Incident observation time cannot be in the future.")
+        from app.routers.workspaces import get_scenario_store
+
+        return get_scenario_store().add_field_incident(slug, req, workspace_id)
+
+    def list_field_incident_reports(
+        self,
+        slug: str,
+        workspace_id: str,
+        review_status: str = "pending",
+    ) -> list[FieldIncidentRecord]:
         slug = _validate_slug(slug)
         from app.routers.workspaces import get_scenario_store
 
-        return get_scenario_store().add_field_incident(slug, req)
+        return get_scenario_store().list_field_incidents(
+            slug, workspace_id, review_status=review_status
+        )
+
+    def review_field_incident(
+        self,
+        slug: str,
+        report_id: str,
+        req: FieldIncidentReviewRequest,
+        workspace_id: str,
+        reviewer_subject: str,
+    ) -> FieldIncidentRecord | None:
+        slug = _validate_slug(slug)
+        from app.routers.workspaces import get_scenario_store
+
+        return get_scenario_store().review_field_incident(
+            slug,
+            workspace_id,
+            report_id,
+            req.review_status,
+            reviewer_subject,
+        )
 
     def list_basin_registry(self) -> list[BasinRegistryEntry]:
         return [
@@ -552,16 +1008,15 @@ class CatchmentEngine:
             ),
         ]
 
-    def get_incidents_geojson(self, slug: str) -> GeoJSONFeatureCollection:
+    def get_incidents_geojson(
+        self, slug: str, workspace_id: str = "default"
+    ) -> GeoJSONFeatureCollection:
         base_fc = self._base_incidents_geojson(slug)
-        try:
-            from app.routers.workspaces import get_scenario_store
+        from app.routers.workspaces import get_scenario_store
 
-            reports = get_scenario_store().list_field_incidents(slug)
-        except Exception:
-            reports = []
-        if not reports:
-            return base_fc
+        reports = get_scenario_store().list_field_incidents(
+            slug, workspace_id, review_status="approved"
+        )
         extra_features = [
             {
                 "type": "Feature",
@@ -569,14 +1024,39 @@ class CatchmentEngine:
                 "properties": {
                     "id": r.id,
                     "location": r.location,
-                    "date": r.reported_at_utc[:10],
+                    "reported_at_utc": r.reported_at_utc,
+                    "observed_at_utc": (
+                        r.observed_at_utc.isoformat() if r.observed_at_utc else None
+                    ),
                     "source": f"Field Report ({r.driver_tag}, ~{r.observed_depth_cm} cm)",
+                    "source_type": r.source_type,
+                    "source_reference": r.source_reference,
+                    "consent_to_calibration": r.consent_to_calibration,
                     "note": r.reporter_note,
                 },
             }
             for r in reports
+            if self._is_inside_catchment(slug, r.lng, r.lat)
         ]
-        return GeoJSONFeatureCollection(features=[*extra_features, *base_fc.features])
+        return GeoJSONFeatureCollection(
+            features=[*extra_features, *self._clip_incident_features(slug, base_fc.features)]
+        )
+
+    def _clip_incident_features(self, slug: str, features: list[dict]) -> list[dict]:
+        if self._get_boundary_geometries(slug) is None:
+            return features
+        clipped = []
+        for feature in features:
+            geometry = (feature or {}).get("geometry") or {}
+            coordinates = geometry.get("coordinates") or []
+            if geometry.get("type") == "Point" and len(coordinates) >= 2:
+                try:
+                    lng, lat = float(coordinates[0]), float(coordinates[1])
+                except (TypeError, ValueError):
+                    continue
+                if self._is_inside_catchment(slug, lng, lat):
+                    clipped.append(feature)
+        return clipped
 
     def _base_incidents_geojson(self, slug: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)
@@ -599,22 +1079,35 @@ class CatchmentEngine:
                     for idx, row in enumerate(reader, start=1):
                         try:
                             lat = float(row.get("lat") or row.get("latitude") or "")
-                            lon = float(row.get("lon") or row.get("lng") or row.get("longitude") or "")
+                            lon = float(
+                                row.get("lon")
+                                or row.get("lng")
+                                or row.get("longitude")
+                                or ""
+                            )
                         except ValueError:
                             continue
-                        features.append({
-                            "type": "Feature",
-                            "geometry": {"type": "Point", "coordinates": [lon, lat]},
-                            "properties": {
-                                "id": f"INC-{idx:02d}",
-                                "name": row.get("name") or f"Incident {idx}",
-                                "source": row.get("source") or "Historical Waterlogging Record",
-                            },
-                        })
+                        features.append(
+                            {
+                                "type": "Feature",
+                                "geometry": {
+                                    "type": "Point",
+                                    "coordinates": [lon, lat],
+                                },
+                                "properties": {
+                                    "id": f"INC-{idx:02d}",
+                                    "name": row.get("name") or f"Incident {idx}",
+                                    "source": row.get("source")
+                                    or "Historical Waterlogging Record",
+                                },
+                            }
+                        )
                 return GeoJSONFeatureCollection(features=features)
         return GeoJSONFeatureCollection(features=[])
 
-    def _centroid_anchors(self, slug: str, layer: str, name_key: str, default_name: str, extra_fn=None) -> list[dict]:
+    def _centroid_anchors(
+        self, slug: str, layer: str, name_key: str, default_name: str, extra_fn=None
+    ) -> list[dict]:
         out: list[dict] = []
         for f in self._read_geojson_file(slug, layer).features:
             props = f.get("properties", {}) or {}
@@ -626,36 +1119,64 @@ class CatchmentEngine:
         return out
 
     def _load_anchors(self, slug: str) -> tuple[list[dict], list[dict], list[dict]]:
-        if slug not in self._drain_anchors_cache:
+        drain_signature = _file_signature([self.data_dir / f"{slug}_drains.geojson"])
+        cached_drains = self._drain_anchors_cache.get(slug)
+        if not cached_drains or cached_drains[0] != drain_signature:
             dpts: list[dict] = []
             for f in self.get_drains_geojson(slug).features:
                 props = f.get("properties", {}) or {}
                 raw_name = props.get("name")
                 wtype = str(props.get("waterway") or "drain").title()
-                name = str(raw_name).strip() if raw_name and str(raw_name).lower() != "none" else f"Mapped {wtype} (OSM)"
+                name = (
+                    str(raw_name).strip()
+                    if raw_name and str(raw_name).lower() != "none"
+                    else f"Mapped {wtype} (OSM)"
+                )
                 pts = list(_iter_coords(f.get("geometry", {})))
                 for x, y in pts[:: max(1, len(pts) // 8)]:
-                    dpts.append({"coord": [round(float(x), 6), round(float(y), 6)], "name": name})
-            self._drain_anchors_cache[slug] = dpts
-        if slug not in self._park_anchors_cache:
-            self._park_anchors_cache[slug] = self._centroid_anchors(
-                slug, "parks", "park_name", "Public Park", lambda p: {"area_sqm": float(p.get("park_area_sqm") or 0.0)}
+                    dpts.append(
+                        {
+                            "coord": [round(float(x), 6), round(float(y), 6)],
+                            "name": name,
+                        }
+                    )
+            self._drain_anchors_cache[slug] = (drain_signature, dpts)
+        park_signature = _file_signature([self.data_dir / f"{slug}_parks.geojson"])
+        cached_parks = self._park_anchors_cache.get(slug)
+        if not cached_parks or cached_parks[0] != park_signature:
+            parks = self._centroid_anchors(
+                slug,
+                "parks",
+                "park_name",
+                "Public Park",
+                lambda p: {"area_sqm": float(p.get("park_area_sqm") or 0.0)},
             )
-        if slug not in self._underpass_anchors_cache:
-            self._underpass_anchors_cache[slug] = self._centroid_anchors(slug, "underpasses", "name", "Road Underpass Dip")
-        return self._drain_anchors_cache[slug], self._park_anchors_cache[slug], self._underpass_anchors_cache[slug]
+            self._park_anchors_cache[slug] = (park_signature, parks)
+        underpass_signature = _file_signature([self.data_dir / f"{slug}_underpasses.geojson"])
+        cached_underpasses = self._underpass_anchors_cache.get(slug)
+        if not cached_underpasses or cached_underpasses[0] != underpass_signature:
+            underpasses = self._centroid_anchors(
+                slug, "underpasses", "name", "Road Underpass Dip"
+            )
+            self._underpass_anchors_cache[slug] = (underpass_signature, underpasses)
+        return (
+            self._drain_anchors_cache[slug][1],
+            self._park_anchors_cache[slug][1],
+            self._underpass_anchors_cache[slug][1],
+        )
 
     def _load_catchment(self, slug: str) -> pd.DataFrame:
         slug = _validate_slug(slug)
-        if slug in self._cache:
-            return self._cache[slug]
-
         parquet_path = self.data_dir / f"{slug}_h3_scores.parquet"
         if not parquet_path.exists():
             raise FileNotFoundError(
                 f"Dataset '{parquet_path.name}' not found in '{self.data_dir}'. "
                 "Run `packages/gis-pipeline/scripts/barapullah_pipeline.py` to generate real telemetry."
             )
+        signature = _file_signature([parquet_path])
+        cached = self._cache.get(slug)
+        if cached and cached[0] == signature:
+            return cached[1]
 
         con = duckdb.connect()
         try:
@@ -681,32 +1202,52 @@ class CatchmentEngine:
             con.close()
 
         df["twi_n"] = _minmax(df["twi_p90"])
-        df["trap_n"] = (0.5 * _minmax(df["sink_max_m"]) + 0.5 * df["underpass_trap"].astype(float)).clip(0, 1)
+        df["trap_n"] = (
+            0.5 * _minmax(df["sink_max_m"]) + 0.5 * df["underpass_trap"].astype(float)
+        ).clip(0, 1)
         df["drain_def_n"] = _minmax(df["nearest_drain_m"])
         df["exposure_n"] = _minmax(df["arterial_road_m"])
         df["nbs_feas_n"] = (1.0 - _minmax(df["nearest_park_m"])).clip(0, 1)
         base_runoff = (df["impervious_pct"] / 100.0).clip(0.0, 1.0)
         base_storm = _rainfall_to_scalar(60.0)
         df["base_wsi"] = (
-            0.25 * df["twi_n"] + 0.20 * df["trap_n"] + 0.20 * base_runoff + 0.20 * df["drain_def_n"] + 0.15 * base_storm
-        ).clip(0.0, 1.0).round(3)
-        df["impact_n"] = (0.55 * df["exposure_n"] + 0.25 * df["nbs_feas_n"] + 0.20 * 0.5).clip(0.0, 1.0)
-        df["base_ips"] = np.sqrt(df["base_wsi"] * df["impact_n"]).clip(0.0, 1.0).round(3)
+            (
+                0.25 * df["twi_n"]
+                + 0.20 * df["trap_n"]
+                + 0.20 * base_runoff
+                + 0.20 * df["drain_def_n"]
+                + 0.15 * base_storm
+            )
+            .clip(0.0, 1.0)
+            .round(3)
+        )
+        df["impact_n"] = (
+            0.55 * df["exposure_n"] + 0.25 * df["nbs_feas_n"] + 0.20 * 0.5
+        ).clip(0.0, 1.0)
+        df["base_ips"] = (
+            np.sqrt(df["base_wsi"] * df["impact_n"]).clip(0.0, 1.0).round(3)
+        )
 
-        self._cache[slug] = df
+        self._cache[slug] = (signature, df)
         return df
 
     def _load_zones(self, slug: str) -> list[dict]:
         slug = _validate_slug(slug)
-        if slug in self._zones_cache:
-            return self._zones_cache[slug]
-
         zones_path = self.data_dir / f"{slug}_waterlogging_zones.geojson"
         if not zones_path.exists():
             raise FileNotFoundError(
                 f"Organic waterlogging layer '{zones_path.name}' not found. "
                 "Re-run `uv run python scripts/barapullah_pipeline.py --config configs/barapullah.json`."
             )
+        signature = _file_signature([
+            zones_path,
+            self.data_dir / f"{slug}_drains.geojson",
+            self.data_dir / f"{slug}_parks.geojson",
+            self.data_dir / f"{slug}_underpasses.geojson",
+        ])
+        cached = self._zones_cache.get(slug)
+        if cached and cached[0] == signature:
+            return cached[1]
         raw = json.loads(zones_path.read_text(encoding="utf-8"))
         feats = raw.get("features", [])
         drain_anchors, park_anchors, up_anchors = self._load_anchors(slug)
@@ -718,8 +1259,12 @@ class CatchmentEngine:
             p["_centroid"] = centroid
 
             nearest_drain = _nearest_anchor(centroid, drain_anchors)
-            p["_nearest_drain_coord"] = nearest_drain["coord"] if nearest_drain else None
-            p["_nearest_drain_name"] = nearest_drain["name"] if nearest_drain else "Mapped Trunk Drain (OSM)"
+            p["_nearest_drain_coord"] = (
+                nearest_drain["coord"] if nearest_drain else None
+            )
+            p["_nearest_drain_name"] = (
+                nearest_drain["name"] if nearest_drain else "Mapped Trunk Drain (OSM)"
+            )
 
             nearest_park = _nearest_anchor(centroid, park_anchors)
             p["_nearest_park_coord"] = nearest_park["coord"] if nearest_park else None
@@ -728,19 +1273,24 @@ class CatchmentEngine:
             for up in up_anchors:
                 dist = _haversine_m(centroid, up["coord"])
                 if dist <= 450.0:
-                    nearby_ups.append({
-                        "name": up["name"],
-                        "coord": up["coord"],
-                        "dist_m": round(dist, 0),
-                    })
+                    nearby_ups.append(
+                        {
+                            "name": up["name"],
+                            "coord": up["coord"],
+                            "dist_m": round(dist, 0),
+                        }
+                    )
             nearby_ups.sort(key=lambda x: x["dist_m"])
             p["_nearby_underpasses"] = nearby_ups[:4]
 
-        self._zones_cache[slug] = feats
+        self._zones_cache[slug] = (signature, feats)
         return feats
 
-    def simulate_zones(self, slug: str, req: SimulationRequest, workspace_id: str = "default") -> OrganicZonesResponse:
+    def simulate_zones(
+        self, slug: str, req: SimulationRequest, workspace_id: str = "default"
+    ) -> OrganicZonesResponse:
         feats = self._load_zones(slug)
+        feats = self._filter_zones_to_boundary(slug, feats)
         mm_hr, period = _resolve_rainfall(req)
         scenarios = self._get_scenarios(slug)
         proj = scenarios[str(int(req.projection_years))]
@@ -771,23 +1321,51 @@ class CatchmentEngine:
 
             base_runoff_n = min(1.0, max(0.0, orig_imp / 100.0))
             base_wsi = round(
-                min(1.0, max(0.0, 0.25 * twi_n + 0.20 * trap_n + 0.20 * base_runoff_n + 0.20 * drain_def_n + 0.15 * base_storm_scalar + band_offset)),
+                min(
+                    1.0,
+                    max(
+                        0.0,
+                        0.25 * twi_n
+                        + 0.20 * trap_n
+                        + 0.20 * base_runoff_n
+                        + 0.20 * drain_def_n
+                        + 0.15 * base_storm_scalar
+                        + band_offset,
+                    ),
+                ),
                 3,
             )
-            base_ips = round(min(1.0, max(0.0, float(math.sqrt(base_wsi * impact_n)))), 3)
+            base_ips = round(
+                min(1.0, max(0.0, float(math.sqrt(base_wsi * impact_n)))), 3
+            )
 
             apply_nbs = (target_set is None) or (zone_id in target_set)
             projected_imp = min(99.0, orig_imp + float(proj["imp_creep"]))
-            sim_imp = max(0.0, projected_imp - (req.nbs_impervious_reduction_pct if apply_nbs else 0.0))
+            sim_imp = max(
+                0.0,
+                projected_imp
+                - (req.nbs_impervious_reduction_pct if apply_nbs else 0.0),
+            )
             runoff_n = min(1.0, max(0.0, sim_imp / 100.0))
 
             drain_def_eff = min(1.0, drain_def_n * float(proj["drain_decay"]))
             park_area_sqm = float(p.get("park_area_sqm", 0.0))
             nearest_park_m = round(float(p.get("nearest_park_m", 999.0)), 1)
-            if apply_nbs and req.park_detention_enabled and nearest_park_m <= 350.0 and park_area_sqm >= 2500.0:
+            if (
+                apply_nbs
+                and req.park_detention_enabled
+                and nearest_park_m <= 350.0
+                and park_area_sqm >= 2500.0
+            ):
                 drain_def_eff = drain_def_eff * 0.72
 
-            static_wsi = 0.25 * twi_n + 0.20 * trap_n + 0.20 * runoff_n + 0.20 * drain_def_eff + band_offset
+            static_wsi = (
+                0.25 * twi_n
+                + 0.20 * trap_n
+                + 0.20 * runoff_n
+                + 0.20 * drain_def_eff
+                + band_offset
+            )
             sim_wsi = round(min(1.0, max(0.0, static_wsi + 0.15 * storm_scalar)), 3)
             sim_ips = round(min(1.0, max(0.0, float(math.sqrt(sim_wsi * impact_n)))), 3)
             wsi_delta = round(sim_wsi - base_wsi, 3)
@@ -795,7 +1373,11 @@ class CatchmentEngine:
             tier = _risk_tier(sim_wsi)
             rain_to_flood = _rain_to_flood_mm(static_wsi, rain_mult, threshold=0.52)
 
-            if sim_wsi < display_cutoff and not req.include_below_cutoff_zones and (target_set is None or zone_id not in target_set):
+            if (
+                sim_wsi < display_cutoff
+                and not req.include_below_cutoff_zones
+                and (target_set is None or zone_id not in target_set)
+            ):
                 tier_counts["Low"] += 1
                 continue
 
@@ -805,7 +1387,9 @@ class CatchmentEngine:
             wsi_deltas.append(wsi_delta)
 
             nearest_drain_m = round(float(p.get("nearest_drain_m", 0.0)), 1)
-            nearest_drain_name = str(p.get("_nearest_drain_name", "Mapped Trunk Drain (OSM)"))
+            nearest_drain_name = str(
+                p.get("_nearest_drain_name", "Mapped Trunk Drain (OSM)")
+            )
             sink_max_m = _clean_sink_m(p.get("sink_max_m", 0.0))
             underpass_trap = bool(p.get("underpass_trap", False))
             area_ha = float(p.get("area_ha", 0.5))
@@ -815,16 +1399,37 @@ class CatchmentEngine:
             area_sqm = area_ha * 10000.0
             runoff_volume_kl = round(runoff_c * (effective_mm / 1000.0) * area_sqm, 1)
             rational_valid = area_ha <= rational_max_ha
-            peak_flow_lps = round((runoff_volume_kl * 1000.0) / 3600.0, 1) if rational_valid else None
+            peak_flow_lps = (
+                round((runoff_volume_kl * 1000.0) / 3600.0, 1)
+                if rational_valid
+                else None
+            )
             rational_scope_note = (
                 f"Zone-scale Rational Method (area {area_ha:.2f} ha <= {rational_max_ha:.0f} ha cap)"
                 if rational_valid
                 else f"Zone area ({area_ha:.1f} ha) exceeds Rational Method small-catchment limit (>{rational_max_ha:.0f} ha); peak flow suppressed."
             )
-            est_ponding_cm = int(round(min(115.0, max(8.0, (effective_mm * 0.42 * sim_wsi) + (18.0 if underpass_trap else 0.0)))))
+            est_ponding_cm = round(
+                    min(
+                        115.0,
+                        max(
+                            8.0,
+                            (effective_mm * 0.42 * sim_wsi)
+                            + (18.0 if underpass_trap else 0.0),
+                        ),
+                    )
+                )
 
-            park_capacity_kl = round(0.15 * park_area_sqm * 0.30, 1) if park_area_sqm >= 2500.0 else 0.0
-            park_offset_pct = int(round(min(100.0, (100.0 * park_capacity_kl / runoff_volume_kl)))) if runoff_volume_kl > 0 else 0
+            park_capacity_kl = (
+                round(0.15 * park_area_sqm * 0.30, 1)
+                if park_area_sqm >= 2500.0
+                else 0.0
+            )
+            park_offset_pct = (
+                round(min(100.0, (100.0 * park_capacity_kl / runoff_volume_kl)))
+                if runoff_volume_kl > 0
+                else 0
+            )
 
             headline, diag_summary, drivers, actions = _build_diagnosis(
                 twi_n=twi_n,
@@ -843,48 +1448,52 @@ class CatchmentEngine:
             )
 
             centroid = p.get("_centroid", [77.232, 28.562])
-            out_features.append({
-                "type": "Feature",
-                "geometry": f["geometry"],
-                "properties": {
-                    "zone_id": zone_id,
-                    "contour_band": str(p.get("contour_band", "Moderate")),
-                    "area_ha": area_ha,
-                    "wsi_score": sim_wsi,
-                    "ips_score": sim_ips,
-                    "risk_tier": tier,
-                    "twi_p90": round(float(p.get("twi_p90", 0.0)), 2),
-                    "sink_max_m": sink_max_m,
-                    "impervious_pct": round(sim_imp, 1),
-                    "nearest_drain_m": nearest_drain_m,
-                    "nearest_drain_name": nearest_drain_name,
-                    "underpass_trap": underpass_trap,
-                    "arterial_road_m": round(float(p.get("arterial_road_m", 0.0)), 1),
-                    "park_name": park_name,
-                    "park_area_sqm": park_area_sqm,
-                    "nearest_park_m": nearest_park_m,
-                    "wsi_delta": wsi_delta,
-                    "ips_delta": ips_delta,
-                    "centroid_lng": centroid[0],
-                    "centroid_lat": centroid[1],
-                    "bbox": p.get("_bbox", [77.232, 28.562, 77.232, 28.562]),
-                    "nearest_drain_coord": p.get("_nearest_drain_coord"),
-                    "nearest_park_coord": p.get("_nearest_park_coord"),
-                    "nearby_underpasses": p.get("_nearby_underpasses", []),
-                    "runoff_volume_kl": runoff_volume_kl,
-                    "peak_flow_lps": peak_flow_lps,
-                    "rational_method_valid": rational_valid,
-                    "rational_scope_note": rational_scope_note,
-                    "est_ponding_cm": est_ponding_cm,
-                    "rain_to_flood_mm": rain_to_flood,
-                    "park_capacity_kl": park_capacity_kl,
-                    "park_offset_pct": park_offset_pct,
-                    "diagnosis_headline": headline,
-                    "diagnosis_summary": diag_summary,
-                    "drivers": drivers,
-                    "recommended_actions": actions,
-                },
-            })
+            out_features.append(
+                {
+                    "type": "Feature",
+                    "geometry": f["geometry"],
+                    "properties": {
+                        "zone_id": zone_id,
+                        "contour_band": str(p.get("contour_band", "Moderate")),
+                        "area_ha": area_ha,
+                        "wsi_score": sim_wsi,
+                        "ips_score": sim_ips,
+                        "risk_tier": tier,
+                        "twi_p90": round(float(p.get("twi_p90", 0.0)), 2),
+                        "sink_max_m": sink_max_m,
+                        "impervious_pct": round(sim_imp, 1),
+                        "nearest_drain_m": nearest_drain_m,
+                        "nearest_drain_name": nearest_drain_name,
+                        "underpass_trap": underpass_trap,
+                        "arterial_road_m": round(
+                            float(p.get("arterial_road_m", 0.0)), 1
+                        ),
+                        "park_name": park_name,
+                        "park_area_sqm": park_area_sqm,
+                        "nearest_park_m": nearest_park_m,
+                        "wsi_delta": wsi_delta,
+                        "ips_delta": ips_delta,
+                        "centroid_lng": centroid[0],
+                        "centroid_lat": centroid[1],
+                        "bbox": p.get("_bbox", [77.232, 28.562, 77.232, 28.562]),
+                        "nearest_drain_coord": p.get("_nearest_drain_coord"),
+                        "nearest_park_coord": p.get("_nearest_park_coord"),
+                        "nearby_underpasses": p.get("_nearby_underpasses", []),
+                        "runoff_volume_kl": runoff_volume_kl,
+                        "peak_flow_lps": peak_flow_lps,
+                        "rational_method_valid": rational_valid,
+                        "rational_scope_note": rational_scope_note,
+                        "est_ponding_cm": est_ponding_cm,
+                        "rain_to_flood_mm": rain_to_flood,
+                        "park_capacity_kl": park_capacity_kl,
+                        "park_offset_pct": park_offset_pct,
+                        "diagnosis_headline": headline,
+                        "diagnosis_summary": diag_summary,
+                        "drivers": drivers,
+                        "recommended_actions": actions,
+                    },
+                }
+            )
 
         order = {"Low": 0, "Moderate": 1, "High": 2, "Critical": 3}
         out_features.sort(key=lambda x: order.get(x["properties"]["risk_tier"], 0))
@@ -905,12 +1514,17 @@ class CatchmentEngine:
             projection_years=req.projection_years,
             nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
             park_detention_enabled=req.park_detention_enabled,
+            data_attribution=self._get_data_attribution(slug),
         )
-        return OrganicZonesResponse(summary=summary, zones_geojson=GeoJSONFeatureCollection(features=out_features))
+        return OrganicZonesResponse(
+            summary=summary,
+            zones_geojson=GeoJSONFeatureCollection(features=out_features),
+        )
 
-    def screen_sites(self, slug: str, req: ScreenRequest, workspace_id: str = "default") -> PortfolioScreenResponse:
+    def screen_sites(
+        self, slug: str, req: ScreenRequest, workspace_id: str = "default"
+    ) -> PortfolioScreenResponse:
         slug = _validate_slug(slug)
-        min_lon, min_lat, max_lon, max_lat = self._get_bbox(slug)
         sim = self.simulate_zones(
             slug,
             SimulationRequest(
@@ -923,6 +1537,7 @@ class CatchmentEngine:
             workspace_id=workspace_id,
         )
         zone_feats = sim.zones_geojson.features
+        has_configured_polygon = self._get_boundary_geometries(slug) is not None
         drain_anchors, park_anchors, _ = self._load_anchors(slug)
 
         results: list[ScreenedSiteResult] = []
@@ -930,8 +1545,7 @@ class CatchmentEngine:
         in_catchment_scores: list[int] = []
 
         for site in req.sites:
-            in_bbox = (min_lon <= site.lng <= max_lon) and (min_lat <= site.lat <= max_lat)
-            if not in_bbox:
+            if not self._is_inside_catchment(slug, site.lng, site.lat):
                 results.append(
                     ScreenedSiteResult(
                         name=site.name,
@@ -939,11 +1553,16 @@ class CatchmentEngine:
                         lng=site.lng,
                         in_catchment=False,
                         match_type="outside_catchment",
+                        assessment_note="Outside the active pilot boundary; no within-catchment risk estimate is provided.",
                         screening_score_100=0,
                         risk_tier="Low",
                         est_ponding_cm=0,
                         top_driver="Outside Pilot Area",
-                        diagnosis_headline="Coordinates fall outside Barapullah sub-catchment boundary",
+                        diagnosis_headline=(
+                            "Coordinates fall outside the configured Barapullah pilot boundary"
+                            if has_configured_polygon
+                            else "Coordinates fall outside the exploratory Barapullah pilot bounding box"
+                        ),
                     )
                 )
                 continue
@@ -952,10 +1571,13 @@ class CatchmentEngine:
             hit_feat = None
             for f in reversed(zone_feats):
                 bb = f["properties"]["bbox"]
-                if bb[0] <= site.lng <= bb[2] and bb[1] <= site.lat <= bb[3]:
-                    if _point_in_geom(site.lng, site.lat, f["geometry"]):
-                        hit_feat = f
-                        break
+                if (
+                    bb[0] <= site.lng <= bb[2]
+                    and bb[1] <= site.lat <= bb[3]
+                    and _point_in_geom(site.lng, site.lat, f["geometry"])
+                ):
+                    hit_feat = f
+                    break
 
             match_type = "inside_zone"
             # 2. Fallback: nearest screening pocket within 220m
@@ -963,7 +1585,10 @@ class CatchmentEngine:
                 best_dist = float("inf")
                 best_f = None
                 for f in zone_feats:
-                    c = [f["properties"]["centroid_lng"], f["properties"]["centroid_lat"]]
+                    c = [
+                        f["properties"]["centroid_lng"],
+                        f["properties"]["centroid_lat"],
+                    ]
                     d = _haversine_m([site.lng, site.lat], c)
                     if d < best_dist:
                         best_dist = d
@@ -975,11 +1600,13 @@ class CatchmentEngine:
             if hit_feat is not None:
                 p = hit_feat["properties"]
                 scale = 1.0 if match_type == "inside_zone" else 0.85
-                score_100 = int(round(min(100.0, max(0.0, p["wsi_score"] * 100.0 * scale))))
+                score_100 = round(min(100.0, max(0.0, p["wsi_score"] * 100.0 * scale)))
                 tier = _risk_tier(score_100 / 100.0)
                 counts[tier] += 1
                 in_catchment_scores.append(score_100)
-                top_drv = p["drivers"][0]["label"] if p.get("drivers") else "Surface Runoff"
+                top_drv = (
+                    p["drivers"][0]["label"] if p.get("drivers") else "Surface Runoff"
+                )
                 results.append(
                     ScreenedSiteResult(
                         name=site.name,
@@ -988,9 +1615,14 @@ class CatchmentEngine:
                         in_catchment=True,
                         matched_zone_id=p["zone_id"],
                         match_type=match_type,
+                        assessment_note=(
+                            "Directly matched to a modeled waterlogging zone. This is a scenario screening score, not a site-specific probability."
+                            if match_type == "inside_zone"
+                            else "No direct zone overlap; score is based on the nearest modeled zone within 220 m and scaled down. This is a proxy, not a site-specific probability."
+                        ),
                         screening_score_100=score_100,
                         risk_tier=tier,
-                        est_ponding_cm=int(round(p["est_ponding_cm"] * scale)),
+                        est_ponding_cm=round(p["est_ponding_cm"] * scale),
                         rain_to_flood_mm=p.get("rain_to_flood_mm"),
                         impervious_pct=p["impervious_pct"],
                         nearest_drain_name=p["nearest_drain_name"],
@@ -1005,8 +1637,16 @@ class CatchmentEngine:
                 # Inside Barapullah catchment but outside all >=0.38 pooling pockets
                 nd = _nearest_anchor([site.lng, site.lat], drain_anchors)
                 npark = _nearest_anchor([site.lng, site.lat], park_anchors)
-                d_drain = round(_haversine_m([site.lng, site.lat], nd["coord"]), 1) if nd else None
-                d_park = round(_haversine_m([site.lng, site.lat], npark["coord"]), 1) if npark else None
+                d_drain = (
+                    round(_haversine_m([site.lng, site.lat], nd["coord"]), 1)
+                    if nd
+                    else None
+                )
+                d_park = (
+                    round(_haversine_m([site.lng, site.lat], npark["coord"]), 1)
+                    if npark
+                    else None
+                )
                 counts["Low"] += 1
                 in_catchment_scores.append(22)
                 results.append(
@@ -1017,11 +1657,14 @@ class CatchmentEngine:
                         in_catchment=True,
                         matched_zone_id=None,
                         match_type="outside_zones",
+                        assessment_note="Inside the pilot boundary but outside mapped pooling zones; the low score is a model fallback, not evidence of no flood risk.",
                         screening_score_100=22,
                         risk_tier="Low",
                         est_ponding_cm=0,
                         rain_to_flood_mm=140.0,
-                        nearest_drain_name=nd["name"] if nd else "Mapped Trunk Drain (OSM)",
+                        nearest_drain_name=nd["name"]
+                        if nd
+                        else "Mapped Trunk Drain (OSM)",
                         nearest_drain_m=d_drain,
                         park_name=npark["name"] if npark else "None mapped",
                         nearest_park_m=d_park,
@@ -1032,37 +1675,73 @@ class CatchmentEngine:
 
         return PortfolioScreenResponse(
             catchment_slug=slug,
+            boundary_source=(
+                "configured_polygon" if has_configured_polygon else "exploratory_bbox"
+            ),
+            assessment_note=(
+                "Scenario-based susceptibility screening; scores are not calibrated probabilities."
+                + (
+                    " Site membership uses the configured catchment polygon."
+                    if has_configured_polygon
+                    else " Site membership uses the exploratory bounding box because no authoritative pilot polygon is configured."
+                )
+            ),
             total_sites=len(results),
             in_catchment_count=len(in_catchment_scores),
             critical_count=counts["Critical"],
             high_count=counts["High"],
             moderate_count=counts["Moderate"],
             low_count=counts["Low"],
-            mean_score_100=round(float(np.mean(in_catchment_scores)), 1) if in_catchment_scores else 0.0,
+            mean_score_100=round(float(np.mean(in_catchment_scores)), 1)
+            if in_catchment_scores
+            else 0.0,
             rainfall_mm_hr=req.rainfall_mm_hr,
             projection_years=req.projection_years,
+            data_attribution=sim.summary.data_attribution,
             sites=results,
         )
 
-    def simulate(self, slug: str, req: SimulationRequest, workspace_id: str = "default") -> CatchmentResponse:
-        base = self._load_catchment(slug)
+    def simulate(
+        self, slug: str, req: SimulationRequest, workspace_id: str = "default"
+    ) -> CatchmentResponse:
+        base = self._filter_cells_to_boundary(slug, self._load_catchment(slug))
         mm_hr, period = _resolve_rainfall(req)
         proj = self._get_scenarios(slug)[str(int(req.projection_years))]
         storm_scalar = _rainfall_to_scalar(mm_hr * float(proj["rain_mult"]))
 
-        mask = base["h3_id"].isin(req.target_h3_ids) if req.target_h3_ids else pd.Series(True, index=base.index)
+        mask = (
+            base["h3_id"].isin(req.target_h3_ids)
+            if req.target_h3_ids
+            else pd.Series(True, index=base.index)
+        )
         proj_imp = np.minimum(99.0, base["impervious_pct"] + float(proj["imp_creep"]))
-        sim_imp = np.where(mask, np.maximum(0.0, proj_imp - req.nbs_impervious_reduction_pct), proj_imp)
+        sim_imp = np.where(
+            mask, np.maximum(0.0, proj_imp - req.nbs_impervious_reduction_pct), proj_imp
+        )
         runoff_n = pd.Series(sim_imp / 100.0, index=base.index).clip(0.0, 1.0)
 
-        drain_def_eff = np.minimum(1.0, base["drain_def_n"].to_numpy(copy=True) * float(proj["drain_decay"]))
+        drain_def_eff = np.minimum(
+            1.0, base["drain_def_n"].to_numpy(copy=True) * float(proj["drain_decay"])
+        )
         if req.park_detention_enabled:
-            eligible_park = mask.to_numpy() & (base["nearest_park_m"].to_numpy() <= 350.0) & (base["park_area_sqm"].to_numpy() >= 2500.0)
+            eligible_park = (
+                mask.to_numpy()
+                & (base["nearest_park_m"].to_numpy() <= 350.0)
+                & (base["park_area_sqm"].to_numpy() >= 2500.0)
+            )
             drain_def_eff = np.where(eligible_park, drain_def_eff * 0.72, drain_def_eff)
 
         sim_wsi = (
-            0.25 * base["twi_n"] + 0.20 * base["trap_n"] + 0.20 * runoff_n + 0.20 * drain_def_eff + 0.15 * storm_scalar
-        ).clip(0.0, 1.0).round(3)
+            (
+                0.25 * base["twi_n"]
+                + 0.20 * base["trap_n"]
+                + 0.20 * runoff_n
+                + 0.20 * drain_def_eff
+                + 0.15 * storm_scalar
+            )
+            .clip(0.0, 1.0)
+            .round(3)
+        )
         sim_ips = np.sqrt(sim_wsi * base["impact_n"]).clip(0.0, 1.0).round(3)
 
         wsi_delta = (sim_wsi - base["base_wsi"]).round(3)
@@ -1070,7 +1749,14 @@ class CatchmentEngine:
 
         hexes: list[HexFeature] = []
         tier_counts = {"Critical": 0, "High": 0, "Moderate": 0, "Low": 0}
-        for row, sw, si, imp, wd, id_ in zip(base.itertuples(index=False), sim_wsi, sim_ips, sim_imp, wsi_delta, ips_delta):
+        for row, sw, si, imp, wd, id_ in zip(
+            base.itertuples(index=False),
+            sim_wsi,
+            sim_ips,
+            sim_imp,
+            wsi_delta,
+            ips_delta,
+        ):
             tier = _risk_tier(float(sw))
             tier_counts[tier] += 1
             hexes.append(
@@ -1109,15 +1795,77 @@ class CatchmentEngine:
             projection_years=req.projection_years,
             nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
             park_detention_enabled=req.park_detention_enabled,
+            data_attribution=self._get_data_attribution(slug),
         )
         return CatchmentResponse(summary=summary, hexes=hexes)
 
     def get_hex_profile(self, slug: str, h3_id: str) -> HexFeature:
-        resp = self.simulate(slug, SimulationRequest())
-        for h in resp.hexes:
-            if h.h3_id == h3_id:
-                return h
-        raise KeyError(f"Hexagon '{h3_id}' not found in catchment '{slug}'.")
+        base = self._filter_cells_to_boundary(slug, self._load_catchment(slug))
+        matches = base.loc[base["h3_id"] == h3_id]
+        if matches.empty:
+            raise KeyError(f"Hexagon '{h3_id}' not found in catchment '{slug}'.")
+
+        row = matches.iloc[0]
+        req = SimulationRequest()
+        mm_hr, _period = _resolve_rainfall(req)
+        proj = self._get_scenarios(slug)[str(int(req.projection_years))]
+        storm_scalar = _rainfall_to_scalar(mm_hr * float(proj["rain_mult"]))
+        targeted = not req.target_h3_ids or h3_id in req.target_h3_ids
+        projected_impervious = min(
+            99.0, float(row["impervious_pct"]) + float(proj["imp_creep"])
+        )
+        impervious = (
+            max(0.0, projected_impervious - req.nbs_impervious_reduction_pct)
+            if targeted
+            else projected_impervious
+        )
+        drain_deficit = min(
+            1.0, float(row["drain_def_n"]) * float(proj["drain_decay"])
+        )
+        if (
+            req.park_detention_enabled
+            and targeted
+            and float(row["nearest_park_m"]) <= 350.0
+            and float(row["park_area_sqm"]) >= 2500.0
+        ):
+            drain_deficit *= 0.72
+
+        wsi = round(
+            min(
+                1.0,
+                max(
+                    0.0,
+                    0.25 * float(row["twi_n"])
+                    + 0.20 * float(row["trap_n"])
+                    + 0.20 * min(1.0, max(0.0, impervious / 100.0))
+                    + 0.20 * drain_deficit
+                    + 0.15 * storm_scalar,
+                ),
+            ),
+            3,
+        )
+        ips = round(
+            min(1.0, max(0.0, float(np.sqrt(wsi * float(row["impact_n"]))))), 3
+        )
+        wsi_delta = round(wsi - float(row["base_wsi"]), 3)
+        ips_delta = round(ips - float(row["base_ips"]), 3)
+        return HexFeature(
+            h3_id=str(row["h3_id"]),
+            wsi_score=wsi,
+            ips_score=ips,
+            risk_tier=_risk_tier(wsi),
+            twi_p90=round(float(row["twi_p90"]), 2),
+            sink_max_m=_clean_sink_m(row["sink_max_m"]),
+            impervious_pct=round(impervious, 1),
+            nearest_drain_m=round(float(row["nearest_drain_m"]), 1),
+            underpass_trap=bool(row["underpass_trap"]),
+            arterial_road_m=round(float(row["arterial_road_m"]), 1),
+            park_name=str(row["park_name"]),
+            park_area_sqm=float(row["park_area_sqm"]),
+            nearest_park_m=round(float(row["nearest_park_m"]), 1),
+            wsi_delta=wsi_delta,
+            ips_delta=ips_delta,
+        )
 
     def _read_geojson_file(self, slug: str, suffix: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)
@@ -1141,10 +1889,19 @@ class CatchmentEngine:
 
     def get_flow_paths(self, slug: str) -> FlowPathsResponse:
         slug = _validate_slug(slug)
-        if hasattr(self, '_flow_paths_cache') and slug in self._flow_paths_cache:
-            return self._flow_paths_cache[slug]
         fp_path = self.data_dir / f"{slug}_flow_paths.geojson"
         road_path = self.data_dir / f"{slug}_road_flow.geojson"
+        flow_signature = _file_signature([
+            fp_path,
+            road_path,
+            self.data_dir / f"{slug}_waterlogging_zones.geojson",
+            self.data_dir / f"{slug}_drains.geojson",
+            self.data_dir / f"{slug}_parks.geojson",
+            self.data_dir / f"{slug}_underpasses.geojson",
+        ])
+        cached_flow = self._flow_paths_cache.get(slug)
+        if cached_flow and cached_flow[0] == flow_signature:
+            return cached_flow[1]
         paths: list[FlowPathItem] = []
 
         # 0. Load real DEM-oriented OSM road surface water flow if extracted
@@ -1163,8 +1920,13 @@ class CatchmentEngine:
                     FlowPathItem(
                         id=str(props.get("id") or f"RD-{idx:03d}"),
                         kind="road",
-                        intensity=float(min(1.0, max(0.3, props.get("intensity", 0.85)))),
-                        path=[[round(float(c[0]), 6), round(float(c[1]), 6)] for c in coords],
+                        intensity=float(
+                            min(1.0, max(0.3, props.get("intensity", 0.85)))
+                        ),
+                        path=[
+                            [round(float(c[0]), 6), round(float(c[1]), 6)]
+                            for c in coords
+                        ],
                         timestamps=[float(t) for t in ts],
                     )
                 )
@@ -1185,15 +1947,21 @@ class CatchmentEngine:
                     FlowPathItem(
                         id=str(props.get("id") or f"FP-{idx:03d}"),
                         kind="drain" if props.get("kind") == "drain" else "overland",
-                        intensity=float(min(1.0, max(0.2, props.get("intensity", 0.7)))),
-                        path=[[round(float(c[0]), 6), round(float(c[1]), 6)] for c in coords],
+                        intensity=float(
+                            min(1.0, max(0.2, props.get("intensity", 0.7)))
+                        ),
+                        path=[
+                            [round(float(c[0]), 6), round(float(c[1]), 6)]
+                            for c in coords
+                        ],
                         timestamps=[float(t) for t in ts],
                     )
                 )
             if paths:
-                resp = FlowPathsResponse(catchment_slug=slug, source="dem_d8", paths=paths)
-                if hasattr(self, '_flow_paths_cache'):
-                    self._flow_paths_cache[slug] = resp
+                resp = FlowPathsResponse(
+                    catchment_slug=slug, source="dem_d8", paths=paths
+                )
+                self._flow_paths_cache[slug] = (flow_signature, resp)
                 return resp
 
         # 2. Instant fallback: synthesize downhill flow paths from zone perimeters -> centroids -> nearest drains + drain channels
@@ -1208,14 +1976,23 @@ class CatchmentEngine:
             dx = max(0.0012, (bb[2] - bb[0]) * 0.75)
             dy = max(0.0012, (bb[3] - bb[1]) * 0.75)
             # Two converging uphill tributaries flowing into the pooling pocket
-            for branch, (ox, oy) in enumerate(((-dx, dy), (dx * 0.8, dy * 0.9)), start=1):
+            for branch, (ox, oy) in enumerate(
+                ((-dx, dy), (dx * 0.8, dy * 0.9)), start=1
+            ):
                 start = [round(cx + ox, 6), round(cy + oy, 6)]
                 mid = [round(cx + ox * 0.45, 6), round(cy + oy * 0.52, 6)]
                 pts = [start, mid, [round(cx, 6), round(cy, 6)]]
                 drain_pt = p.get("_nearest_drain_coord")
                 if drain_pt and branch == 1:
-                    pts.append([round((cx + drain_pt[0]) / 2.0, 6), round((cy + drain_pt[1]) / 2.0, 6)])
-                    pts.append([round(float(drain_pt[0]), 6), round(float(drain_pt[1]), 6)])
+                    pts.append(
+                        [
+                            round((cx + drain_pt[0]) / 2.0, 6),
+                            round((cy + drain_pt[1]) / 2.0, 6),
+                        ]
+                    )
+                    pts.append(
+                        [round(float(drain_pt[0]), 6), round(float(drain_pt[1]), 6)]
+                    )
                 offset = float((idx * 13 + branch * 29) % 40)
                 n = len(pts)
                 ts = [round(offset + (60.0 * i / (n - 1)), 2) for i in range(n)]
@@ -1223,7 +2000,9 @@ class CatchmentEngine:
                     FlowPathItem(
                         id=f"OV-{idx:03d}-{branch}",
                         kind="overland",
-                        intensity=round(float(min(1.0, max(0.35, float(p.get("twi_n", 0.6))))), 3),
+                        intensity=round(
+                            float(min(1.0, max(0.35, float(p.get("twi_n", 0.6))))), 3
+                        ),
                         path=pts,
                         timestamps=ts,
                     )
@@ -1234,7 +2013,11 @@ class CatchmentEngine:
         for didx, df in enumerate(drains_fc.features[:140], start=1):
             geom = df.get("geometry", {})
             gtype = geom.get("type")
-            lines = [geom.get("coordinates", [])] if gtype == "LineString" else (geom.get("coordinates", []) if gtype == "MultiLineString" else [])
+            lines = (
+                [geom.get("coordinates", [])]
+                if gtype == "LineString"
+                else (geom.get("coordinates", []) if gtype == "MultiLineString" else [])
+            )
             for lidx, line in enumerate(lines):
                 if len(line) < 2:
                     continue
@@ -1250,20 +2033,35 @@ class CatchmentEngine:
                         id=f"DR-{didx:03d}-{lidx}",
                         kind="drain",
                         intensity=0.95,
-                        path=[[round(float(pt[0]), 6), round(float(pt[1]), 6)] for pt in sampled],
+                        path=[
+                            [round(float(pt[0]), 6), round(float(pt[1]), 6)]
+                            for pt in sampled
+                        ],
                         timestamps=ts,
                     )
                 )
 
-        resp = FlowPathsResponse(catchment_slug=slug, source="topology_synthesized", paths=paths)
-        if hasattr(self, '_flow_paths_cache'):
-            self._flow_paths_cache[slug] = resp
+        resp = FlowPathsResponse(
+            catchment_slug=slug, source="topology_synthesized", paths=paths
+        )
+        self._flow_paths_cache[slug] = (flow_signature, resp)
         return resp
 
-    def get_terrain_patch(self, slug: str, zone_id: str, grid_size: int = 48) -> TerrainPatchResponse:
+    def get_terrain_patch(
+        self, slug: str, zone_id: str, grid_size: int = 48
+    ) -> TerrainPatchResponse:
         slug = _validate_slug(slug)
-        sim = self.simulate_zones(slug, SimulationRequest(rainfall_mm_hr=60.0, projection_years=0))
-        target = next((f["properties"] for f in sim.zones_geojson.features if f["properties"]["zone_id"] == zone_id), None)
+        sim = self.simulate_zones(
+            slug, SimulationRequest(rainfall_mm_hr=60.0, projection_years=0)
+        )
+        target = next(
+            (
+                f["properties"]
+                for f in sim.zones_geojson.features
+                if f["properties"]["zone_id"] == zone_id
+            ),
+            None,
+        )
         if target is None:
             raise KeyError(f"Zone '{zone_id}' not found in catchment '{slug}'.")
 
@@ -1279,8 +2077,8 @@ class CatchmentEngine:
         def to_rc(lng: float, lat: float) -> tuple[int, int] | None:
             if not (min_lng <= lng <= max_lng and min_lat <= lat <= max_lat):
                 return None
-            c = int(round((lng - min_lng) / (max_lng - min_lng) * (n - 1)))
-            r = int(round((max_lat - lat) / (max_lat - min_lat) * (n - 1)))
+            c = round((lng - min_lng) / (max_lng - min_lng) * (n - 1))
+            r = round((max_lat - lat) / (max_lat - min_lat) * (n - 1))
             return (max(0, min(n - 1, r)), max(0, min(n - 1, c)))
 
         sink_m = max(0.35, float(target.get("sink_max_m", 0.7)))
@@ -1291,48 +2089,97 @@ class CatchmentEngine:
         elev_grid: np.ndarray | None = None
         imp_grid: np.ndarray | None = None
         dem_source = "Parameterized Basin (Offline Fallback)"
+        impervious_source = "Zone-derived imperviousness fallback"
         raw_dir = self.data_dir.parent / "raw"
         cfg = self._load_config(slug)
 
-        # 1a. Prefer local Copernicus/FABDEM 30m GeoTIFF + ESA WorldCover 10m GeoTIFF if present
+        # 1a. Prefer local Copernicus/FABDEM 30m GeoTIFF + ESA WorldCover 10m GeoTIFF if present.
         try:
             import rasterio
             from rasterio.enums import Resampling
-            from rasterio.windows import from_bounds
+        except ImportError:
+            rasterio = None
 
+        if rasterio is not None:
             dem_candidates = [
-                raw_dir / cfg.get("rasters", {}).get("dem_filename", "copernicus_barapullah.tif"),
-                raw_dir / cfg.get("rasters", {}).get("dem_fallback_filename", "fabdem_barapullah.tif"),
+                raw_dir
+                / cfg.get("rasters", {}).get(
+                    "dem_filename", "copernicus_barapullah.tif"
+                ),
+                raw_dir
+                / cfg.get("rasters", {}).get(
+                    "dem_fallback_filename", "fabdem_barapullah.tif"
+                ),
             ]
             dem_path = next((p for p in dem_candidates if p.exists()), None)
             if dem_path is not None:
-                with rasterio.open(dem_path) as src:
-                    win = from_bounds(min_lng, min_lat, max_lng, max_lat, transform=src.transform)
-                    arr = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.bilinear).astype(np.float64)
-                    if np.isfinite(arr).all() and (arr.max() - arr.min()) > 0.05:
-                        elev_grid = arr
-                        dem_source = f"Copernicus 30m DEM ({dem_path.name})"
+                try:
+                    with rasterio.open(dem_path) as src:
+                        win = _raster_window_for_wgs84(
+                            src, (min_lng, min_lat, max_lng, max_lat)
+                        )
+                        arr = src.read(
+                            1,
+                            window=win,
+                            out_shape=(n, n),
+                            resampling=Resampling.bilinear,
+                        ).astype(np.float64)
+                        if np.isfinite(arr).all() and (arr.max() - arr.min()) > 0.05:
+                            elev_grid = arr
+                            dem_name = dem_path.name.lower()
+                            if "fabdem" in dem_name:
+                                dem_label = "FABDEM v1-2"
+                            elif "copernicus" in dem_name:
+                                dem_label = "Copernicus GLO-30"
+                            else:
+                                dem_label = "Local DEM raster"
+                            dem_source = f"{dem_label} ({dem_path.name})"
+                except Exception as exc:  # noqa: BLE001 - corrupt/unreadable DEMs use the next DEM source.
+                    # Preserve the WorldCover attempt even if the DEM cannot be read.
+                    logger.warning(
+                        "Terrain DEM raster %s could not be read (%s); trying fallback sources.",
+                        dem_path.name,
+                        type(exc).__name__,
+                    )
 
             wc_candidates = [
-                raw_dir / cfg.get("rasters", {}).get("worldcover_filename", "worldcover_barapullah.tif"),
+                raw_dir
+                / cfg.get("rasters", {}).get(
+                    "worldcover_filename", "worldcover_barapullah.tif"
+                ),
                 raw_dir / "esa_worldcover_barapullah.tif",
             ]
             wc_path = next((p for p in wc_candidates if p.exists()), None)
             if wc_path is not None:
-                with rasterio.open(wc_path) as src:
-                    win = from_bounds(min_lng, min_lat, max_lng, max_lat, transform=src.transform)
-                    wc = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.nearest)
-                    mapped = np.full((n, n), 0.16, dtype=np.float64)
-                    mapped[wc == 50] = 0.92
-                    mapped[wc == 60] = 0.55
-                    mapped[wc == 80] = 0.95
-                    imp_grid = mapped
-        except Exception:
-            pass
+                try:
+                    with rasterio.open(wc_path) as src:
+                        win = _raster_window_for_wgs84(
+                            src, (min_lng, min_lat, max_lng, max_lat)
+                        )
+                        wc = src.read(
+                            1,
+                            window=win,
+                            out_shape=(n, n),
+                            resampling=Resampling.nearest,
+                        )
+                        mapped = np.full((n, n), 0.16, dtype=np.float64)
+                        mapped[wc == 50] = 0.92
+                        mapped[wc == 60] = 0.55
+                        mapped[wc == 80] = 0.95
+                        imp_grid = mapped
+                        impervious_source = f"ESA WorldCover ({wc_path.name})"
+                except Exception as exc:  # noqa: BLE001 - unreadable land cover uses zone-derived values.
+                    logger.warning(
+                        "WorldCover raster %s could not be read (%s); using zone-derived imperviousness.",
+                        wc_path.name,
+                        type(exc).__name__,
+                    )
 
         # 1b. Fetch & decode REAL AWS Terrarium 30m DEM tiles (Zoom 14, true meters) if no local GeoTIFF
         if elev_grid is None:
-            terr = _sample_aws_terrarium_dem(min_lng, min_lat, max_lng, max_lat, n, z=14)
+            terr = _sample_aws_terrarium_dem(
+                min_lng, min_lat, max_lng, max_lat, n, z=14
+            )
             if terr is not None:
                 elev_grid = terr
                 dem_source = "AWS Terrarium 30m DEM (Live)"
@@ -1350,7 +2197,9 @@ class CatchmentEngine:
                 sx, sy = -(dx_d / norm), (dy_d / norm)
             else:
                 sx, sy = -0.7, -0.7
-            elev_grid = 216.0 + 1.4 * (u * sx + v * sy) - (sink_m * 1.15) * np.exp(-dist2 * 3.8)
+            elev_grid = (
+                216.0 + 1.4 * (u * sx + v * sy) - (sink_m * 1.15) * np.exp(-dist2 * 3.8)
+            )
 
         # 3. Spatial imperviousness from real zones + rasterized OSM parks (no synthetic sin*cos noise)
         if imp_grid is None:
@@ -1364,11 +2213,31 @@ class CatchmentEngine:
                 rc = to_rc(float(zc[0]), float(zc[1]))
                 if rc is None:
                     continue
-                z_imp = min(0.96, max(0.15, float(zp.get("impervious_pct", imp_pct)) / 100.0))
+                z_imp = min(
+                    0.96, max(0.15, float(zp.get("impervious_pct", imp_pct)) / 100.0)
+                )
                 r0, c0 = rc
-                rad = max(2, int(round(math.sqrt(max(0.5, float(zp.get("area_ha", 1.0))) * 10000.0 / math.pi) / cell_size_m)))
-                imp_grid[max(0, r0 - rad) : min(n, r0 + rad + 1), max(0, c0 - rad) : min(n, c0 + rad + 1)] = (
-                    0.5 * imp_grid[max(0, r0 - rad) : min(n, r0 + rad + 1), max(0, c0 - rad) : min(n, c0 + rad + 1)] + 0.5 * z_imp
+                rad = max(
+                    2,
+                    round(
+                            math.sqrt(
+                                max(0.5, float(zp.get("area_ha", 1.0)))
+                                * 10000.0
+                                / math.pi
+                            )
+                            / cell_size_m
+                        ),
+                )
+                imp_grid[
+                    max(0, r0 - rad) : min(n, r0 + rad + 1),
+                    max(0, c0 - rad) : min(n, c0 + rad + 1),
+                ] = (
+                    0.5
+                    * imp_grid[
+                        max(0, r0 - rad) : min(n, r0 + rad + 1),
+                        max(0, c0 - rad) : min(n, c0 + rad + 1),
+                    ]
+                    + 0.5 * z_imp
                 )
 
         parks_in_patch = 0
@@ -1378,10 +2247,18 @@ class CatchmentEngine:
             if bb[2] < min_lng or bb[0] > max_lng or bb[3] < min_lat or bb[1] > max_lat:
                 continue
             parks_in_patch += 1
-            c_lo = max(0, int(math.floor((bb[0] - min_lng) / (max_lng - min_lng) * (n - 1))))
-            c_hi = min(n - 1, int(math.ceil((bb[2] - min_lng) / (max_lng - min_lng) * (n - 1))))
-            r_lo = max(0, int(math.floor((max_lat - bb[3]) / (max_lat - min_lat) * (n - 1))))
-            r_hi = min(n - 1, int(math.ceil((max_lat - bb[1]) / (max_lat - min_lat) * (n - 1))))
+            c_lo = max(
+                0, math.floor((bb[0] - min_lng) / (max_lng - min_lng) * (n - 1))
+            )
+            c_hi = min(
+                n - 1, math.ceil((bb[2] - min_lng) / (max_lng - min_lng) * (n - 1))
+            )
+            r_lo = max(
+                0, math.floor((max_lat - bb[3]) / (max_lat - min_lat) * (n - 1))
+            )
+            r_hi = min(
+                n - 1, math.ceil((max_lat - bb[1]) / (max_lat - min_lat) * (n - 1))
+            )
             for rr in range(r_lo, r_hi + 1):
                 lat_r = max_lat - (rr / (n - 1)) * (max_lat - min_lat)
                 for cc in range(c_lo, c_hi + 1):
@@ -1394,14 +2271,33 @@ class CatchmentEngine:
         for df in self.get_drains_geojson(slug).features:
             geom = df.get("geometry") or {}
             gtype = geom.get("type")
-            lines = [geom.get("coordinates", [])] if gtype == "LineString" else (geom.get("coordinates", []) if gtype == "MultiLineString" else [])
+            lines = (
+                [geom.get("coordinates", [])]
+                if gtype == "LineString"
+                else (geom.get("coordinates", []) if gtype == "MultiLineString" else [])
+            )
             for line in lines:
                 for i in range(len(line) - 1):
                     x0, y0 = float(line[i][0]), float(line[i][1])
                     x1, y1 = float(line[i + 1][0]), float(line[i + 1][1])
-                    if max(x0, x1) < min_lng or min(x0, x1) > max_lng or max(y0, y1) < min_lat or min(y0, y1) > max_lat:
+                    if (
+                        max(x0, x1) < min_lng
+                        or min(x0, x1) > max_lng
+                        or max(y0, y1) < min_lat
+                        or min(y0, y1) > max_lat
+                    ):
                         continue
-                    steps = max(2, int(math.ceil(max(abs(x1 - x0) / (max_lng - min_lng), abs(y1 - y0) / (max_lat - min_lat)) * n * 1.5)))
+                    steps = max(
+                        2,
+                        math.ceil(
+                                max(
+                                    abs(x1 - x0) / (max_lng - min_lng),
+                                    abs(y1 - y0) / (max_lat - min_lat),
+                                )
+                                * n
+                                * 1.5
+                            ),
+                    )
                     for s in range(steps + 1):
                         t = s / steps
                         rc = to_rc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
@@ -1412,10 +2308,19 @@ class CatchmentEngine:
 
         if not drain_set:
             if drain_coord:
-                dlng, dlat = float(drain_coord[0]) - center_lng, float(drain_coord[1]) - center_lat
+                dlng, dlat = (
+                    float(drain_coord[0]) - center_lng,
+                    float(drain_coord[1]) - center_lat,
+                )
                 norm = math.hypot(dlng, dlat) or 1.0
-                dc = max(2, min(n - 3, int(round((n - 1) / 2.0 + (dlng / norm) * (n * 0.42)))))
-                dr = max(2, min(n - 3, int(round((n - 1) / 2.0 - (dlat / norm) * (n * 0.42)))))
+                dc = max(
+                    2,
+                    min(n - 3, round((n - 1) / 2.0 + (dlng / norm) * (n * 0.42))),
+                )
+                dr = max(
+                    2,
+                    min(n - 3, round((n - 1) / 2.0 - (dlat / norm) * (n * 0.42))),
+                )
             else:
                 dc, dr = n - 4, n - 4
             for rr in range(dr - 1, dr + 2):
@@ -1445,7 +2350,10 @@ class CatchmentEngine:
 
         min_e = float(np.min(elev_grid))
         max_e = float(np.max(elev_grid))
-        source_tag = f"{dem_source} + OSM Drains ({len(drain_set)} cells)" + (f" + {parks_in_patch} Parks" if parks_in_patch else "")
+        source_tag = (
+            f"{dem_source} + {impervious_source} + OSM Drains ({len(drain_set)} cells)"
+            + (f" + {parks_in_patch} Parks" if parks_in_patch else "")
+        )
 
         return TerrainPatchResponse(
             catchment_slug=slug,
@@ -1463,11 +2371,15 @@ class CatchmentEngine:
             sink_max_m=round(sink_m, 2),
             impervious_pct=round(imp_pct, 1),
             est_ponding_cm=int(target.get("est_ponding_cm", 25)),
-            nearest_drain_name=str(target.get("nearest_drain_name", "Mapped Trunk Drain (OSM)")),
+            nearest_drain_name=str(
+                target.get("nearest_drain_name", "Mapped Trunk Drain (OSM)")
+            ),
             dem_source=source_tag,
         )
 
-    def generate_zone_brief(self, slug: str, zone_id: str, req: ZoneBriefRequest) -> ZoneBriefResponse:
+    def generate_zone_brief(
+        self, slug: str, zone_id: str, req: ZoneBriefRequest
+    ) -> ZoneBriefResponse:
         slug = _validate_slug(slug)
         sim_res = self.simulate_zones(
             slug,
@@ -1566,8 +2478,10 @@ class CatchmentEngine:
             park_name=park_name,
             park_capacity_kl=park_kl,
             field_checklist=checklist,
+            citations=self._get_brief_citations(slug),
             provenance_disclaimer=(
-                "Screening brief derived from Copernicus GLO-30 (30m DEM), ESA WorldCover (10m), and OSM trunk drains. "
+                "Screening brief derived from configured 30m DEM inputs, ESA WorldCover (10m), and OSM features. "
+                "Where included, the GIS provenance manifest identifies source rasters and their checksums. "
                 "Depths and runoff volumes are deterministic model estimates (+/-30m spatial tolerance) for pre-monsoon field verification."
             ),
             synthesis_mode=synthesis_mode,

@@ -1,14 +1,10 @@
 import csv
 import json
-import math
 from pathlib import Path
 
+from app.services.spatial import load_polygon_geometries
 
-def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371000.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    a = math.sin(math.radians(lat2 - lat1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
+DEFAULT_BBOX = (77.175, 28.515, 77.275, 28.595)
 
 
 def geom_centroid(geom: dict) -> tuple[float, float]:
@@ -23,6 +19,71 @@ def geom_centroid(geom: dict) -> tuple[float, float]:
             if poly and poly[0]:
                 pts.extend((float(c[0]), float(c[1])) for c in poly[0])
     return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)) if pts else (77.232, 28.562)
+
+
+def _point_in_ring(lng: float, lat: float, ring: list[list[float]]) -> bool | None:
+    """Ray-cast a WGS84 point against a ring; return None on its boundary."""
+    if len(ring) < 4:
+        return False
+    inside = False
+    for index, (x1, y1) in enumerate(ring):
+        x2, y2 = ring[(index + 1) % len(ring)]
+        cross = (lng - x1) * (y2 - y1) - (lat - y1) * (x2 - x1)
+        if abs(cross) < 1e-12 and min(x1, x2) <= lng <= max(x1, x2) and min(y1, y2) <= lat <= max(y1, y2):
+            return None
+        if (y1 > lat) != (y2 > lat) and lng < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+def _point_in_geometry(lng: float, lat: float, geometry: dict) -> bool:
+    """Match the pipeline's point-within-cell labels for Polygon/MultiPolygon GeoJSON."""
+    geometry_type = geometry.get("type")
+    coordinates = geometry.get("coordinates") or []
+    polygons = [coordinates] if geometry_type == "Polygon" else coordinates if geometry_type == "MultiPolygon" else []
+    for polygon in polygons:
+        if not polygon or _point_in_ring(lng, lat, polygon[0]) is not True:
+            continue
+        if any(_point_in_ring(lng, lat, hole) is not False for hole in polygon[1:]):
+            continue
+        return True
+    return False
+
+
+def _configured_bbox(inc_path: Path) -> tuple[float, float, float, float]:
+    slug = inc_path.name.removesuffix("_incidents.csv")
+    config_candidates = [
+        inc_path.with_name(f"{slug}_config.json"),
+        inc_path.parent.parent / "configs" / f"{slug}.json",
+    ]
+    config_path = next((path for path in config_candidates if path.is_file()), None)
+    if config_path is not None:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        bbox = config.get("bbox_wgs84")
+        if isinstance(bbox, list) and len(bbox) == 4:
+            return tuple(float(value) for value in bbox)
+    return DEFAULT_BBOX
+
+
+def _configured_boundary(inc_path: Path) -> list[dict] | None:
+    slug = inc_path.name.removesuffix("_incidents.csv")
+    config_candidates = [
+        inc_path.with_name(f"{slug}_config.json"),
+        inc_path.parent.parent / "configs" / f"{slug}.json",
+    ]
+    config_path = next((path for path in config_candidates if path.is_file()), None)
+    if config_path is None:
+        return None
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    filename = config.get("catchment_boundary_filename")
+    if not filename:
+        return None
+    if not isinstance(filename, str) or Path(filename).name != filename:
+        raise ValueError("catchment_boundary_filename must be a local filename")
+    boundary_path = inc_path.parent / filename
+    if not boundary_path.is_file():
+        raise FileNotFoundError(f"Configured catchment boundary is missing: {filename}")
+    return load_polygon_geometries(boundary_path)
 
 
 def ranking_metrics(cells: list[dict], key: str) -> tuple[float, float, float, float]:
@@ -48,24 +109,42 @@ def ranking_metrics(cells: list[dict], key: str) -> tuple[float, float, float, f
     return (round(roc_auc, 3), round(pr_sum / n_pos, 3), round(hr10 / 0.10, 2), round(100.0 * hr20, 1))
 
 
-def load_aoi_incidents(inc_path: Path, extra: list[tuple[float, float]] | None = None) -> list[tuple[float, float]]:
+def load_aoi_incidents(
+    inc_path: Path,
+    extra: list[tuple[float, float]] | None = None,
+    bbox: tuple[float, float, float, float] | None = None,
+) -> list[tuple[float, float]]:
     pts: list[tuple[float, float]] = []
+    xmin, ymin, xmax, ymax = bbox or _configured_bbox(inc_path)
+    boundaries = _configured_boundary(inc_path)
+
+    def inside(lat: float, lng: float) -> bool:
+        return (
+            xmin <= lng <= xmax
+            and ymin <= lat <= ymax
+            and (
+                boundaries is None
+                or any(_point_in_geometry(lng, lat, boundary) for boundary in boundaries)
+            )
+        )
+
     if inc_path.exists():
         with inc_path.open("r", encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 lat = float(row.get("lat") or row.get("latitude") or 0.0)
                 lng = float(row.get("lng") or row.get("lon") or row.get("longitude") or 0.0)
-                if 28.51 <= lat <= 28.62 and 77.18 <= lng <= 77.29:
+                if inside(lat, lng):
                     pts.append((lat, lng))
     for lat, lng in (extra or []):
-        if 28.51 <= lat <= 28.62 and 77.18 <= lng <= 77.29:
+        if inside(lat, lng):
             pts.append((lat, lng))
     return pts
 
 
 def tag_positive_cells(h3_path: Path, pts: list[tuple[float, float]]) -> list[dict]:
     cells: list[dict] = []
-    for hf in json.loads(h3_path.read_text(encoding="utf-8")).get("features", []):
+    features = json.loads(h3_path.read_text(encoding="utf-8")).get("features", [])
+    for hf in features:
         hp = hf.get("properties") or {}
         clng, clat = geom_centroid(hf.get("geometry") or {})
         wsi = float(hp.get("wsi_score", 0.0))
@@ -83,8 +162,8 @@ def tag_positive_cells(h3_path: Path, pts: list[tuple[float, float]]) -> list[di
             "f_trap": 1.0 if bool(hp.get("underpass_trap", False)) else 0.0,
         })
     for lat, lng in pts:
-        if cells:
-            near = min(cells, key=lambda c: haversine_m(lat, lng, c["lat"], c["lng"]))
-            if haversine_m(lat, lng, near["lat"], near["lng"]) <= 350.0:
-                near["pos"] = 1
+        for cell, feature in zip(cells, features):
+            if _point_in_geometry(lng, lat, feature.get("geometry") or {}):
+                cell["pos"] = 1
+                break
     return cells

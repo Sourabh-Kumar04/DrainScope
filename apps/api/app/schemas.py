@@ -1,9 +1,13 @@
+from datetime import UTC, datetime
 from typing import Any, Literal
-from pydantic import BaseModel, Field
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 RiskTier = Literal["Low", "Moderate", "High", "Critical"]
 StormReturnPeriod = Literal["2yr", "5yr", "10yr"]
 ProjectionYear = Literal[0, 2, 5, 10]
+IncidentReviewStatus = Literal["pending", "approved", "rejected"]
 
 
 class CatchmentMeta(BaseModel):
@@ -46,6 +50,7 @@ class CatchmentSummary(BaseModel):
     projection_years: ProjectionYear = 0
     nbs_impervious_reduction_pct: float
     park_detention_enabled: bool
+    data_attribution: str = "Source products could not be verified; consult the catchment provenance documentation."
 
 
 class SimulationRequest(BaseModel):
@@ -122,7 +127,10 @@ class ScreenedSiteResult(BaseModel):
     lng: float
     in_catchment: bool
     matched_zone_id: str | None = None
-    match_type: Literal["inside_zone", "nearby_zone", "outside_zones", "outside_catchment"]
+    match_type: Literal[
+        "inside_zone", "nearby_zone", "outside_zones", "outside_catchment"
+    ]
+    assessment_note: str
     screening_score_100: int = Field(ge=0, le=100)
     risk_tier: RiskTier
     est_ponding_cm: int
@@ -138,6 +146,8 @@ class ScreenedSiteResult(BaseModel):
 
 class PortfolioScreenResponse(BaseModel):
     catchment_slug: str
+    boundary_source: Literal["configured_polygon", "exploratory_bbox"]
+    assessment_note: str
     total_sites: int
     in_catchment_count: int
     critical_count: int
@@ -147,6 +157,7 @@ class PortfolioScreenResponse(BaseModel):
     mean_score_100: float
     rainfall_mm_hr: float
     projection_years: ProjectionYear
+    data_attribution: str = "Source products could not be verified; consult the catchment provenance documentation."
     sites: list[ScreenedSiteResult]
 
 
@@ -154,7 +165,14 @@ class ValidationReport(BaseModel):
     catchment_slug: str
     validated: bool
     status_label: str
+    evaluation_scope: Literal["exploratory_bbox_fit", "spatial_holdout"] = (
+        "exploratory_bbox_fit"
+    )
+    evaluation_boundary: str | None = None
+    validation_design: str | None = None
     source_name: str | None = None
+    source_file: str | None = None
+    source_sha256: str | None = None
     incident_points_in_aoi: int = 0
     positive_cells: int = 0
     total_cells: int = 0
@@ -170,6 +188,8 @@ class ValidationReport(BaseModel):
 class MethodologyReport(BaseModel):
     catchment_slug: str
     dem_resolution_m: int = 30
+    boundary_source: Literal["configured_polygon", "exploratory_bbox"] = "exploratory_bbox"
+    dem_source_name: str
     spatial_uncertainty_note: str
     dem_license_note: str
     osm_drain_caveat: str
@@ -183,6 +203,13 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
     available_catchments: list[str]
+
+
+class ReadinessResponse(BaseModel):
+    status: Literal["ready", "not_ready"]
+    version: str
+    available_catchments: list[str]
+    dependencies: dict[str, Literal["ready", "not_required", "unavailable"]]
 
 
 class FlowPathItem(BaseModel):
@@ -240,6 +267,18 @@ class ZoneBriefRequest(BaseModel):
     park_detention_enabled: bool = Field(default=False)
 
 
+class BriefCitation(BaseModel):
+    supports: str
+    source_name: str
+    url: str | None = None
+    note: str = ""
+    source_file: str | None = None
+    source_sha256: str | None = None
+    product_year: int | None = None
+    retrieved_at_utc: str | None = None
+    source_timestamp_utc: str | None = None
+
+
 class ZoneBriefResponse(BaseModel):
     catchment_slug: str
     zone_id: str
@@ -256,6 +295,7 @@ class ZoneBriefResponse(BaseModel):
     park_name: str
     park_capacity_kl: float
     field_checklist: list[str]
+    citations: list[BriefCitation]
     provenance_disclaimer: str
     synthesis_mode: Literal["deterministic_grounded", "gemini_grounded"]
 
@@ -285,6 +325,8 @@ class CatchmentForecastResponse(BaseModel):
     catchment_slug: str
     location_label: str
     source: Literal["open_meteo_live", "fallback_monsoon_reference"]
+    retrieved_at_utc: str
+    cache_age_seconds: float = Field(ge=0.0)
     antecedent_72h_mm: float
     moisture_regime: Literal["Dry", "Moderate", "Saturated"]
     forecast_72h_total_mm: float
@@ -349,14 +391,74 @@ class FieldIncidentCreate(BaseModel):
     lat: float = Field(ge=28.40, le=28.85)
     lng: float = Field(ge=76.95, le=77.45)
     observed_depth_cm: int = Field(default=30, ge=5, le=250)
-    driver_tag: str = Field(default="Silted Roadside Grate", max_length=64)
+    driver_tag: str = Field(default="Silted Roadside Grate", min_length=1, max_length=64)
     reporter_note: str = Field(default="", max_length=280)
+    source_type: Literal[
+        "field_observation", "official_record", "media_report", "other"
+    ] = "field_observation"
+    source_reference: str = Field(default="", max_length=500)
+    observed_at_utc: datetime | None = None
+    consent_to_calibration: bool = False
+
+    @field_validator(
+        "location", "driver_tag", "reporter_note", "source_reference", mode="before"
+    )
+    @classmethod
+    def strip_report_text(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("observed_at_utc")
+    @classmethod
+    def normalize_observation_time(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at_utc must include a timezone offset.")
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def validate_source_reference(self) -> "FieldIncidentCreate":
+        # Preserve readable legacy rows written before URL validation was added.
+        if hasattr(self, "id"):
+            return self
+        reference = self.source_reference.strip()
+        if self.source_type in {"official_record", "media_report"}:
+            parsed = urlsplit(reference)
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+            ):
+                raise ValueError(
+                    "Official records and media reports need a valid HTTP(S) source URL."
+                )
+        elif "://" in reference:
+            parsed = urlsplit(reference)
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+            ):
+                raise ValueError("Source URLs must use HTTP(S) and include a hostname.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in reference):
+            raise ValueError("Source references cannot contain control characters.")
+        return self
 
 
 class FieldIncidentRecord(FieldIncidentCreate):
     id: str
     catchment_slug: str
+    workspace_id: str = "default"
     reported_at_utc: str
+    review_status: IncidentReviewStatus = "pending"
+    reviewed_at_utc: str | None = None
+    reviewed_by: str | None = None
+
+
+class FieldIncidentReviewRequest(BaseModel):
+    review_status: Literal["approved", "rejected"]
 
 
 class BasinRegistryEntry(BaseModel):

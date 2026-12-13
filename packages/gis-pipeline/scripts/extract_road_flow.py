@@ -8,7 +8,10 @@ import argparse
 import json
 import urllib.parse
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
+
 import numpy as np
 import rasterio
 from pyproj import Transformer
@@ -16,7 +19,7 @@ from pyproj import Transformer
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 
-def fetch_osm_roads(bbox: list[float]) -> list[dict]:
+def fetch_osm_roads(bbox: list[float]) -> tuple[dict[str, Any], str]:
     min_lon, min_lat, max_lon, max_lat = bbox
     query = f"""
     [out:json][timeout:45];
@@ -29,7 +32,8 @@ def fetch_osm_roads(bbox: list[float]) -> list[dict]:
     req = urllib.request.Request(OVERPASS_URL, data=data, headers={"User-Agent": "DrainScope/1.0"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
-    return payload.get("elements", [])
+        retrieved_at_utc = datetime.now(UTC).isoformat()
+    return payload, retrieved_at_utc
 
 
 def main() -> None:
@@ -50,7 +54,8 @@ def main() -> None:
         dem_src = raw_dir / cfg["rasters"]["dem_fallback_filename"]
 
     print(f"Fetching OSM arterial & collector roads for {slug} ({bbox})...")
-    elements = fetch_osm_roads(bbox)
+    osm_payload, retrieved_at_utc = fetch_osm_roads(bbox)
+    elements = osm_payload.get("elements", [])
     print(f"Fetched {len(elements)} OSM road ways. Orienting downhill with DEM...")
 
     dem_dataset = rasterio.open(dem_src) if dem_src.exists() else None
@@ -68,7 +73,7 @@ def main() -> None:
         try:
             val = next(dem_dataset.sample([(x, y)]))[0]
             return float(val) if np.isfinite(val) else 215.0
-        except Exception:
+        except Exception:  # noqa: BLE001 - individual DEM sample failures use the documented fallback elevation.
             return 215.0
 
     features = []
@@ -119,6 +124,18 @@ def main() -> None:
 
     out_path = out_dir / f"{slug}_road_flow.geojson"
     out_path.write_text(json.dumps({"type": "FeatureCollection", "features": features}), encoding="utf-8")
+    osm3s = osm_payload.get("osm3s") or {}
+    source_timestamp = osm3s.get("timestamp_osm_base")
+    sidecar = {
+        "source_url": OVERPASS_URL,
+        "retrieved_at_utc": retrieved_at_utc,
+        "source_timestamp_utc": source_timestamp,
+        "source_timestamp_field": "osm3s.timestamp_osm_base" if source_timestamp else None,
+        "retrieval_method": "Overpass API JSON response",
+    }
+    out_path.with_suffix(out_path.suffix + ".source.json").write_text(
+        json.dumps(sidecar, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"Extracted {len(features)} downhill road water-flow paths -> {out_path}")
 
 

@@ -45,19 +45,19 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
               <span>{validation?.status_label || "Unvalidated Screening Flood Risk"}</span>
             </div>
             <p className="mt-1 text-[11px] text-slate-300">{validation?.notes}</p>
-            {validation?.validated && (
+            {validation?.roc_auc != null && (
               <div className="mt-2.5 grid grid-cols-4 gap-2 font-mono text-[11px]">
                 <div>
                   <span className="text-slate-400">ROC-AUC:</span>{" "}
-                  <strong className="text-emerald-300">{validation.roc_auc}</strong>
+                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.roc_auc}</strong>
                 </div>
                 <div>
                   <span className="text-slate-400">PR-AUC:</span>{" "}
-                  <strong className="text-emerald-300">{validation.pr_auc}</strong>
+                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.pr_auc}</strong>
                 </div>
                 <div>
                   <span className="text-slate-400">Top 10% Gain:</span>{" "}
-                  <strong className="text-emerald-300">{validation.lift_top_10_pct}x</strong>
+                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.lift_top_10_pct}x</strong>
                 </div>
                 <div>
                   <span className="text-slate-400">Incidents:</span>{" "}
@@ -90,7 +90,7 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
                 <p className="mt-1 text-slate-300">
                   1-hour runoff volume and peak discharge (L/s) are computed strictly at small-zone scale
                   (&le;{methodology.rational_method_max_area_ha} ha) and suppressed for larger merged polygons.
-                  Peak flows are never summed across the 78 km&sup2; basin.
+                  Peak flows are never summed across the configured 78 km&sup2; pilot extent.
                 </p>
               </div>
 
@@ -120,7 +120,7 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
                   5. Data &amp; Basemap Licenses
                 </h3>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-slate-300">
-                  <li>{methodology.dem_license_note}</li>
+                  <li>Elevation: {methodology.dem_source_name}. {methodology.dem_license_note}</li>
                   <li>Land Cover: ESA WorldCover 10m 2021 (CC BY 4.0).</li>
                   <li>Vector Infrastructure: &copy; OpenStreetMap contributors (ODbL).</li>
                   <li>

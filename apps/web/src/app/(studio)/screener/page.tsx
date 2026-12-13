@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { Crosshair, Download, ExternalLink, Play } from "lucide-react";
 import { screenPortfolioSites } from "@/lib/api";
@@ -15,6 +15,7 @@ Chirag Delhi Junction,28.5389,77.2323
 AIIMS Flyover South,28.5703,77.2098
 Nehru Place District,28.5493,77.2530
 Saket Select Citywalk,28.5285,77.2190`;
+const MAX_CSV_CHARACTERS = 50_000;
 
 const TIER_PILL: Record<RiskTier, string> = {
   Critical: "border-rose-400/50 bg-rose-500/20 text-rose-300",
@@ -27,31 +28,105 @@ interface ParseResult {
   valid: ScreenSiteInput[];
   errors: string[];
   truncatedCount: number;
+  rowCount: number;
 }
 
 function parseSitesCsv(text: string): ParseResult {
+  text = text.replace(/^\uFEFF/, "");
   const valid: ScreenSiteInput[] = [];
   const errors: string[] = [];
   const seen = new Set<string>();
-  const lines = text.split(/\r?\n/);
+  const records: Array<{ fields: string[]; line: number; malformed: boolean }> = [];
+  let fields: string[] = [];
+  let field = "";
+  let quoted = false;
+  let closedQuote = false;
+  let malformed = false;
+  let line = 1;
+  let recordLine = 1;
 
-  lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#")) return;
-    const parts = line.split(",").map((s) => s.trim());
-    if (parts.length < 3 || !parts[0]) {
-      errors.push(`Line ${idx + 1}: expected "Name,lat,lng"`);
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (char === '"') {
+        quoted = false;
+        closedQuote = true;
+      } else if (char === "\r") {
+        field += char;
+        if (text[i + 1] === "\n") {
+          field += "\n";
+          i += 1;
+        }
+        line += 1;
+      } else {
+        field += char;
+        if (char === "\n") line += 1;
+      }
+      continue;
+    }
+
+    if (char === '"' && field.length === 0 && !closedQuote) {
+      quoted = true;
+    } else if (char === ",") {
+      fields.push(field.trim());
+      field = "";
+      closedQuote = false;
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[i + 1] === "\n") i += 1;
+      fields.push(field.trim());
+      if (fields.some(Boolean) || malformed) records.push({ fields, line: recordLine, malformed });
+      fields = [];
+      field = "";
+      closedQuote = false;
+      malformed = false;
+      line += 1;
+      recordLine = line;
+    } else if (char === '"') {
+      malformed = true;
+    } else if (closedQuote && !/[\t ]/.test(char)) {
+      malformed = true;
+    } else {
+      if (!closedQuote) field += char;
+    }
+  }
+  if (quoted) malformed = true;
+  fields.push(field.trim());
+  if (fields.some(Boolean) || malformed) records.push({ fields, line: recordLine, malformed });
+  const firstRecord = records[0]?.fields.map((value) => value.trim().toLowerCase());
+  const dataRecords = firstRecord?.length === 3
+    && firstRecord[0] === "name"
+    && firstRecord[1] === "lat"
+    && firstRecord[2] === "lng"
+    ? records.slice(1)
+    : records;
+
+  dataRecords.forEach(({ fields: parts, line: sourceLine, malformed: recordMalformed }) => {
+    if (recordMalformed) {
+      errors.push(`Line ${sourceLine}: malformed CSV quoting`);
+      return;
+    }
+    if (parts[0]?.startsWith("#")) return;
+    if (parts.length !== 3 || !parts[0]) {
+      errors.push(`Line ${sourceLine}: expected "Name,lat,lng"`);
+      return;
+    }
+    const decimalCoordinate = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+    if (!decimalCoordinate.test(parts[1]) || !decimalCoordinate.test(parts[2])) {
+      errors.push(`Line ${sourceLine} (${parts[0]}): latitude and longitude must be numeric coordinates`);
       return;
     }
     const lat = Number(parts[1]);
     const lng = Number(parts[2]);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      errors.push(`Line ${idx + 1} (${parts[0]}): invalid latitude/longitude range`);
+      errors.push(`Line ${sourceLine} (${parts[0]}): invalid latitude/longitude range`);
       return;
     }
     const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
     if (seen.has(key)) {
-      errors.push(`Line ${idx + 1} (${parts[0]}): duplicate coordinate skipped`);
+      errors.push(`Line ${sourceLine} (${parts[0]}): duplicate coordinate skipped`);
       return;
     }
     seen.add(key);
@@ -59,20 +134,28 @@ function parseSitesCsv(text: string): ParseResult {
   });
 
   const truncatedCount = Math.max(0, valid.length - 100);
-  return { valid: valid.slice(0, 100), errors, truncatedCount };
+  const rowCount = dataRecords.filter(({ fields: parts }) => !parts[0]?.startsWith("#")).length;
+  return { valid: valid.slice(0, 100), errors, truncatedCount, rowCount };
 }
 
 function SiteScreenerPage() {
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
+  const [csvInputError, setCsvInputError] = useState<string | null>(null);
   const { rain, setRain, yr, setYr, nbsPct, setNbsPct } = useScenarioParams();
   const [result, setResult] = useState<PortfolioScreenResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [runSeq, setRunSeq] = useState(0);
+  const parsedCsv = useMemo(() => parseSitesCsv(csvText), [csvText]);
 
   const handleRun = async () => {
-    const parsed = parseSitesCsv(csvText);
+    if (csvInputError) {
+      setError(csvInputError);
+      return;
+    }
+    const parsed = parsedCsv;
     const warnings = [...parsed.errors];
     if (parsed.truncatedCount > 0) {
       warnings.push(`${parsed.truncatedCount} extra row(s) exceeded the 100-site limit and were not sent.`);
@@ -111,6 +194,9 @@ function SiteScreenerPage() {
       lat: s.lat,
       lng: s.lng,
       in_catchment: s.in_catchment,
+      boundary_source: result.boundary_source,
+      match_type: s.match_type,
+      assessment_note: s.assessment_note,
       screening_score_100: s.screening_score_100,
       risk_tier: s.risk_tier,
       est_ponding_cm: s.est_ponding_cm,
@@ -121,7 +207,12 @@ function SiteScreenerPage() {
       nearest_nbs_park: s.park_name ?? "",
       top_driver: s.top_driver,
     }));
-    downloadFile(`drainscope_portfolio_screen_${rain}mm.csv`, toCsv(rows), "text/csv;charset=utf-8");
+    try {
+      downloadFile(`drainscope_portfolio_screen_${rain}mm.csv`, toCsv(rows, result.data_attribution), "text/csv;charset=utf-8");
+      setExportMessage("CSV export started.");
+    } catch (err) {
+      setExportMessage(`Export failed: ${err instanceof Error ? err.message : "Browser could not create the download."}`);
+    }
   };
 
   const QUICK_LANDMARKS: Array<[string, string]> = [
@@ -134,15 +225,13 @@ function SiteScreenerPage() {
     ["Saket", "Saket Select Citywalk,28.5285,77.2190"],
   ];
 
-  const liveRowCount = csvText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean).length;
+  const liveRowCount = parsedCsv.rowCount;
 
   const addLandmarkRow = (row: string) => {
     const label = row.split(",")[0].toLowerCase();
     if (csvText.toLowerCase().includes(label)) return;
     setCsvText((prev) => (prev.trim() ? `${prev.trim()}\n${row}` : row));
+    setCsvInputError(null);
     setError(null);
     setParseWarnings([]);
   };
@@ -170,6 +259,7 @@ function SiteScreenerPage() {
           </button>
         )}
       </div>
+      {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="rounded-xl border border-[#223042] bg-[#101722] p-5 lg:col-span-2">
@@ -182,14 +272,14 @@ function SiteScreenerPage() {
             <div className="flex items-center gap-3 text-[11px]">
               <button
                 type="button"
-                onClick={() => { setCsvText(""); setError(null); setParseWarnings([]); }}
+                onClick={() => { setCsvText(""); setCsvInputError(null); setError(null); setParseWarnings([]); }}
                 className="text-slate-400 hover:text-white"
               >
                 Clear
               </button>
               <button
                 type="button"
-                onClick={() => { setCsvText(SAMPLE_CSV); setError(null); setParseWarnings([]); }}
+                onClick={() => { setCsvText(SAMPLE_CSV); setCsvInputError(null); setError(null); setParseWarnings([]); }}
                 className="font-medium text-[#5BB4F8] hover:underline"
               >
                 Load 7 South Delhi Samples
@@ -201,9 +291,22 @@ function SiteScreenerPage() {
             rows={7}
             value={csvText}
             placeholder="Moolchand Crossing,28.5644,77.2342"
-            onChange={(e) => { setCsvText(e.target.value); setError(null); setParseWarnings([]); }}
+            onChange={(e) => {
+              if (e.target.value.length > MAX_CSV_CHARACTERS) {
+                setCsvInputError(`CSV input is limited to ${MAX_CSV_CHARACTERS.toLocaleString()} characters. Reduce it to at most 100 sites and try again.`);
+                return;
+              }
+              setCsvText(e.target.value);
+              setCsvInputError(null);
+              setError(null);
+              setParseWarnings([]);
+            }}
             className="w-full rounded-lg border border-[#223042] bg-[#0B1017] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#5BB4F8]"
           />
+          {csvInputError && <p role="alert" className="mt-2 text-xs text-rose-300">{csvInputError}</p>}
+          <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+            Optional header: <code>name,lat,lng</code>. Quote names that contain commas, for example <code>&quot;Hospital, East&quot;,28.56,77.23</code>. Limit: {MAX_CSV_CHARACTERS.toLocaleString()} characters.
+          </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">Presets:</span>
@@ -286,7 +389,7 @@ function SiteScreenerPage() {
 
           <button
             onClick={handleRun}
-            disabled={loading}
+            disabled={loading || Boolean(csvInputError)}
             className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-[#5BB4F8] py-2.5 text-xs font-semibold text-[#071018] transition hover:bg-[#7DD3FC] disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
@@ -297,6 +400,9 @@ function SiteScreenerPage() {
 
       {result && (
         <div className="mt-6 space-y-5">
+          <p role="note" className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-100/80">
+            {result.assessment_note}
+          </p>
           <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] font-mono sm:grid-cols-4 sm:divide-y-0">
             <div className="p-4">
               <dt className="font-sans text-[11px] text-slate-400">Mean Score</dt>
@@ -311,7 +417,9 @@ function SiteScreenerPage() {
               <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{result.high_count}</dd>
             </div>
             <div className="p-4">
-              <dt className="font-sans text-[11px] text-slate-400">In AOI</dt>
+              <dt className="font-sans text-[11px] text-slate-400">
+                {result.boundary_source === "configured_polygon" ? "Inside Pilot Polygon" : "Inside Configured BBox"}
+              </dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{result.in_catchment_count} / {result.total_sites}</dd>
             </div>
           </dl>
@@ -336,6 +444,9 @@ function SiteScreenerPage() {
                     <td className="px-4 py-3">
                       <p className="font-medium text-white">{s.name}</p>
                       <p className="font-mono text-[10px] text-slate-500">{s.lat.toFixed(4)}, {s.lng.toFixed(4)}</p>
+                      <p title={s.assessment_note} className="mt-1 text-[10px] text-slate-500">
+                        {s.match_type.replaceAll("_", " ")}
+                      </p>
                     </td>
                     <td className="px-3 py-3 font-mono text-sm font-semibold tabular-nums text-white">{s.screening_score_100}</td>
                     <td className="px-3 py-3">

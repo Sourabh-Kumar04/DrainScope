@@ -319,20 +319,6 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "Delhi Metro Violet Line",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.23034631645562,
-          28.624851975126546
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
         "name": "Road Underpass Dip",
         "kind": "dem_dip"
       },
@@ -711,20 +697,6 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "Delhi Metro Yellow Line",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.21214891290636,
-          28.599736401035734
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
         "name": "Road Underpass Dip",
         "kind": "dem_dip"
       },
@@ -957,34 +929,6 @@
         "coordinates": [
           77.20425290132789,
           28.538605141148405
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Delhi Metro Yellow Line",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.2120820759659,
-          28.599751442953433
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Delhi Metro Violet Line",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.22986274429535,
-          28.619289979527686
         ]
       }
     },
@@ -4547,48 +4491,6 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "Underpass",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.24073045027232,
-          28.600017450046277
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Underpass",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.24037110041915,
-          28.600008150046293
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Delhi\u2013Alwar RRTS",
-        "kind": "named_underpass"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          76.89368712294171,
-          28.33105031964235
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
         "name": "Road Underpass Dip",
         "kind": "dem_dip"
       },
@@ -5253,50 +5155,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          77.19848503369666,
-          28.59996625706838
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Road Underpass Dip",
-        "kind": "dem_dip"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.19965684998823,
-          28.596179500001462
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Road Underpass Dip",
-        "kind": "dem_dip"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           77.19401629999736,
           28.54555815000434
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "name": "Road Underpass Dip",
-        "kind": "dem_dip"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          77.2091154327873,
-          28.599808942306964
         ]
       }
     },

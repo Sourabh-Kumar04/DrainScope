@@ -2,13 +2,18 @@
 
 import datetime
 import json
+import logging
 import threading
 import time
 import urllib.request
+
+from app.config import get_settings
 from app.schemas import CatchmentForecastResponse, ForecastHourPoint
 
+logger = logging.getLogger(__name__)
 _CACHE: dict[str, tuple[float, CatchmentForecastResponse]] = {}
 _CACHE_LOCK = threading.Lock()
+_CACHE_REFRESH_LOCK = threading.Lock()
 _TTL_SECONDS = 900.0  # 15 minutes
 
 _CATCHMENT_COORDS: dict[str, tuple[float, float, str]] = {
@@ -30,7 +35,17 @@ def _snap_sim_rain(raw_peak_mm_hr: float) -> int:
     return int(round(effective / 5.0) * 5)
 
 
+def _forecast_cache_ttl(result: CatchmentForecastResponse) -> float:
+    if result.source == "open_meteo_live":
+        return _TTL_SECONDS
+    return min(
+        _TTL_SECONDS,
+        float(get_settings().forecast_fallback_cache_ttl_seconds),
+    )
+
+
 def _build_fallback_forecast(slug: str, label: str) -> CatchmentForecastResponse:
+    now_utc = datetime.datetime.now(datetime.UTC)
     now_ist = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30)))
     base_hour = now_ist.replace(minute=0, second=0, microsecond=0)
     pattern = [0.0, 0.4, 1.8, 6.5, 18.0, 42.0, 24.5, 9.0, 2.5, 0.5, 0.0, 0.0,
@@ -44,6 +59,8 @@ def _build_fallback_forecast(slug: str, label: str) -> CatchmentForecastResponse
         catchment_slug=slug,
         location_label=label,
         source="fallback_monsoon_reference",
+        retrieved_at_utc=now_utc.isoformat(),
+        cache_age_seconds=0.0,
         antecedent_72h_mm=18.4,
         moisture_regime="Moderate",
         forecast_72h_total_mm=112.6,
@@ -55,12 +72,35 @@ def _build_fallback_forecast(slug: str, label: str) -> CatchmentForecastResponse
 
 
 def get_catchment_forecast(slug: str) -> CatchmentForecastResponse:
+    if slug not in _CATCHMENT_COORDS:
+        raise ValueError(f"No forecast location configured for catchment '{slug}'.")
+
+    cached = _get_cached_forecast(slug)
+    if cached is not None:
+        return cached
+
+    # Redis normally coalesces cross-replica refreshes. This local lock also
+    # prevents a provider stampede when Redis is disabled or unavailable.
+    with _CACHE_REFRESH_LOCK:
+        cached = _get_cached_forecast(slug)
+        if cached is not None:
+            return cached
+        result = _fetch_catchment_forecast(slug)
+        with _CACHE_LOCK:
+            _CACHE[slug] = (time.monotonic(), result)
+        return result
+
+
+def _get_cached_forecast(slug: str) -> CatchmentForecastResponse | None:
     now_mono = time.monotonic()
     with _CACHE_LOCK:
         hit = _CACHE.get(slug)
-        if hit and (now_mono - hit[0]) < _TTL_SECONDS:
-            return hit[1]
+        if hit and (now_mono - hit[0]) < _forecast_cache_ttl(hit[1]):
+            return hit[1].model_copy(update={"cache_age_seconds": round(now_mono - hit[0], 1)})
+    return None
 
+
+def _fetch_catchment_forecast(slug: str) -> CatchmentForecastResponse:
     lat, lng, label = _CATCHMENT_COORDS.get(slug, (28.562, 77.232, f"{slug.title()} Catchment"))
     url = (
         f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lng}"
@@ -74,7 +114,7 @@ def get_catchment_forecast(slug: str) -> CatchmentForecastResponse:
         hourly = payload.get("hourly") or {}
         times: list[str] = list(hourly.get("time") or [])
         precips: list[float] = [float(v or 0.0) for v in (hourly.get("precipitation") or [])]
-        if len(times) < 96 or len(times) != len(precips):
+        if len(times) < 144 or len(times) != len(precips):
             raise ValueError("Incomplete Open-Meteo hourly series")
 
         past_vals = precips[:72]
@@ -96,6 +136,8 @@ def get_catchment_forecast(slug: str) -> CatchmentForecastResponse:
             catchment_slug=slug,
             location_label=label,
             source="open_meteo_live",
+            retrieved_at_utc=datetime.datetime.now(datetime.UTC).isoformat(),
+            cache_age_seconds=0.0,
             antecedent_72h_mm=antecedent_mm,
             moisture_regime=_classify_moisture(antecedent_mm),
             forecast_72h_total_mm=forecast_total_mm,
@@ -104,9 +146,12 @@ def get_catchment_forecast(slug: str) -> CatchmentForecastResponse:
             peak_timestamp_ist=peak_ts,
             hourly_preview=preview,
         )
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 - any provider failure uses the explicit fallback forecast.
+        logger.warning(
+            "Open-Meteo forecast unavailable for %s (%s); serving fallback forecast.",
+            slug,
+            type(exc).__name__,
+        )
         result = _build_fallback_forecast(slug, label)
 
-    with _CACHE_LOCK:
-        _CACHE[slug] = (now_mono, result)
     return result

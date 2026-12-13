@@ -16,6 +16,7 @@ Usage (from packages/gis-pipeline):
 from __future__ import annotations
 
 import argparse
+import csv
 import inspect
 import io
 import json
@@ -24,7 +25,7 @@ import os
 import re
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -82,7 +83,7 @@ def resolve_mapillary_token(cli_token: str | None) -> str:
     for env_path in candidates:
         if env_path.exists():
             text = env_path.read_text(encoding="utf-8", errors="ignore")
-            m = re.search(r"^(?:NEXT_PUBLIC_)?MAPILLARY_TOKEN\s*=\s*[\"\']?([^\s\"\']+)[\"\']?", text, re.M)
+            m = re.search(r"^(?:NEXT_PUBLIC_)?MAPILLARY_TOKEN\s*=\s*[\"\']?([^\s\"\']+)[\"\']?", text, re.MULTILINE)
             if m:
                 return m.group(1).strip()
 
@@ -145,19 +146,19 @@ def download_image(url: str) -> Image.Image:
     img = Image.open(io.BytesIO(data)).convert("RGB")
     max_w = 1024
     if img.width > max_w:
-        new_h = int(round(img.height * (max_w / img.width)))
+        new_h = round(img.height * (max_w / img.width))
         img = img.resize((max_w, new_h), Image.Resampling.LANCZOS)
     return img
 
 
-def classify_condition(label: str, crop_rgb: np.ndarray) -> tuple[str, str]:
-    """Estimate drain condition (`clear`, `silted`, `blocked`) from label + local surface cues."""
+def classify_condition(label: str, crop_rgb: np.ndarray) -> tuple[str, str, float]:
+    """Return a cautious condition candidate, note, and heuristic confidence."""
     low = label.lower()
-    if any(k in low for k in ("clog", "flood", "puddle", "block")):
-        return "blocked", "Standing water or visible blockage at kerbside inlet"
+    if any(k in low for k in ("clog", "blocked")):
+        return "blocked", "Detector label suggests blockage; verify at the inlet in the field", 0.55
 
     if crop_rgb.size == 0:
-        return "clear", "Mapped kerbside inlet / storm grate"
+        return "needs_review", "Condition cannot be judged from an empty crop; field review required", 0.0
 
     # Analyze crop color & contrast: dark wet reflection or heavy muddy/brownish debris vs clean iron grate
     arr = crop_rgb.astype(np.float32) / 255.0
@@ -165,17 +166,18 @@ def classify_condition(label: str, crop_rgb: np.ndarray) -> tuple[str, str]:
     luma = 0.299 * r + 0.587 * g + 0.114 * b
     # Warm earthy/mud/leaf litter signature (R > B significantly)
     brown_ratio = float(np.mean((r - b > 0.08) & (luma > 0.15) & (luma < 0.72)))
-    # Very low contrast indicates silt/mud filling in grate slots
-    contrast = float(np.std(luma))
-
-    if brown_ratio > 0.28 or contrast < 0.09:
-        return "silted", "Potential silt/debris accumulation obscuring grate slots (needs field check)"
-    return "clear", "Visible kerbside storm grate / drainage cover"
+    if brown_ratio > 0.28:
+        return "silted", "Image cues may indicate silt/debris; field verification required", 0.3
+    return "needs_review", "Drain detected, but image cues do not establish whether it is clear or obstructed", 0.0
 
 
 def load_models(device_pref: str, use_depth: bool):
     import torch
-    from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, pipeline
+    from transformers import (
+        AutoModelForZeroShotObjectDetection,
+        AutoProcessor,
+        pipeline,
+    )
 
     if device_pref == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -301,7 +303,7 @@ def run_detection_on_image(
         ix1, ix2 = max(0, int(bx1)), min(ww, int(bx2))
         iy1, iy2 = max(0, int(by1)), min(wh, int(by2))
         crop = rgb_np[iy1:iy2, ix1:ix2]
-        condition, note = classify_condition(lbl, crop)
+        condition, note, condition_confidence = classify_condition(lbl, crop)
 
         # Store normalized bbox in FULL original image coordinates so frontend SVG overlay aligns 1:1
         full_bbox = [
@@ -316,6 +318,7 @@ def run_detection_on_image(
             "confidence": round(conf, 3),
             "condition": condition,
             "condition_note": note,
+            "condition_confidence": condition_confidence,
             "est_dist_m": est_dist_m,
             "angle_offset_deg": angle_offset_deg,
             "bbox_norm": full_bbox,
@@ -352,6 +355,13 @@ def deduplicate_detections(raw_features: list[dict[str, Any]], cluster_m: float 
     for idx, feat in enumerate(kept, start=1):
         feat["properties"]["id"] = f"MD-{idx:03d}"
     return kept
+
+
+def write_review_template(path: Path, fieldnames: tuple[str, ...], rows: list[dict[str, Any]]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def main() -> None:
@@ -405,6 +415,15 @@ def main() -> None:
     device, dtype, processor, det_model, depth_pipe = load_models(args.device, use_depth=not args.no_depth)
 
     raw_features: list[dict[str, Any]] = []
+    frame_review_rows: list[dict[str, Any]] = []
+    candidate_review_rows: list[dict[str, Any]] = []
+    frame_model_metadata = {
+        "detector_model": "IDEA-Research/grounding-dino-tiny",
+        "depth_model": "depth-anything/Depth-Anything-V2-Small-hf" if depth_pipe is not None else "none",
+        "condition_method": "classify_condition-v1-heuristic",
+        "box_threshold": args.box_threshold,
+        "text_threshold": args.text_threshold,
+    }
     for idx, (cname, item) in enumerate(queue, start=1):
         img_id = str(item["id"])
         thumb_url = str(item["thumb_1024_url"])
@@ -413,7 +432,7 @@ def main() -> None:
         is_pano = bool(item.get("is_pano"))
         captured_ms = item.get("captured_at")
         captured_date = (
-            datetime.fromtimestamp(captured_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
+            datetime.fromtimestamp(captured_ms / 1000.0, tz=UTC).strftime("%Y-%m-%d")
             if captured_ms
             else "Unknown"
         )
@@ -431,16 +450,52 @@ def main() -> None:
                 text_thresh=args.text_threshold,
                 is_pano=is_pano,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate a bad image/model run and preserve its review row.
             print(f"  [{idx}/{len(queue)}] Skipping {img_id}: {exc}")
+            frame_review_rows.append({
+                **frame_model_metadata,
+                "image_id": img_id,
+                "corridor": cname,
+                "captured_date": captured_date,
+                "model_status": "error",
+                "model_error_type": type(exc).__name__,
+                "prediction_count": 0,
+                "ground_truth_drain_present": "",
+                "reviewer": "",
+                "reviewed_at_utc": "",
+            })
             continue
+
+        frame_review_rows.append({
+            **frame_model_metadata,
+            "image_id": img_id,
+            "corridor": cname,
+            "captured_date": captured_date,
+            "model_status": "ok",
+            "model_error_type": "",
+            "prediction_count": len(dets),
+            "ground_truth_drain_present": "",
+            "reviewer": "",
+            "reviewed_at_utc": "",
+        })
 
         if dets:
             print(f"  [{idx}/{len(queue)}] {cname} ({img_id}): found {len(dets)} micro-drain candidate(s)")
         elif idx % 10 == 0 or idx == len(queue):
             print(f"  [{idx}/{len(queue)}] Processed ({len(raw_features)} raw detections so far)...")
 
-        for d in dets:
+        for detection_index, d in enumerate(dets, start=1):
+            candidate_review_rows.append({
+                "candidate_id": f"{img_id}:{detection_index}",
+                "image_id": img_id,
+                "predicted_label": d["label"],
+                "predicted_condition": d["condition"],
+                "confidence": d["confidence"],
+                "review_label": "",
+                "reviewer": "",
+                "reviewed_at_utc": "",
+                "review_notes": "",
+            })
             bearing = (compass + d["angle_offset_deg"]) % 360.0
             proj_lon, proj_lat = project_gps(cam_lon, cam_lat, bearing, d["est_dist_m"])
             raw_features.append({
@@ -452,6 +507,7 @@ def main() -> None:
                     "label": d["label"],
                     "condition": d["condition"],
                     "condition_note": d["condition_note"],
+                    "condition_confidence": d["condition_confidence"],
                     "confidence": d["confidence"],
                     "est_dist_m": d["est_dist_m"],
                     "bbox_norm": d["bbox_norm"],
@@ -475,7 +531,7 @@ def main() -> None:
         "type": "FeatureCollection",
         "metadata": {
             "catchment_slug": slug,
-            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "generated_at_utc": datetime.now(UTC).isoformat(),
             "frames_scanned": len(queue),
             "raw_detections": len(raw_features),
             "unique_micro_drains": len(deduped),
@@ -486,11 +542,31 @@ def main() -> None:
 
     out_path = out_dir / f"{slug}_micro_drains.geojson"
     out_path.write_text(json.dumps(fc, indent=2), encoding="utf-8")
+    frames_review_path = out_dir / f"{slug}_micro_drain_frames_review.csv"
+    candidates_review_path = out_dir / f"{slug}_micro_drain_candidates_review.csv"
+    write_review_template(
+        frames_review_path,
+        (
+            "image_id", "corridor", "captured_date", "detector_model", "depth_model", "condition_method",
+            "box_threshold", "text_threshold", "model_status", "model_error_type",
+            "prediction_count", "ground_truth_drain_present", "reviewer", "reviewed_at_utc",
+        ),
+        frame_review_rows,
+    )
+    write_review_template(
+        candidates_review_path,
+        (
+            "candidate_id", "image_id", "predicted_label", "predicted_condition", "confidence",
+            "review_label", "reviewer", "reviewed_at_utc", "review_notes",
+        ),
+        candidate_review_rows,
+    )
     print(
         f"\nDone! Scanned {len(queue)} street frames -> {len(deduped)} unique micro-drains "
         f"(clear={counts['clear']}, silted={counts['silted']}, blocked={counts['blocked']})"
     )
     print(f"Saved CPU-ready GeoJSON -> {out_path}")
+    print(f"Saved human-review templates -> {frames_review_path} and {candidates_review_path}")
 
 
 if __name__ == "__main__":

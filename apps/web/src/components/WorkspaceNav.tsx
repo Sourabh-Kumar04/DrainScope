@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, BookOpen, Crosshair, Keyboard, Map as MapIcon, Table2 } from "lucide-react";
+import { useOidcSession } from "@/lib/oidc-context";
 
 const NAV_ITEMS = [
   { href: "/map", label: "Model Map", key: "1", icon: MapIcon, keepQuery: true },
@@ -29,6 +30,7 @@ function WorkspaceNavInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { configured, loading: authLoading, user, login, logout } = useOidcSession();
 
   const scenarioQuery = (() => {
     const params = new URLSearchParams();
@@ -115,6 +117,16 @@ function WorkspaceNavInner() {
         >
           <Keyboard className="h-3.5 w-3.5" />
         </button>
+        {configured && (
+          <button
+            type="button"
+            onClick={() => void (user ? logout() : login())}
+            disabled={authLoading}
+            className="ml-1 rounded border border-[#223042] px-2 py-1 font-mono text-[10px] text-[#8BA0B8] transition hover:bg-[#101722] hover:text-white disabled:opacity-50"
+          >
+            {authLoading ? "Checking…" : user ? "Sign out" : "Sign in"}
+          </button>
+        )}
       </nav>
 
       {shortcutsOpen && (

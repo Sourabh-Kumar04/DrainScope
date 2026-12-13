@@ -17,13 +17,13 @@ const CONDITION_META: Record<
     dot: "bg-rose-500",
     text: "text-rose-400",
     box: "#f43f5e",
-    label: "Blocked / Ponding",
+    label: "Potential Blockage",
   },
   silted: {
     dot: "bg-amber-400",
     text: "text-amber-300",
     box: "#f59e0b",
-    label: "Silted / Debris",
+    label: "Possible Silt / Debris",
   },
   clear: {
     dot: "bg-emerald-400",
@@ -31,7 +31,24 @@ const CONDITION_META: Record<
     box: "#10b981",
     label: "Clear Inlet",
   },
+  needs_review: {
+    dot: "bg-slate-400",
+    text: "text-slate-300",
+    box: "#94a3b8",
+    label: "Condition Needs Review",
+  },
 };
+
+function captureAge(capturedDate: string): { label: string; isHistorical: boolean } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(capturedDate)) return null;
+  const captureMs = Date.parse(`${capturedDate}T00:00:00Z`);
+  if (!Number.isFinite(captureMs) || captureMs > Date.now()) return null;
+  const ageDays = Math.floor((Date.now() - captureMs) / 86_400_000);
+  const years = Math.floor(ageDays / 365.2425);
+  const months = Math.floor((ageDays - years * 365.2425) / 30.44);
+  const label = years > 0 ? `${years}y ${months}m` : months > 0 ? `${months}m` : `${ageDays}d`;
+  return { label, isHistorical: ageDays >= 365 };
+}
 
 export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvidenceCardProps) {
   const [imgSrc, setImgSrc] = useState<string>(drain.thumb_url);
@@ -61,6 +78,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
   };
 
   const meta = CONDITION_META[drain.condition] ?? CONDITION_META.clear;
+  const age = captureAge(drain.captured_date);
   const [x1, y1, x2, y2] =
     Array.isArray(drain.bbox_norm) && drain.bbox_norm.length === 4
       ? drain.bbox_norm
@@ -81,6 +99,11 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           <p className="mt-0.5 text-[11px] text-slate-400">
             Street-Mapped Inlet · Captured {drain.captured_date}
           </p>
+          {age && (
+            <p className={`mt-1 text-[10px] ${age.isHistorical ? "text-amber-300" : "text-slate-500"}`}>
+              Image age: about {age.label}{age.isHistorical ? " · Verify current condition in the field" : ""}
+            </p>
+          )}
         </div>
         <button
           onClick={onClose}
@@ -134,7 +157,13 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           </p>
         </div>
         <div className="px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Curb Dist</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-500">Condition Score</p>
+          <p className="mt-0.5 font-mono text-xs tabular-nums text-white">
+            {drain.condition_confidence == null ? "Not scored" : `${Math.round(drain.condition_confidence * 100)}%`}
+          </p>
+        </div>
+        <div className="px-3 py-2">
+          <p className="text-[10px] uppercase tracking-wider text-slate-500">Est. Curb Dist</p>
           <p className="mt-0.5 font-mono text-xs tabular-nums text-white">~{drain.est_dist_m} m</p>
         </div>
       </div>

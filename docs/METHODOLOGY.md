@@ -1,6 +1,6 @@
 # Hydrological Methodology & Limitations
 
-All basin-scale calculations in `apps/api/app/services/simulation.py` are **100% deterministic** (zero LLM inference) and audited by 18 automated `pytest` tests (`apps/api/tests/test_api.py`).
+All basin-scale calculations in `apps/api/app/services/simulation.py` are **100% deterministic** (zero LLM inference). Regression tests cover API behavior and pipeline condition classification.
 
 ---
 
@@ -10,7 +10,7 @@ Each H3 cell and organic contour pocket is scored on `[0, 1]` from five normaliz
 
 $$\text{WSI} = \text{clip}_{[0,1]}\left(0.25 \cdot \text{TWI}_n + 0.20 \cdot \text{Trap}_n + 0.20 \cdot \text{Runoff}_n + 0.20 \cdot \text{DrainDef}_n + 0.15 \cdot S(I)\right)$$
 
-* **Terrain Pooling (`0.25`, $\text{TWI}_n$):** 90th-percentile Topographic Wetness Index derived from the Copernicus GLO-30 DEM.
+* **Terrain Pooling (`0.25`, $\text{TWI}_n$):** 90th-percentile Topographic Wetness Index derived from the configured 30 m DEM. The checked-in raster-derived artifacts were generated from the FABDEM v1-2 fallback; see the provenance manifest for input hashes and raster metadata.
 * **Depression & Underpass Trap (`0.20`, $\text{Trap}_n$):** Equal blend of DEM sink depth (`sink_max_m`) and OSM sunken road underpass presence (`layer=-1`).
 * **Concrete Runoff (`0.20`, $\text{Runoff}_n$):** Impervious surface fraction from ESA WorldCover 10 m, adjusted by stress-scenario infill and NbS bio-retention reductions (`0% – 40%`).
 * **Mapped Trunk Drain Gap (`0.20`, $\text{DrainDef}_n$):** Distance to nearest OSM waterway/drain, scaled by stress-scenario drain siltation decay and reduced by `28%` (`× 0.72`) when park detention is enabled within `350 m` of a public park `>= 0.25 ha`.
@@ -61,7 +61,10 @@ These are illustrative stress-test multipliers exposed via `GET /v1/catchments/{
 
 ## 5. Known Limitations
 
-1. **30 m DEM Resolution:** Copernicus GLO-30 cannot resolve micro-topography such as kerbs, medians, or narrow underpass ramps (hence OSM `layer=-1` is explicitly injected as a structural trap flag).
+1. **30 m DEM Resolution:** Neither the configured Copernicus GLO-30 source nor the checked-in FABDEM fallback resolves micro-topography such as kerbs, medians, or narrow underpass ramps (hence OSM `layer=-1` is explicitly injected as a structural trap flag). FABDEM v1-2 is CC BY-NC-SA 4.0; commercial use requires separate licensing.
 2. **OSM Trunk-Drain Bias:** OSM reliably maps primary nallahs (e.g., Barapullah) but misses minor colony drains—which is why the offline Street-Level Micro-Drainage Mapper (`extract_micro_drains.py`) was introduced to build a ground-level inlet inventory.
 3. **Operational Interventions Not in Static DEM:** Active municipal measures (such as PWD pre-deployed sump pumps at Moolchand Underpass or seasonal desilting) can keep structurally high-risk dips clear during real storms.
 4. **Monocular Depth Projection Error:** Street-level micro-drain GPS positions are projected from camera coordinates using `compass_angle` and monocular depth (`~3–16 m`) and carry approximate curb-level uncertainty (`±3–8 m`).
+5. **Micro-Drain Condition Is a Candidate:** Image labels and color cues are not field verification. New pipeline outputs use `needs_review` when evidence is ambiguous and attach a low heuristic confidence to blockage/silt candidates. The evaluator supports multiple reviewers per frame/candidate and reports raw exact pairwise agreement and nominal Krippendorff alpha. When there are at least 10 multiply reviewed items and at least 80% of 1,000 item-cluster bootstrap replicates yield a defined alpha, it also reports a 95% percentile interval for reviewer agreement. This interval does not measure model performance. No manually labeled set has been completed, so no real-world accuracy, agreement, or uncertainty result is available.
+6. **Incident Metrics Are Exploratory:** The published ROC-AUC, PR-AUC, and lift values are in-sample ranking metrics clipped to a configured bounding box. They are not spatial/temporal holdout results and should not be described as predictive accuracy.
+7. **Pilot Membership Boundary:** The API and GIS pipeline support a configured Polygon/MultiPolygon. This repository does not include an authoritative Barapullah pilot polygon, so the current pilot uses its explicitly exploratory configured WGS84 bounding box. UI and site-screen responses report which boundary basis is active.

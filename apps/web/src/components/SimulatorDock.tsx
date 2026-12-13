@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bookmark, CalendarClock, ChevronDown, ChevronUp, CloudLightning, CloudRain, Info, RotateCcw, Trash2, Trees } from "lucide-react";
 import type { ProjectionYear } from "@/lib/types";
+import { getApiAuthHeaders } from "@/lib/api-auth";
+import ForecastFreshness from "@/components/ForecastFreshness";
 
 export interface SavedScenarioItem {
   id: string;
@@ -20,6 +22,8 @@ interface CatchmentForecastData {
   catchment_slug: string;
   location_label: string;
   source: "open_meteo_live" | "fallback_monsoon_reference";
+  retrieved_at_utc: string;
+  cache_age_seconds: number;
   antecedent_72h_mm: number;
   moisture_regime: "Dry" | "Moderate" | "Saturated";
   forecast_72h_total_mm: number;
@@ -79,46 +83,86 @@ export default function SimulatorDock({
   onOpenMethodology,
   loading,
 }: SimulatorDockProps) {
+  const activeWorkspaceRef = useRef(workspaceId);
+  activeWorkspaceRef.current = workspaceId;
   const [collapsed, setCollapsed] = useState(true);
   const [savedList, setSavedList] = useState<SavedScenarioItem[]>([]);
   const [scenarioName, setScenarioName] = useState("");
   const [savingScenario, setSavingScenario] = useState(false);
   const [forecast, setForecast] = useState<CatchmentForecastData | null>(null);
+  const [forecastError, setForecastError] = useState<string | null>(null);
+  const [forecastLoading, setForecastLoading] = useState(true);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_BASE}/v1/catchments/barapullah/forecast`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: CatchmentForecastData | null) => {
-        if (data) setForecast(data);
-      })
-      .catch(() => {});
-    return () => controller.abort();
+    let inFlight = false;
+    const loadForecast = async () => {
+      if (inFlight || controller.signal.aborted) return;
+      inFlight = true;
+      try {
+        const response = await fetch(`${API_BASE}/v1/catchments/barapullah/forecast`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Forecast request failed (${response.status})`);
+        const data = await response.json() as CatchmentForecastData;
+        if (!controller.signal.aborted) {
+          setForecast(data);
+          setForecastError(null);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setForecastError(error instanceof Error ? error.message : "Forecast request failed.");
+        }
+      } finally {
+        inFlight = false;
+        if (!controller.signal.aborted) setForecastLoading(false);
+      }
+    };
+    void loadForecast();
+    const refreshTimer = window.setInterval(() => { void loadForecast(); }, 15 * 60 * 1000);
+    return () => {
+      window.clearInterval(refreshTimer);
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(
-      `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
-      { signal: controller.signal }
-    )
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows: SavedScenarioItem[]) => {
-        if (Array.isArray(rows)) setSavedList(rows);
-      })
-      .catch(() => {});
+    setSavedList([]);
+    setStorageError(null);
+    setSavingScenario(false);
+    if (workspaceId) void (async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
+          { signal: controller.signal, headers: await getApiAuthHeaders() }
+        );
+        if (!response.ok) throw new Error(`Scenario list request failed (${response.status})`);
+        const rows: SavedScenarioItem[] = await response.json();
+        if (Array.isArray(rows) && !controller.signal.aborted) setSavedList(rows);
+      } catch (err) {
+        if (!controller.signal.aborted) setStorageError(err instanceof Error ? err.message : "Scenario list request failed");
+      }
+    })();
     return () => controller.abort();
   }, [workspaceId]);
 
   const handleSaveScenario = async () => {
+    const requestWorkspace = workspaceId;
+    if (!requestWorkspace) {
+      setStorageError("Sign in to a workspace before saving scenarios.");
+      return;
+    }
     const trimmed = scenarioName.trim() || `${activeScenario.label} · ${rainfallMmHr}mm · -${nbsPct}% Green`;
     setSavingScenario(true);
+    setStorageError(null);
     try {
       const res = await fetch(
         `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
           body: JSON.stringify({
             catchment_slug: "barapullah",
             name: trimmed,
@@ -130,22 +174,39 @@ export default function SimulatorDock({
           }),
         }
       );
-      if (res.ok) {
-        const created: SavedScenarioItem = await res.json();
-        setSavedList((prev) => [created, ...prev]);
+      if (!res.ok) throw new Error(`Scenario save failed (${res.status})`);
+      const created: SavedScenarioItem = await res.json();
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        setSavedList((prev) => [created, ...prev].slice(0, 50));
         setScenarioName("");
       }
+    } catch (err) {
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        setStorageError(err instanceof Error ? err.message : "Scenario save failed");
+      }
     } finally {
-      setSavingScenario(false);
+      if (activeWorkspaceRef.current === requestWorkspace) setSavingScenario(false);
     }
   };
 
   const handleDeleteScenario = async (id: string) => {
+    const requestWorkspace = workspaceId;
+    if (!requestWorkspace) return;
+    const removed = savedList.find((item) => item.id === id);
     setSavedList((prev) => prev.filter((item) => item.id !== id));
-    await fetch(
-      `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios/${encodeURIComponent(id)}`,
-      { method: "DELETE" }
-    ).catch(() => {});
+    setStorageError(null);
+    try {
+      const response = await fetch(
+        `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: await getApiAuthHeaders() }
+      );
+      if (!response.ok) throw new Error(`Scenario delete failed (${response.status})`);
+    } catch (err) {
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        if (removed) setSavedList((prev) => [removed, ...prev].slice(0, 50));
+        setStorageError(err instanceof Error ? err.message : "Scenario delete failed");
+      }
+    }
   };
   const isModified = rainfallMmHr !== 60 || projectionYears !== 0 || nbsPct !== 0 || parkDetention;
   const activeScenario = SCENARIOS.find((t) => t.yr === projectionYears) ?? SCENARIOS[0];
@@ -303,12 +364,14 @@ export default function SimulatorDock({
                       : "bg-emerald-500/15 text-emerald-300"
                   }`}
                 >
-                  {forecast.moisture_regime} ({forecast.antecedent_72h_mm} mm/72h)
+                  {forecast.moisture_regime} · Antecedent 72h: {forecast.antecedent_72h_mm} mm
                 </span>
               </div>
+              {forecast.source === "fallback_monsoon_reference" && <p className="mt-1 text-amber-300">Live weather is unavailable; showing seasonal reference rainfall.</p>}
+              <p className="mt-1 text-[9px]"><ForecastFreshness source={forecast.source} retrievedAtUtc={forecast.retrieved_at_utc} cacheAgeSeconds={forecast.cache_age_seconds} /></p>
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[#94A3B8]">
                 <span className="font-mono tabular-nums">
-                  Peak: <strong className="text-white">{forecast.peak_1h_mm_hr} mm/hr</strong> · 72h:{" "}
+                  Peak: <strong className="text-white">{forecast.peak_1h_mm_hr} mm/hr</strong> · Next 72h forecast:{" "}
                   {forecast.forecast_72h_total_mm} mm
                 </span>
                 <button
@@ -321,6 +384,8 @@ export default function SimulatorDock({
               </div>
             </div>
           )}
+          {forecastLoading && <p role="status" className="text-[10px] text-slate-400">Loading rainfall outlook…</p>}
+          {forecastError && <p role="alert" className="text-[10px] text-rose-300">Rainfall outlook unavailable: {forecastError}</p>}
 
           {/* 3. Nature-Based Solutions */}
           <div className="border-t border-[#263445] pt-3">
@@ -363,6 +428,7 @@ export default function SimulatorDock({
               </span>
               <span className="font-mono text-[10px] text-[#64748B]">{workspaceId}</span>
             </div>
+            {storageError && <p role="alert" className="mb-2 text-[10px] text-rose-300">{storageError}</p>}
             <div className="flex gap-1.5">
               <input
                 type="text"

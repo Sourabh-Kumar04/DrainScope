@@ -19,13 +19,17 @@ npm run build
 npm run start
 ```
 
+The Docker image uses a multi-stage standalone production build and runs as an unprivileged user. For Compose or other container builds, pass `NEXT_PUBLIC_API_URL`, OIDC public settings, and optional Mapillary/basemap values as build arguments; Next.js embeds `NEXT_PUBLIC_*` values in browser bundles during `npm run build`, so rebuild the image after changing them. These values are public to browser users and must not contain server secrets.
+
 ### Routes
-* `/` — Project overview & entry
-* `/workspace` — 3D catchment map, draped floodwater, live road streamlines, street-mapped micro-drain pins, WebGL Street Flood modal & 3D Shallow-Water Sandbox
-* `/workspace/hotspots` — "Fix First" (`IPS`) ranked hotspot register + CSV/GeoJSON exports
-* `/workspace/screener` — Batch site & portfolio screener (`1–100` coordinates)
-* `/workspace/analytics` — Catchment statistics & NbS park detention summary
-* `/methodology` — Transparent equations, data licenses, and limitations
+* `/` — Project overview, rainfall scenario preview, and current exploratory validation summary
+* `/map` — 2D/3D screening map, rainfall/NbS scenarios, incident and street-inlet layers, forecast context, zone briefs, and flow sandbox
+* `/hotspots` — Ranked priority register with risk-tier filters and CSV/GeoJSON exports
+* `/screener` — Batch site and portfolio screening (`1–100` coordinates)
+* `/impact` — Park detention and scenario sensitivity estimates
+* `/about` — Accuracy, methodology, data sources, calibration, field reports, and review queue
+
+The map's Layers panel shows the active pilot-boundary basis, model resolution, validation scope, provenance dates/checksums when recorded, and supporting-layer load status. Deck.gl is loaded only when H3 grid view is selected; the initial contour view does not load the optional H3 renderer.
 
 ## Troubleshooting Port 3000 (WSL2)
 

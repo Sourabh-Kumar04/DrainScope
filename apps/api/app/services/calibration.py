@@ -1,6 +1,11 @@
 from pathlib import Path
+
 from app.schemas import CalibrateWeightsRequest, CalibrateWeightsResponse
-from app.services.geo_metrics import load_aoi_incidents, ranking_metrics, tag_positive_cells
+from app.services.geo_metrics import (
+    load_aoi_incidents,
+    ranking_metrics,
+    tag_positive_cells,
+)
 
 
 def evaluate_calibrated_weights(

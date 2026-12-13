@@ -9,6 +9,7 @@ __pycache__/
 node_modules/
 apps/web/.next/
 apps/web/out/
+*.tsbuildinfo
 
 # Environment & local GIS rasters
 .env

@@ -1,11 +1,16 @@
+import hashlib
+import importlib.util
 import json
 from pathlib import Path
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+
 from app.dependencies import get_engine
 from app.main import app
-from app.services.simulation import CatchmentEngine
+from app.schemas import ValidationReport
+from app.services.simulation import CatchmentEngine, _raster_window_for_wgs84
 
 
 @pytest.fixture
@@ -128,7 +133,8 @@ def test_client(tmp_path: Path):
 
     engine = CatchmentEngine(data_dir=tmp_path)
     app.dependency_overrides[get_engine] = lambda: engine
-    yield TestClient(app), tmp_path
+    backend_options = {"use_uvloop": True} if importlib.util.find_spec("uvloop") else {}
+    yield TestClient(app, backend_options=backend_options), tmp_path
     app.dependency_overrides.clear()
 
 
@@ -140,6 +146,106 @@ def test_health_and_list(test_client):
     assert "X-Process-Time-Ms" in r.headers
     r_list = client.get("/v1/catchments")
     assert r_list.status_code == 200 and r_list.json()[0]["slug"] == "barapullah"
+
+
+def test_scenario_delete_cors_preflight(test_client):
+    client, _ = test_client
+    response = client.options(
+        "/v1/workspaces/default/scenarios/SCN-12345678",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+    assert response.status_code == 200
+    assert "DELETE" in response.headers["access-control-allow-methods"]
+
+
+def test_wgs84_bounds_transform_to_raster_crs():
+    pytest.importorskip("rasterio")
+    from affine import Affine
+    from rasterio.io import MemoryFile
+    from rasterio.warp import transform as reproject_xy
+
+    # UTM zone 43N, covering the Barapullah pilot area.
+    east, north = reproject_xy("EPSG:4326", "EPSG:32643", [77.23], [28.56])
+    transform = Affine(10, 0, east[0] - 5000, 0, -10, north[0] + 5000)
+    with MemoryFile() as memfile, memfile.open(
+        driver="GTiff", height=1000, width=1000, count=1, dtype="uint8",
+        crs="EPSG:32643", transform=transform,
+    ) as src:
+        window = _raster_window_for_wgs84(src, (77.23, 28.56, 77.232, 28.562))
+        assert 0 <= window.col_off < src.width
+        assert 0 <= window.row_off < src.height
+        assert window.width > 0 and window.height > 0
+
+
+def test_forecast_requires_configured_catchment(test_client):
+    client, _ = test_client
+    response = client.get("/v1/catchments/najafgarh/forecast")
+    assert response.status_code == 400
+    assert "No forecast location configured" in response.json()["detail"]
+
+
+def test_field_incident_rejects_coordinates_outside_configured_bbox(tmp_path: Path):
+    engine = CatchmentEngine(data_dir=tmp_path)
+    (tmp_path / "barapullah_config.json").write_text(
+        json.dumps({"bbox_wgs84": [77.175, 28.515, 77.275, 28.595]}),
+        encoding="utf-8",
+    )
+    request = {
+        "location": "Outside pilot boundary",
+        "lat": 28.60,
+        "lng": 77.23,
+        "observed_depth_cm": 35,
+    }
+    from app.schemas import FieldIncidentCreate
+
+    with pytest.raises(ValueError, match="outside the configured"):
+        engine.report_field_incident("barapullah", FieldIncidentCreate(**request))
+
+
+def test_checked_in_flow_paths_stay_in_buffered_pilot_extent():
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    engine = CatchmentEngine(data_dir=data_dir)
+    paths = engine.get_flow_paths("barapullah")
+    assert paths.source == "dem_d8"
+    assert paths.paths
+    for path in paths.paths:
+        assert len(path.path) == len(path.timestamps)
+        for lng, lat in path.path:
+            assert 77.16 <= lng <= 77.29
+            assert 28.50 <= lat <= 28.61
+
+
+def test_validation_report_declares_incident_file_checksum():
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    report_data = json.loads((data_dir / "barapullah_validation.json").read_text(encoding="utf-8"))
+    report = ValidationReport(**report_data)
+    source = data_dir / report.source_file
+    assert report.source_sha256
+    assert report.source_sha256 == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_forecast_rejects_incomplete_72_hour_window(monkeypatch):
+    from app.services import forecast
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            payload = {"hourly": {"time": [f"hour-{i}" for i in range(96)], "precipitation": [0.0] * 96}}
+            return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(forecast.urllib.request, "urlopen", lambda *_args, **_kwargs: FakeResponse())
+    forecast._CACHE.pop("barapullah", None)
+    result = forecast.get_catchment_forecast("barapullah")
+    assert result.source == "fallback_monsoon_reference"
+    forecast._CACHE.pop("barapullah", None)
 
 
 def test_h3_storm_and_nbs_directionality(test_client):

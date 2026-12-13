@@ -6,7 +6,8 @@ import { ArrowUpDown, Download, ExternalLink, Search } from "lucide-react";
 import { simulateOrganicZones } from "@/lib/api";
 import { downloadFile, toCsv } from "@/lib/export";
 import { useScenarioParams } from "@/lib/useScenarioParams";
-import type { ProjectionYear, RiskTier, ZoneFeatureCollection, ZoneProperties } from "@/lib/types";
+import type { CatchmentSummary, ProjectionYear, RiskTier, ZoneFeatureCollection, ZoneProperties } from "@/lib/types";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm" | "nearest_drain_m" | "park_offset_pct";
 
@@ -19,27 +20,35 @@ const TIER_TEXT: Record<RiskTier, string> = {
 
 function HotspotsRegisterPage() {
   const { rain, setRain, yr, setYr } = useScenarioParams();
+  const requestRain = useDebouncedValue(rain);
+  const requestYr = useDebouncedValue(yr);
   const [zonesFc, setZonesFc] = useState<ZoneFeatureCollection | null>(null);
+  const [zoneSummary, setZoneSummary] = useState<CatchmentSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [tierFilter, setTierFilter] = useState<string>("ALL");
+  const [tierFilter, setTierFilter] = useState<"ALL" | RiskTier>("ALL");
   const [underpassOnly, setUnderpassOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortKey>("ips_score");
   const [sortAsc, setSortAsc] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageSize = 25;
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setError(null);
     simulateOrganicZones(
       "barapullah",
-      { rainfall_mm_hr: rain, projection_years: yr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false },
+      { rainfall_mm_hr: requestRain, projection_years: requestYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false },
       controller.signal
     )
-      .then((res) => setZonesFc(res.zones_geojson))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .then((res) => { setZonesFc(res.zones_geojson); setZoneSummary(res.summary); })
+      .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [rain, yr]);
+  }, [requestRain, requestYr]);
 
   const rows = useMemo<ZoneProperties[]>(() => {
     if (!zonesFc) return [];
@@ -66,6 +75,17 @@ function HotspotsRegisterPage() {
       });
   }, [zonesFc, search, tierFilter, underpassOnly, sortBy, sortAsc]);
 
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const visibleRows = rows.slice(page * pageSize, (page + 1) * pageSize);
+
+  useEffect(() => {
+    setPage(0);
+  }, [search, tierFilter, underpassOnly, sortBy, sortAsc, requestRain, requestYr]);
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount - 1));
+  }, [pageCount]);
+
   const kpis = useMemo(() => {
     let critical = 0;
     let high = 0;
@@ -90,6 +110,11 @@ function HotspotsRegisterPage() {
     }
   };
 
+  const ariaSortFor = (key: SortKey): "ascending" | "descending" | "none" => {
+    if (sortBy !== key) return "none";
+    return sortAsc ? "ascending" : "descending";
+  };
+
   const handleExportCsv = () => {
     const flat = rows.map((z) => ({
       zone_id: z.zone_id,
@@ -110,7 +135,12 @@ function HotspotsRegisterPage() {
       lat: z.centroid_lat,
       lng: z.centroid_lng,
     }));
-    downloadFile(`barapullah_hotspots_${rain}mm_${yr}yr.csv`, toCsv(flat), "text/csv;charset=utf-8");
+    try {
+      downloadFile(`barapullah_hotspots_${rain}mm_${yr}yr.csv`, toCsv(flat, zoneSummary?.data_attribution ?? "Source products could not be verified; consult the catchment provenance documentation."), "text/csv;charset=utf-8");
+      setExportMessage("CSV export started.");
+    } catch (err) {
+      setExportMessage(`Export failed: ${err instanceof Error ? err.message : "Browser could not create the download."}`);
+    }
   };
 
   const handleExportGeoJson = () => {
@@ -122,15 +152,20 @@ function HotspotsRegisterPage() {
         catchment: "barapullah",
         rainfall_mm_hr: rain,
         stress_scenario_yr: yr,
-        attribution: "Copernicus GLO-30 DEM | ESA WorldCover 10m (CC BY 4.0) | OpenStreetMap contributors (ODbL)",
+        attribution: zoneSummary?.data_attribution ?? "Source products could not be verified; consult the catchment provenance documentation.",
       },
       features: zonesFc.features.filter((f) => ids.has(f.properties.zone_id)),
     };
-    downloadFile(
-      `barapullah_hotspots_${rain}mm_${yr}yr.geojson`,
-      JSON.stringify(payload, null, 2),
-      "application/geo+json"
-    );
+    try {
+      downloadFile(
+        `barapullah_hotspots_${rain}mm_${yr}yr.geojson`,
+        JSON.stringify(payload, null, 2),
+        "application/geo+json"
+      );
+      setExportMessage("GeoJSON export started.");
+    } catch (err) {
+      setExportMessage(`Export failed: ${err instanceof Error ? err.message : "Browser could not create the download."}`);
+    }
   };
 
   return (
@@ -165,6 +200,7 @@ function HotspotsRegisterPage() {
           </button>
         </div>
       </div>
+      {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
       {/* Hairline KPI Strip */}
       <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] border-b border-[#223042] font-mono sm:grid-cols-4 sm:divide-y-0">
@@ -200,9 +236,11 @@ function HotspotsRegisterPage() {
         </div>
 
         <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 text-xs">
-          {(["ALL", "Critical", "High", "Moderate"] as const).map((t) => (
+          {(["ALL", "Critical", "High", "Moderate", "Low"] as const).map((t) => (
             <button
               key={t}
+              type="button"
+              aria-pressed={tierFilter === t}
               onClick={() => setTierFilter(t)}
               className={`rounded px-2.5 py-1 text-[11px] font-medium transition ${
                 tierFilter === t ? "bg-[#192436] text-[#5BB4F8]" : "text-slate-400 hover:text-white"
@@ -214,6 +252,8 @@ function HotspotsRegisterPage() {
         </div>
 
         <button
+          type="button"
+          aria-pressed={underpassOnly}
           onClick={() => setUnderpassOnly((v) => !v)}
           className={`rounded-md border px-3 py-1.5 text-[11px] font-medium transition ${
             underpassOnly
@@ -229,6 +269,7 @@ function HotspotsRegisterPage() {
             <button
               key={v}
               type="button"
+              aria-pressed={rain === v}
               onClick={() => setRain(v)}
               className={`rounded px-2 py-1 transition ${
                 rain === v ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
@@ -244,6 +285,7 @@ function HotspotsRegisterPage() {
             <button
               key={y}
               type="button"
+              aria-pressed={yr === y}
               onClick={() => setYr(y)}
               className={`rounded px-2 py-1 transition ${
                 yr === y ? "bg-[#192436] font-semibold text-white" : "text-slate-400 hover:text-white"
@@ -262,27 +304,32 @@ function HotspotsRegisterPage() {
             <tr>
               <th className="px-4 py-3">Zone</th>
               <th className="px-3 py-3">Tier</th>
-              <th className="px-3 py-3">
+              <th aria-sort={ariaSortFor("ips_score")} className="px-3 py-3">
                 <button onClick={() => toggleSort("ips_score")} className="inline-flex items-center gap-1 hover:text-white">
                   Priority <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-3 py-3">
+              <th aria-sort={ariaSortFor("wsi_score")} className="px-3 py-3">
+                <button onClick={() => toggleSort("wsi_score")} className="inline-flex items-center gap-1 hover:text-white">
+                  Susceptibility <ArrowUpDown className="h-3 w-3" />
+                </button>
+              </th>
+              <th aria-sort={ariaSortFor("est_ponding_cm")} className="px-3 py-3">
                 <button onClick={() => toggleSort("est_ponding_cm")} className="inline-flex items-center gap-1 hover:text-white">
                   Depth <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-3 py-3">
+              <th aria-sort={ariaSortFor("rain_to_flood_mm")} className="px-3 py-3">
                 <button onClick={() => toggleSort("rain_to_flood_mm")} className="inline-flex items-center gap-1 hover:text-white">
                   Onset <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-3 py-3">
+              <th aria-sort={ariaSortFor("nearest_drain_m")} className="px-3 py-3">
                 <button onClick={() => toggleSort("nearest_drain_m")} className="inline-flex items-center gap-1 hover:text-white">
                   Nearest Drain <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
-              <th className="px-3 py-3">
+              <th aria-sort={ariaSortFor("park_offset_pct")} className="px-3 py-3">
                 <button onClick={() => toggleSort("park_offset_pct")} className="inline-flex items-center gap-1 hover:text-white">
                   Park Relief <ArrowUpDown className="h-3 w-3" />
                 </button>
@@ -291,20 +338,26 @@ function HotspotsRegisterPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1A2535]">
-            {loading ? (
+            {error ? (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center font-mono text-slate-400">
+                <td colSpan={9} role="alert" className="px-4 py-10 text-center text-rose-300">
+                  Could not load hotspot data: {error}
+                </td>
+              </tr>
+            ) : loading ? (
+              <tr>
+                <td colSpan={9} className="px-4 py-10 text-center font-mono text-slate-400">
                   Loading Barapullah zones…
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
                   No zones match your current filters.
                 </td>
               </tr>
             ) : (
-              rows.map((z) => (
+              visibleRows.map((z) => (
                 <tr key={z.zone_id} className="transition hover:bg-white/[0.025]">
                   <td className="px-4 py-3">
                     <p className="font-mono font-semibold text-white">{z.zone_id}</p>
@@ -316,6 +369,7 @@ function HotspotsRegisterPage() {
                     </span>
                   </td>
                   <td className="px-3 py-3 font-mono font-semibold tabular-nums text-white">{Math.round(z.ips_score * 100)}</td>
+                  <td className="px-3 py-3 font-mono tabular-nums text-slate-200">{Math.round(z.wsi_score * 100)}</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-rose-300">~{z.est_ponding_cm} cm</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
                   <td className="px-3 py-3">
@@ -339,6 +393,30 @@ function HotspotsRegisterPage() {
             )}
           </tbody>
         </table>
+      </div>
+      <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+        <span>
+          {rows.length === 0 ? "0 zones" : `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, rows.length)} of ${rows.length} zones`}
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPage((current) => Math.max(0, current - 1))}
+            disabled={page === 0}
+            className="rounded border border-[#223042] px-2.5 py-1 disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span className="font-mono">{page + 1} / {pageCount}</span>
+          <button
+            type="button"
+            onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
+            disabled={page >= pageCount - 1}
+            className="rounded border border-[#223042] px-2.5 py-1 disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
       </div>
     </div>
   );

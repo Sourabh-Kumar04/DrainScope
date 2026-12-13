@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Layer } from "@deck.gl/core";
-import { MapboxOverlay } from "@deck.gl/mapbox";
-import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 import type {
   BasemapMode, DisplayMode, FlowPathItem, GenericFeatureCollection, HexFeature,
@@ -24,6 +22,8 @@ interface CatchmentMapProps {
   flowPaths: FlowPathItem[];
   metric: MetricMode;
   displayMode: DisplayMode;
+  h3DataLoading?: boolean;
+  h3DataError?: string | null;
   basemap: BasemapMode;
   is3D: boolean;
   showFlow: boolean;
@@ -43,6 +43,12 @@ interface CatchmentMapProps {
 }
 
 const EMPTY_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+
+type DeckRuntime = {
+  MapboxOverlay: typeof import("@deck.gl/mapbox").MapboxOverlay;
+  H3HexagonLayer: typeof import("@deck.gl/geo-layers").H3HexagonLayer;
+};
+type MapboxOverlayInstance = InstanceType<DeckRuntime["MapboxOverlay"]>;
 
 function resolveBasemapStyle(mode: BasemapMode): string | StyleSpecification {
   if (mode === "satellite") {
@@ -77,38 +83,6 @@ function buildFlowBedsFC(paths: FlowPathItem[]): FeatureCollection<LineString> {
   };
 }
 
-function sampleSubPath(coords: [number, number][], tStart: number, tEnd: number): [number, number][] {
-  const n = coords.length;
-  if (n < 2) return coords;
-  const maxIdx = n - 1;
-  const interp = (t: number): [number, number] => {
-    const f = Math.max(0, Math.min(1, t)) * maxIdx;
-    const i = Math.min(maxIdx - 1, Math.floor(f));
-    const frac = f - i;
-    return [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * frac, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * frac];
-  };
-  const out: [number, number][] = [interp(tStart)];
-  for (let i = Math.ceil(tStart * maxIdx); i <= Math.floor(tEnd * maxIdx); i++) {
-    if (i > 0 && i < maxIdx) out.push(coords[i]);
-  }
-  out.push(interp(tEnd));
-  return out;
-}
-
-function buildFlowPulsesFC(paths: FlowPathItem[], phase: number): FeatureCollection<LineString> {
-  const features: Feature<LineString>[] = [];
-  for (let i = 0; i < paths.length; i++) {
-    const p = paths[i];
-    if (p.path.length < 2) continue;
-    const head = (phase + ((i * 0.371) % 1.0)) % 1.0;
-    const tail = Math.max(0, head - 0.22);
-    if (head - tail < 0.03) continue;
-    const seg = sampleSubPath(p.path, tail, head);
-    if (seg.length >= 2) features.push({ type: "Feature", geometry: { type: "LineString", coordinates: seg }, properties: { kind: p.kind } });
-  }
-  return { type: "FeatureCollection", features };
-}
-
 function buildSelectionOverlay(zone: ZoneProperties | null, stormProgress: number): { lines: FeatureCollection<LineString>; points: FeatureCollection<Point> } {
   if (!zone) return { lines: EMPTY_FC as FeatureCollection<LineString>, points: EMPTY_FC as FeatureCollection<Point> };
   const origin: [number, number] = [zone.centroid_lng, zone.centroid_lat];
@@ -141,17 +115,21 @@ function hexFillColor(v: number, opacity: number): [number, number, number, numb
 export default function CatchmentMap(props: CatchmentMapProps) {
   const {
     zones, hexes, drains, parks, underpasses, incidents, microDrains, flowPaths,
-    metric, displayMode, basemap, is3D, showFlow, stormMinute, contourOpacity,
+    metric, displayMode, h3DataLoading = false, h3DataError = null,
+    basemap, is3D, showFlow, stormMinute, contourOpacity,
     showDrains, showParks, showIncidents, showUnderpasses = false, showMicroDrains,
     selectedZone, rightPanelOpen = false, flyTarget, onSelectZone, onSelectMicroDrain,
   } = props;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const overlayRef = useRef<MapboxOverlay | null>(null);
+  const overlayRef = useRef<MapboxOverlayInstance | null>(null);
   const basemapInitRef = useRef<BasemapMode>(basemap);
   const [styleVersion, setStyleVersion] = useState(0);
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; zone: ZoneProperties } | null>(null);
+  const [deckRuntime, setDeckRuntime] = useState<DeckRuntime | null>(null);
+  const [deckLoadError, setDeckLoadError] = useState<string | null>(null);
+  const [deckLoadAttempt, setDeckLoadAttempt] = useState(0);
 
   const liveRef = useRef({
     is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
@@ -225,7 +203,6 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-zones", (cur.zones ?? EMPTY_FC) as FeatureCollection],
       ["ds-drains", (cur.drains ?? EMPTY_FC) as FeatureCollection],
       ["ds-flow-beds", buildFlowBedsFC(cur.flowPaths)],
-      ["ds-flow-pulses", buildFlowPulsesFC(cur.flowPaths, 0)],
       ["ds-underpasses", (cur.underpasses ?? EMPTY_FC) as FeatureCollection],
       ["ds-incidents", (cur.incidents ?? EMPTY_FC) as FeatureCollection],
       ["ds-micro-drains", (cur.microDrains ?? EMPTY_FC) as FeatureCollection],
@@ -236,7 +213,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
       if (!existing) {
         map.addSource(id, { type: "geojson", data });
-      } else if (id !== "ds-sel-lines" && id !== "ds-sel-pts" && id !== "ds-flow-pulses") {
+      } else if (id !== "ds-sel-lines" && id !== "ds-sel-pts") {
         existing.setData(data);
       }
     }
@@ -262,11 +239,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       paint: { "line-color": ["match", ["get", "kind"], "road", "#38bdf8", "drain", "#7dd3fc", "#0ea5e9"], "line-dasharray": [2.2, 2.4], "line-width": ["match", ["get", "kind"], "road", 1.8, 1.3], "line-opacity": ["match", ["get", "kind"], "road", 0.55, 0.38] },
     });
     addSafe({
-      id: "ds-flow-pulses-glow", type: "line", source: "ds-flow-pulses", layout: { "line-cap": "round", "line-join": "round" },
+      id: "ds-flow-pulses-glow", type: "line", source: "ds-flow-beds", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": ["match", ["get", "kind"], "road", "#0284c7", "drain", "#38bdf8", "#7dd3fc"], "line-width": ["match", ["get", "kind"], "road", 5.2, 4.2], "line-opacity": 0.36, "line-blur": 2.2 },
     });
     addSafe({
-      id: "ds-flow-pulses-core", type: "line", source: "ds-flow-pulses", layout: { "line-cap": "round", "line-join": "round" },
+      id: "ds-flow-pulses-core", type: "line", source: "ds-flow-beds", layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": "#bae6fd", "line-width": ["match", ["get", "kind"], "road", 1.6, 1.2], "line-opacity": 0.72 },
     });
 
@@ -312,7 +289,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       id: "ds-micro-drains-pts", type: "circle", source: "ds-micro-drains",
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 4.5, 16, 8],
-        "circle-color": ["match", ["get", "condition"], "blocked", "#f43f5e", "silted", "#f59e0b", "#10b981"],
+        "circle-color": ["match", ["get", "condition"], "blocked", "#f43f5e", "silted", "#f59e0b", "needs_review", "#94a3b8", "#10b981"],
         "circle-stroke-width": 2, "circle-stroke-color": "#0E1116",
       },
     });
@@ -332,7 +309,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       bearing: liveRef.current.is3D ? -20 : 0,
       maxPitch: 75,
       antialias: true,
-      attributionControl: { compact: true, customAttribution: "Copernicus GLO-30" },
+      attributionControl: { compact: true, customAttribution: "Elevation: AWS Terrarium tiles" },
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     map.on("style.load", () => { installNative3DLayers(map); setStyleVersion((v) => v + 1); });
@@ -356,9 +333,18 @@ export default function CatchmentMap(props: CatchmentMapProps) {
 
     const showPopup = (lngLat: maplibregl.LngLatLike, title: string, accent: string, sub: string) => {
       closePopup();
+      const content = document.createElement("div");
+      content.style.cssText = "background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;";
+      const heading = document.createElement("div");
+      heading.style.cssText = `font-weight:700;color:${accent};`;
+      heading.textContent = title;
+      const detail = document.createElement("div");
+      detail.style.cssText = "color:#94A3B8;margin-top:2px;";
+      detail.textContent = sub;
+      content.append(heading, detail);
       activePopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: "260px", className: "ds-map-popup" })
         .setLngLat(lngLat)
-        .setHTML(`<div style="background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;"><div style="font-weight:700;color:${accent};">${title}</div><div style="color:#94A3B8;margin-top:2px;">${sub}</div></div>`)
+        .setDOMContent(content)
         .addTo(map);
     };
 
@@ -372,7 +358,22 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         const full = typeof p.id === "string" ? microDrainsByIdRef.current.get(p.id) : undefined;
         if (full) liveRef.current.onSelectMicroDrain?.(full);
       } else if (hit.layerId === "ds-incidents-pts") {
-        showPopup(e.lngLat, String(p.name || p.location || "Historical Waterlogging Incident"), "#FBBF24", `Source: ${String(p.source || "Public Monsoon Record")}${p.date ? ` · ${String(p.date)}` : ""}`);
+        const reported = typeof p.reported_at_utc === "string"
+          ? ` · Reported ${p.reported_at_utc.slice(0, 10)}`
+          : "";
+        const observedAt = typeof p.observed_at_utc === "string"
+          ? ` · Observed ${new Date(p.observed_at_utc).toLocaleString()}`
+          : "";
+        const observed = !reported && p.date ? ` · ${String(p.date)}` : "";
+        const sourceReference = typeof p.source_reference === "string" && p.source_reference
+          ? ` · Reference: ${p.source_reference}`
+          : "";
+        showPopup(
+          e.lngLat,
+          String(p.name || p.location || "Historical Waterlogging Incident"),
+          "#FBBF24",
+          `Source: ${String(p.source || "Public Monsoon Record")}${observedAt}${reported || observed}${sourceReference}`,
+        );
       } else if (hit.layerId === "ds-underpasses-pts") {
         showPopup(e.lngLat, String(p.name || "Sunken Road Underpass / DEM Dip"), "#FB7185", "Road Underpass / Low-Lying Dip (OSM / DEM)");
       } else if (hit.layerId === "ds-zones-fill") {
@@ -509,7 +510,6 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-incidents", (incidents ?? EMPTY_FC) as FeatureCollection],
       ["ds-micro-drains", (microDrains ?? EMPTY_FC) as FeatureCollection],
       ["ds-flow-beds", buildFlowBedsFC(flowPaths)],
-      ["ds-flow-pulses", buildFlowPulsesFC(flowPaths, 0)],
     ];
     for (const [id, data] of updates) (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
   }, [styleVersion, zones, drains, parks, underpasses, incidents, microDrains, flowPaths]);
@@ -528,11 +528,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     let phase = 0;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      const src = map.getSource("ds-flow-pulses") as GeoJSONSource | undefined;
-      if (!src) return;
-      phase = (phase + 0.032) % 1.0;
-      src.setData(buildFlowPulsesFC(flowPaths, phase));
-    }, 100);
+      if (!map.getLayer("ds-flow-pulses-glow") || !map.getLayer("ds-flow-pulses-core")) return;
+      phase = (phase + 0.12) % (Math.PI * 2);
+      const pulse = (Math.sin(phase) + 1) / 2;
+      map.setPaintProperty("ds-flow-pulses-glow", "line-opacity", 0.16 + pulse * 0.26);
+      map.setPaintProperty("ds-flow-pulses-core", "line-opacity", 0.3 + pulse * 0.42);
+    }, 180);
     return () => window.clearInterval(timer);
   }, [styleVersion, showFlow, flowPaths]);
 
@@ -557,22 +558,43 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     }
   }, [flyTarget]);
 
+  useEffect(() => {
+    if (displayMode !== "h3") {
+      setDeckLoadError(null);
+      return;
+    }
+    if (hexes.length === 0 || deckRuntime) return;
+    let active = true;
+    setDeckLoadError(null);
+    Promise.all([import("@deck.gl/mapbox"), import("@deck.gl/geo-layers")])
+      .then(([mapbox, geoLayers]) => {
+        if (active) {
+          setDeckRuntime({ MapboxOverlay: mapbox.MapboxOverlay, H3HexagonLayer: geoLayers.H3HexagonLayer });
+        }
+      })
+      .catch(() => {
+        if (active) setDeckLoadError("The H3 grid renderer could not be loaded.");
+      });
+    return () => { active = false; };
+  }, [displayMode, hexes.length, deckRuntime, deckLoadAttempt]);
+
   const deckLayers = useMemo<Layer[]>(() => {
-    if (displayMode !== "h3" || hexes.length === 0) return [];
-    return [new H3HexagonLayer<HexFeature>({
+    if (displayMode !== "h3" || hexes.length === 0 || !deckRuntime) return [];
+    return [new deckRuntime.H3HexagonLayer<HexFeature>({
       id: "barapullah-h3-unsmoothed-layer", data: hexes, extruded: is3D, elevationScale: is3D ? 45 * stormProgress : 0,
       getElevation: (d) => d[metric], filled: true, stroked: true, lineWidthMinPixels: 0.75,
       getHexagon: (d) => d.h3_id, getFillColor: (d) => hexFillColor(d[metric], contourOpacity), getLineColor: [255, 255, 255, 24],
       updateTriggers: { getFillColor: [metric, contourOpacity], getElevation: [metric, is3D, stormProgress] },
     })];
-  }, [displayMode, hexes, is3D, metric, contourOpacity, stormProgress]);
+  }, [displayMode, hexes, deckRuntime, is3D, metric, contourOpacity, stormProgress]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (displayMode === "h3") {
+      if (!deckRuntime) return;
       if (!overlayRef.current) {
-        const ov = new MapboxOverlay({ interleaved: false, layers: deckLayers });
+        const ov = new deckRuntime.MapboxOverlay({ interleaved: false, layers: deckLayers });
         map.addControl(ov as unknown as maplibregl.IControl);
         overlayRef.current = ov;
       } else {
@@ -583,13 +605,37 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       overlayRef.current = null;
       setStyleVersion((v) => v + 1);
     }
-  }, [displayMode, deckLayers]);
+  }, [displayMode, deckRuntime, deckLayers]);
 
   return (
     <div className={`relative h-full w-full ${(rightPanelOpen || Boolean(selectedZone)) ? "[&_.maplibregl-ctrl-bottom-right]:mr-[332px] xl:[&_.maplibregl-ctrl-bottom-right]:mr-[392px]" : ""}`}>
       <div ref={containerRef} className="h-full w-full" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#06090F]/75 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06090F]/65 to-transparent" />
+      {displayMode === "h3" && hexes.length === 0 && h3DataLoading && !h3DataError && (
+        <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-[#223042] bg-[#101722]/95 px-3 py-2 font-mono text-[10px] text-slate-200 shadow-lg">
+          Loading H3 grid data…
+        </div>
+      )}
+      {displayMode === "h3" && hexes.length === 0 && h3DataError && (
+        <div role="alert" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-rose-400/40 bg-[#251318]/95 px-3 py-2 text-center text-[10px] text-rose-100 shadow-lg">
+          <p>H3 grid data failed to load: {h3DataError}</p>
+          <p className="mt-1 text-rose-200/75">Switch to Zones, then retry H3 Grid.</p>
+        </div>
+      )}
+      {displayMode === "h3" && hexes.length > 0 && !deckRuntime && !deckLoadError && (
+        <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-[#223042] bg-[#101722]/95 px-3 py-2 font-mono text-[10px] text-slate-200 shadow-lg">
+          Loading H3 grid renderer…
+        </div>
+      )}
+      {displayMode === "h3" && deckLoadError && (
+        <div role="alert" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-rose-400/40 bg-[#251318]/95 px-3 py-2 text-center text-[10px] text-rose-100 shadow-lg">
+          <p>{deckLoadError}</p>
+          <button type="button" onClick={() => setDeckLoadAttempt((attempt) => attempt + 1)} className="mt-1 underline underline-offset-2 hover:text-white">
+            Retry H3 layer
+          </button>
+        </div>
+      )}
       {hoverInfo && displayMode === "contours" && (
         <div style={{ left: Math.min(hoverInfo.x + 14, 480), top: Math.max(16, hoverInfo.y + 14) }} className="pointer-events-auto absolute z-30 max-w-xs rounded-md border border-[#263445] bg-[#111925]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
           <div className="flex items-start justify-between gap-2">

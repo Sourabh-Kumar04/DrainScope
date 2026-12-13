@@ -17,12 +17,14 @@ Usage:
 
 import argparse
 import datetime
+import hashlib
 import json
 from pathlib import Path
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from shapely.geometry import Point, box
+from shapely.geometry import Point, box, shape
 
 
 def compute_roc_auc(y_true: np.ndarray, y_score: np.ndarray) -> float:
@@ -51,8 +53,40 @@ def compute_pr_auc(y_true: np.ndarray, y_score: np.ndarray) -> float:
     return float(np.sum(precision[y_t == 1]) / n_pos)
 
 
-def load_incidents(path: Path, bbox: tuple[float, float, float, float]) -> gpd.GeoDataFrame:
-    aoi = box(*bbox)
+def configured_aoi(config: dict, out_dir: Path):
+    filename = config.get("catchment_boundary_filename")
+    if not filename:
+        return box(*config["bbox_wgs84"]), "Configured WGS84 bounding box"
+    if not isinstance(filename, str) or Path(filename).name != filename:
+        raise ValueError("catchment_boundary_filename must be a local filename")
+    boundary_path = out_dir / filename
+    if not boundary_path.is_file():
+        raise FileNotFoundError(f"Configured catchment boundary is missing: {boundary_path}")
+    raw = json.loads(boundary_path.read_text(encoding="utf-8"))
+    kind = raw.get("type")
+    if kind == "FeatureCollection":
+        geometries = [
+            feature.get("geometry") for feature in raw.get("features", [])
+            if isinstance(feature, dict) and feature.get("geometry")
+        ]
+    elif kind == "Feature":
+        geometries = [raw.get("geometry")]
+    else:
+        geometries = [raw]
+    polygons = [shape(geometry) for geometry in geometries if geometry.get("type") in {"Polygon", "MultiPolygon"}]
+    if not polygons or any(geom.is_empty or not geom.is_valid for geom in polygons):
+        raise ValueError("Configured catchment boundary must contain valid Polygon/MultiPolygon geometries")
+    from shapely.ops import unary_union
+
+    return unary_union(polygons), f"GeoJSON boundary {filename}"
+
+
+def load_incidents(
+    path: Path,
+    bbox: tuple[float, float, float, float],
+    aoi=None,
+) -> gpd.GeoDataFrame:
+    aoi = aoi if aoi is not None else box(*bbox)
     if path.suffix.lower() in (".geojson", ".json", ".gpkg", ".shp"):
         gdf = gpd.read_file(path).to_crs("EPSG:4326")
         gdf["geometry"] = gdf.geometry.centroid
@@ -69,7 +103,7 @@ def load_incidents(path: Path, bbox: tuple[float, float, float, float]) -> gpd.G
             geometry=[Point(float(x), float(y)) for x, y in zip(df[lon_col], df[lat_col])],
             crs="EPSG:4326",
         )
-    clipped = gdf[gdf.geometry.within(aoi)].copy().reset_index(drop=True)
+    clipped = gdf[gdf.geometry.apply(aoi.covers)].copy().reset_index(drop=True)
     return clipped
 
 
@@ -84,12 +118,20 @@ def main() -> None:
     slug = cfg["slug"]
     bbox = tuple(cfg["bbox_wgs84"])
     out_dir = Path("data/out")
+    aoi, boundary_description = configured_aoi(cfg, out_dir)
     h3_path = out_dir / f"{slug}_h3_scores.geojson"
     if not h3_path.exists():
         raise FileNotFoundError(f"Missing {h3_path}. Run barapullah_pipeline.py first.")
 
     cells = gpd.read_file(h3_path).to_crs("EPSG:4326")
-    incidents = load_incidents(args.incidents, bbox)
+    if cfg.get("catchment_boundary_filename"):
+        # Keep only H3 cells whose representative point belongs to the configured AOI.
+        # This prevents bbox-generated edge/outside cells from inflating the denominator.
+        cell_points = cells.geometry.representative_point()
+        cells = cells.loc[cell_points.apply(aoi.covers)].copy().reset_index(drop=True)
+        if cells.empty:
+            raise SystemExit(f"No H3 cells fall inside configured boundary for {slug}.")
+    incidents = load_incidents(args.incidents, bbox, aoi)
     if len(incidents) < 5:
         raise SystemExit(f"Need at least 5 incidents inside {slug} bbox for meaningful AUC/Lift; found {len(incidents)}.")
 
@@ -109,8 +151,8 @@ def main() -> None:
     order = np.argsort(-y_score)
     y_sorted = y_true[order]
 
-    top10_n = max(1, int(round(0.10 * n_cells)))
-    top20_n = max(1, int(round(0.20 * n_cells)))
+    top10_n = max(1, round(0.10 * n_cells))
+    top20_n = max(1, round(0.20 * n_cells))
     hit_rate_10 = float(y_sorted[:top10_n].sum() / max(n_pos_cells, 1))
     hit_rate_20 = float(y_sorted[:top20_n].sum() / max(n_pos_cells, 1))
     lift_10 = round(hit_rate_10 / 0.10, 2)
@@ -118,10 +160,15 @@ def main() -> None:
 
     report = {
         "catchment_slug": slug,
-        "validated": True,
-        "status_label": f"Validated Screening · AUC {roc_auc:.2f} · Top-10% Lift {lift_10:.1f}x",
+        "validated": False,
+        "status_label": f"Exploratory In-Sample Fit · AUC {roc_auc:.2f} · Top-10% Lift {lift_10:.1f}x",
+        "evaluation_scope": "exploratory_polygon_fit" if cfg.get("catchment_boundary_filename") else "exploratory_bbox_fit",
+        "evaluation_boundary": boundary_description,
+        "validation_design": "In-sample ranking; no spatial or temporal holdout",
         "source_name": args.source_name,
-        "incident_points_in_aoi": int(len(incidents)),
+        "source_file": args.incidents.name,
+        "source_sha256": hashlib.sha256(args.incidents.read_bytes()).hexdigest(),
+        "incident_points_in_aoi": len(incidents),
         "positive_cells": n_pos_cells,
         "total_cells": int(n_cells),
         "roc_auc": roc_auc,
@@ -129,8 +176,8 @@ def main() -> None:
         "lift_top_10_pct": lift_10,
         "lift_top_20_pct": lift_20,
         "hit_rate_top_20_pct": round(100.0 * hit_rate_20, 1),
-        "evaluated_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "notes": "Evaluated against H3 Res-9 WSI susceptibility scores inside the catchment bounding box.",
+        "evaluated_at_utc": datetime.datetime.now(datetime.UTC).isoformat(),
+        "notes": f"Exploratory fit only: incident labels and susceptibility scores are evaluated on the same H3 cells, and incidents are clipped to the {boundary_description.lower()}. H3 cells are restricted by representative point when a polygon boundary is configured. These metrics do not establish out-of-sample predictive performance.",
     }
 
     out_path = out_dir / f"{slug}_validation.json"

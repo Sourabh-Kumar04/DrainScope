@@ -1,23 +1,45 @@
-# Design System Specification — DrainScope SaaS (Phase 1 Final)
+# DrainScope Interface Guide
 
-High-craft dark geospatial SaaS interface built around a full-bleed 2D street-level canvas, translucent Bento glass cards, restrained obsidian contrast, and plain-English hydrology storytelling.
+This document describes the current web interface in `apps/web`. Keep it aligned with the product as built; proposals belong in `COMPETITIVE_IMPROVEMENT_PLAN.md` until implemented.
 
-## 1. Visual Philosophy & Color System
-- **Canvas-First 2D Street Workspace:** The MapLibre + Deck.gl canvas owns `100vw x 100vh` at `pitch: 0` so real roads, colony names, and drains stay razor sharp without 3D block occlusion.
-- **Base & Surface Tokens:**
-  - **Canvas:** `#080B10` (Obsidian Ink / Carto Dark Matter basemap)
-  - **Bento Glass Cards:** `rgba(12, 18, 26, 0.88)` with `backdrop-filter: blur(20px)` and `1px solid rgba(255, 255, 255, 0.10)` hairline borders.
-  - **Primary Interactive Accent:** `#C8FF00` (Neon Lime) for active rainfall/NbS controls, focus rings, and selection highlights.
-  - **Hydrology Infrastructure Accent:** `#22D3EE` (Hydro Cyan) for two-pass glowing stormwater drains and timeline pills.
-  - **Warm Cream Active Tab:** `#F3F0DF` with `#0A0F16` ink for the `Fix First` / `Flood Risk` mode switcher.
-- **Organic Flood Severity Palette:**
-  - Critical Core (`>=0.68`): `#FB7185` (Coral Rose)
-  - High Risk (`0.52–0.67`): `#FB923C` (Tangerine)
-  - Moderate Pooling (`0.38–0.51`): `#0E7490` (Deep Hydro Teal)
-  - NbS Parks & Relief: `#10B981` / `#34D399` (Emerald)
+## Product framing
 
-## 2. Typography & Motion
-- **UI & Headings:** `Plus Jakarta Sans` (Weights `400`, `500`, `600`, `700`; tight `-0.02em` tracking).
-- **Telemetry & Metrics:** `JetBrains Mono` with `tabular-nums` so KPIs, rainfall intensity (`mm/hr`), and Rational Method runoff figures never jitter during live simulation.
-- **Plain-English Copy Rule:** Avoid unexplained GIS acronyms on primary surfaces (`Priority (IPS)` -> `Fix First`, `Hazard (WSI)` -> `Flood Risk`, `TWI` -> `Water Pooling`, `Impervious` -> `Concrete Cover`).
-- **Focus & X-Ray Interactions:** Clicking any waterlogging polygon smoothly flies to include the zone + nearest drain + nearby park, dims surrounding polygons to 18% opacity, draws a 450 m inspection ring, and pins on-map `TextLayer` callouts (`MAIN WATERLOGGING`, `DRAIN`, `NbS PARK`, `UNDERPASS DIP`).
+DrainScope is an urban pluvial-flood screening and intervention-prioritization workspace for a configured pilot extent in South Delhi. It presents deterministic scenario estimates, open-data assets, historical incident records, and candidate street-inlet detections. Do not frame the map as a live local inundation forecast, an engineering-grade hydraulic model, or a verified basin boundary.
+
+## Navigation and workflow
+
+The workspace navigation links to Model Map (`/map`), Hotspots (`/hotspots`), Site Check (`/screener`), Park Impact (`/impact`), and Accuracy (`/about`). The landing page (`/`) introduces the product and links into these tasks.
+
+The intended operational path is:
+
+1. Inspect a modeled zone and its mapped drainage/park context.
+2. Change rainfall, stress horizon, or NbS assumptions and compare the scenario.
+3. Review source, boundary, and evidence status.
+4. Open a zone brief, submit/review field evidence where appropriate, or export the site/hotspot results.
+
+## Map workspace
+
+- Desktop uses a split map and telemetry layout; smaller viewports stack the map and telemetry panel vertically.
+- Map controls select 2D/3D view, layers, metric, basemap, zones/H3 geometry, storm timeline, and rainfall intensity.
+- The Layers panel provides source provenance, model resolution, validation scope, boundary basis, and per-layer load/count status. Missing source dates are stated as unrecorded.
+- H3 rendering is optional and its Deck.gl packages load only after H3 Grid is selected. Loading, API failure, and renderer failure have distinct feedback.
+- Flow geometry is static and uses a paint-opacity pulse. Rainfall changes scenario estimates; it does not change path advection.
+- The ponding legend identifies the color ramp as an estimated scenario output and says it is not observed water depth.
+- Inlet points are candidates requiring field review. Historical incident records, public parks, OSM drains, and workspace-approved reports retain their separate meanings.
+
+## Visual system
+
+- **Canvas:** `#0B1017` with raised panels at `#101722` and separators around `#223042`.
+- **Primary interaction:** blue `#5BB4F8` / `#7DD3FC` for active controls and focus states.
+- **Evidence and relief:** emerald `#34D399`; incident context uses amber; critical status uses rose/red.
+- **Type:** system sans-serif for body copy and a system monospace stack for compact telemetry and numeric controls.
+- **Layout:** dense, map-first desktop workspace with compact bordered controls; content pages use wider readable columns, responsive KPI grids, and horizontally scrollable tables where needed.
+- **Motion:** use transitions for selection, map navigation, and storm playback. Keep controls responsive and do not animate static flow geometry as if it were a live hydraulic simulation.
+
+## Content and accessibility rules
+
+- Put the decision-relevant caveat beside the result it qualifies. Separate forecasts from analyst-selected scenarios.
+- Use “configured bbox” or “configured polygon” according to the active API configuration. The current bbox is exploratory; it is not the authoritative drainage basin.
+- Describe model values as screening estimates. Do not imply probability or independent predictive validation when the available metrics are in-sample.
+- Use button pressed/expanded state, accessible labels for icon-only controls, visible keyboard focus, and status/error announcements for asynchronous data.
+- Keep attribution and license notes available in source panels, briefs, and exports.

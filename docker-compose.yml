@@ -1,4 +1,13 @@
 services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   api:
     build:
       context: ./apps/api
@@ -8,11 +17,17 @@ services:
     environment:
       - APP_ENV=development
       - GIS_DATA_DIR=/data/out
+      - DRAINSCOPE_WORKSPACES_DB=/var/lib/drainscope/workspaces.db
       - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+      - RATE_LIMIT_REDIS_URL=redis://redis:6379/0
     volumes:
       - ./packages/gis-pipeline/data/out:/data/out:ro
+      - drainscope-workspaces:/var/lib/drainscope
+    depends_on:
+      redis:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -21,10 +36,39 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_OIDC_AUTHORITY: ${NEXT_PUBLIC_OIDC_AUTHORITY:-}
+        NEXT_PUBLIC_OIDC_CLIENT_ID: ${NEXT_PUBLIC_OIDC_CLIENT_ID:-}
+        NEXT_PUBLIC_OIDC_SCOPE: ${NEXT_PUBLIC_OIDC_SCOPE:-openid profile email}
+        NEXT_PUBLIC_OIDC_WORKSPACE_CLAIM: ${NEXT_PUBLIC_OIDC_WORKSPACE_CLAIM:-workspace_id}
+        NEXT_PUBLIC_MAPILLARY_TOKEN: ${NEXT_PUBLIC_MAPILLARY_TOKEN:-}
+        NEXT_PUBLIC_CARTO_API_KEY: ${NEXT_PUBLIC_CARTO_API_KEY:-}
+        NEXT_PUBLIC_BASEMAP_STYLE_URL: ${NEXT_PUBLIC_BASEMAP_STYLE_URL:-}
     ports:
       - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
       api:
         condition: service_healthy
+
+  workspace-db-backup:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    profiles: ["backups"]
+    environment:
+      - DRAINSCOPE_WORKSPACES_DB=/var/lib/drainscope/workspaces.db
+      - DRAINSCOPE_BACKUP_DIR=/var/backups
+      - DRAINSCOPE_BACKUP_KEEP_DAYS=30
+    volumes:
+      - drainscope-workspaces:/var/lib/drainscope
+      - drainscope-backups:/var/backups
+    command: ["sh", "-c", "set -e; while true; do /app/.venv/bin/python scripts/backup_workspace_db.py; sleep 86400; done"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  drainscope-workspaces:
+  drainscope-backups:

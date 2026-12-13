@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Box, Eye, FileText, RotateCcw, Trash2, Trees } from "lucide-react";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
 import type { SavedScenarioItem } from "./SimulatorDock";
+import { getApiAuthHeaders } from "@/lib/api-auth";
 
 interface HydroTelemetryPaneProps {
   activeZone: ZoneProperties | null;
@@ -65,30 +66,53 @@ export default function HydroTelemetryPane({
   onOpen3DSandbox,
   onOpenZoneBrief,
 }: HydroTelemetryPaneProps) {
+  const activeWorkspaceRef = useRef(workspaceId);
+  activeWorkspaceRef.current = workspaceId;
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedList, setSavedList] = useState<SavedScenarioItem[]>([]);
   const [scenarioName, setScenarioName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(
-      `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
-      { signal: controller.signal },
-    )
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows: SavedScenarioItem[]) => { if (Array.isArray(rows)) setSavedList(rows); })
-      .catch(() => {});
+    setSavedList([]);
+    setStorageError(null);
+    setSaving(false);
+    setDeletingId(null);
+    if (workspaceId) void (async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
+          { signal: controller.signal, headers: await getApiAuthHeaders() },
+        );
+        if (!response.ok) throw new Error(`Scenario list request failed (${response.status})`);
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows)) throw new Error("Scenario list response was invalid.");
+        if (!controller.signal.aborted) setSavedList(rows as SavedScenarioItem[]);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setStorageError(error instanceof Error ? error.message : "Scenario list request failed.");
+        }
+      }
+    })();
     return () => controller.abort();
   }, [workspaceId]);
 
   const handleSave = async () => {
+    const requestWorkspace = workspaceId;
+    if (!requestWorkspace) {
+      setStorageError("Sign in to a workspace before saving scenarios.");
+      return;
+    }
     const name = scenarioName.trim() || `+${projectionYears}Y · ${rainfallMmHr}mm · -${nbsPct}% NbS`;
     setSaving(true);
+    setStorageError(null);
     try {
       const res = await fetch(`${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
         body: JSON.stringify({
           catchment_slug: "barapullah",
           name,
@@ -99,22 +123,42 @@ export default function HydroTelemetryPane({
           target_zone_id: zoneOnlyFix && activeZone ? activeZone.zone_id : null,
         }),
       });
-      if (res.ok) {
-        const created: SavedScenarioItem = await res.json();
-        setSavedList((prev) => [created, ...prev]);
+      if (!res.ok) throw new Error(`Scenario save failed (${res.status})`);
+      const created: SavedScenarioItem = await res.json();
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        setSavedList((prev) => [created, ...prev].slice(0, 50));
         setScenarioName("");
       }
+    } catch (error) {
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        setStorageError(error instanceof Error ? error.message : "Scenario save failed.");
+      }
     } finally {
-      setSaving(false);
+      if (activeWorkspaceRef.current === requestWorkspace) setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    setSavedList((prev) => prev.filter((item) => item.id !== id));
-    await fetch(
-      `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios/${encodeURIComponent(id)}`,
-      { method: "DELETE" },
-    ).catch(() => {});
+    const requestWorkspace = workspaceId;
+    if (!requestWorkspace) return;
+    setDeletingId(id);
+    setStorageError(null);
+    try {
+      const response = await fetch(
+        `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios/${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: await getApiAuthHeaders() },
+      );
+      if (!response.ok) throw new Error(`Scenario delete failed (${response.status})`);
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        setSavedList((prev) => prev.filter((item) => item.id !== id));
+      }
+    } catch (error) {
+      if (activeWorkspaceRef.current === requestWorkspace) {
+        setStorageError(error instanceof Error ? error.message : "Scenario delete failed.");
+      }
+    } finally {
+      if (activeWorkspaceRef.current === requestWorkspace) setDeletingId(null);
+    }
   };
 
   const displayProgress = stormMinute <= 0 ? 1.0 : Math.max(0.08, Math.min(1.0, stormMinute / 60));
@@ -498,6 +542,7 @@ export default function HydroTelemetryPane({
 
           {savedOpen && (
             <div className="mt-2 rounded border border-[#223042] bg-[#0B1017] p-2">
+              {storageError && <p role="alert" className="mb-1.5 text-[10px] text-rose-300">{storageError}</p>}
               <div className="flex gap-1.5">
                 <input
                   type="text"
@@ -526,7 +571,7 @@ export default function HydroTelemetryPane({
                       >
                         {s.name}
                       </button>
-                      <button type="button" onClick={() => void handleDelete(s.id)} className="text-slate-500 hover:text-rose-400">
+                      <button type="button" onClick={() => void handleDelete(s.id)} disabled={deletingId === s.id} aria-label={`Delete saved scenario ${s.name}`} className="text-slate-500 hover:text-rose-400 disabled:opacity-50">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>

@@ -96,6 +96,7 @@ export interface CatchmentSummary {
   projection_years: ProjectionYear;
   nbs_impervious_reduction_pct: number;
   park_detention_enabled: boolean;
+  data_attribution?: string;
 }
 
 export interface OrganicZonesResponse {
@@ -129,6 +130,7 @@ export interface ScreenedSiteResult {
   in_catchment: boolean;
   matched_zone_id: string | null;
   match_type: "inside_zone" | "nearby_zone" | "outside_zones" | "outside_catchment";
+  assessment_note: string;
   screening_score_100: number;
   risk_tier: RiskTier;
   est_ponding_cm: number;
@@ -144,6 +146,8 @@ export interface ScreenedSiteResult {
 
 export interface PortfolioScreenResponse {
   catchment_slug: string;
+  boundary_source: "configured_polygon" | "exploratory_bbox";
+  assessment_note: string;
   total_sites: number;
   in_catchment_count: number;
   critical_count: number;
@@ -153,6 +157,7 @@ export interface PortfolioScreenResponse {
   mean_score_100: number;
   rainfall_mm_hr: number;
   projection_years: ProjectionYear;
+  data_attribution: string;
   sites: ScreenedSiteResult[];
 }
 
@@ -160,7 +165,12 @@ export interface ValidationReport {
   catchment_slug: string;
   validated: boolean;
   status_label: string;
+  evaluation_scope?: "exploratory_bbox_fit" | "spatial_holdout";
+  evaluation_boundary?: string | null;
+  validation_design?: string | null;
   source_name?: string | null;
+  source_file?: string | null;
+  source_sha256?: string | null;
   incident_points_in_aoi: number;
   positive_cells: number;
   total_cells: number;
@@ -176,6 +186,8 @@ export interface ValidationReport {
 export interface MethodologyReport {
   catchment_slug: string;
   dem_resolution_m: number;
+  boundary_source: "configured_polygon" | "exploratory_bbox";
+  dem_source_name: string;
   spatial_uncertainty_note: string;
   dem_license_note: string;
   osm_drain_caveat: string;
@@ -186,6 +198,18 @@ export interface MethodologyReport {
     string,
     { label: string; imp_creep: number; rain_mult: number; drain_decay: number; rationale: string }
   >;
+}
+
+export interface DataSourceCitation {
+  supports: string;
+  source_name: string;
+  url?: string | null;
+  note: string;
+  source_file?: string | null;
+  source_sha256?: string | null;
+  product_year?: number | null;
+  retrieved_at_utc?: string | null;
+  source_timestamp_utc?: string | null;
 }
 
 export interface SimulationParams {
@@ -246,8 +270,9 @@ export interface MicroDrainProperties {
   id: string;
   corridor: string;
   label: string;
-  condition: "clear" | "silted" | "blocked";
+  condition: "clear" | "silted" | "blocked" | "needs_review";
   condition_note: string;
+  condition_confidence?: number;
   confidence: number;
   est_dist_m: number;
   bbox_norm: [number, number, number, number];

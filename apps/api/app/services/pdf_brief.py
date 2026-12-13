@@ -1,150 +1,224 @@
-# Lightweight, zero-dependency 1-Page A4 PDF generator for Zone Briefs.
+"""Unicode-capable, paginated Zone Brief PDF export."""
 
-import textwrap
+from __future__ import annotations
+
+from html import escape
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
 from app.schemas import ZoneBriefResponse
 
+FONT_DIR = Path(__file__).resolve().parents[1] / "assets" / "fonts"
+pdfmetrics.registerFont(TTFont("FreeSerif", str(FONT_DIR / "FreeSerif.ttf")))
+pdfmetrics.registerFont(TTFont("FreeSerif-Bold", str(FONT_DIR / "FreeSerifBold.ttf")))
+pdfmetrics.registerFontFamily(
+    "FreeSerif",
+    normal="FreeSerif",
+    bold="FreeSerif-Bold",
+    italic="FreeSerif",
+    boldItalic="FreeSerif-Bold",
+)
 
-def _pdf_escape(text: str) -> str:
-    ascii_safe = (
-        text.replace("—", "-")
-        .replace("–", "-")
-        .replace("·", "|")
-        .replace("≥", ">=")
-        .replace("±", "+/-")
-        .replace("’", "'")
-        .replace("“", '"')
-        .replace("”", '"')
+INK = colors.HexColor("#101927")
+MUTED = colors.HexColor("#586574")
+CYAN = colors.HexColor("#22c5e5")
+PALE = colors.HexColor("#f2f5f8")
+RULE = colors.HexColor("#d1d9e1")
+
+
+def _styles() -> dict[str, ParagraphStyle]:
+    base = ParagraphStyle(
+        "DrainScopeBase", parent=getSampleStyleSheet()["BodyText"],
+        fontName="FreeSerif", shaping=True,
     )
-    ascii_safe = ascii_safe.encode("latin-1", errors="replace").decode("latin-1")
-    return ascii_safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    return {
+        "body": ParagraphStyle(
+            "DrainScopeBody", parent=base, fontName="FreeSerif", fontSize=9,
+            leading=12, textColor=INK, spaceAfter=3, alignment=TA_LEFT,
+        ),
+        "small": ParagraphStyle(
+            "DrainScopeSmall", parent=base, fontName="FreeSerif", fontSize=7,
+            leading=9, textColor=MUTED, spaceAfter=2,
+        ),
+        "card_label": ParagraphStyle(
+            "DrainScopeCardLabel", parent=base, fontName="FreeSerif-Bold",
+            fontSize=7, leading=9, textColor=MUTED,
+        ),
+        "card_value": ParagraphStyle(
+            "DrainScopeCardValue", parent=base, fontName="FreeSerif-Bold",
+            fontSize=11, leading=14, textColor=INK,
+        ),
+        "section": ParagraphStyle(
+            "DrainScopeSection", parent=base, fontName="FreeSerif-Bold",
+            fontSize=10, leading=13, textColor=INK, spaceBefore=8, spaceAfter=5,
+            keepWithNext=True,
+        ),
+        "subhead": ParagraphStyle(
+            "DrainScopeSubhead", parent=base, fontName="FreeSerif-Bold",
+            fontSize=7, leading=9, textColor=MUTED, spaceAfter=2,
+        ),
+        "title": ParagraphStyle(
+            "DrainScopeTitle", parent=base, fontName="FreeSerif-Bold",
+            fontSize=15, leading=18, textColor=colors.white,
+        ),
+        "header_meta": ParagraphStyle(
+            "DrainScopeHeaderMeta", parent=base, fontName="FreeSerif",
+            fontSize=8, leading=10, textColor=colors.HexColor("#b9c5d3"),
+        ),
+    }
+
+
+def _p(text: object, style: ParagraphStyle) -> Paragraph:
+    return Paragraph(escape(str(text), quote=False).replace("\n", "<br/>"), style)
+
+
+def _p_with_escaped_markup(markup: str, style: ParagraphStyle) -> Paragraph:
+    """Render markup assembled from HTML-escaped values and fixed tags."""
+    return Paragraph(markup.replace("\n", "<br/>"), style)
+
+
+def _safe_http_url(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def _header_footer(brief: ZoneBriefResponse):
+    def draw(canvas, doc) -> None:
+        canvas.saveState()
+        width, height = A4
+        canvas.setFillColor(INK)
+        canvas.rect(0, height - 31 * mm, width, 31 * mm, fill=1, stroke=0)
+        canvas.setFillColor(CYAN)
+        canvas.rect(0, height - 32 * mm, width, 1 * mm, fill=1, stroke=0)
+        canvas.setFillColor(colors.HexColor("#b9c5d3"))
+        canvas.setFont("FreeSerif-Bold", 8)
+        canvas.drawString(18 * mm, height - 10 * mm, f"DRAINSCOPE | {brief.catchment_slug.upper()} CATCHMENT", shaping=True)
+        canvas.setFillColor(colors.white)
+        canvas.setFont("FreeSerif-Bold", 12)
+        title = f"{brief.zone_id} - {brief.risk_tier} Flood Susceptibility"
+        canvas.drawString(18 * mm, height - 18 * mm, title[:90], shaping=True)
+        canvas.setFillColor(CYAN)
+        canvas.setFont("FreeSerif", 8)
+        canvas.drawString(18 * mm, height - 25 * mm, f"{brief.headline} | {brief.scenario_label}"[:130], shaping=True)
+        canvas.setFillColor(MUTED)
+        canvas.setFont("FreeSerif", 7)
+        canvas.drawString(18 * mm, 10 * mm, f"{brief.synthesis_mode.upper()}  |  Zone Brief")
+        canvas.drawRightString(width - 18 * mm, 10 * mm, f"Page {doc.page}")
+        canvas.restoreState()
+
+    return draw
 
 
 def render_zone_brief_pdf(brief: ZoneBriefResponse) -> bytes:
-    ops: list[str] = []
-
-    ops.append("0.043 0.063 0.094 rg")
-    ops.append("36 742 523 64 re f")
-
-    ops.append("0.133 0.773 0.898 rg")
-    ops.append("36 739 523 3 re f")
-
-    ops.append("BT /F2 9 Tf 0.58 0.64 0.72 rg 48 788 Td (DRAINSCOPE | BARAPULLAH SUB-CATCHMENT | SOUTH DELHI) Tj ET")
-    ops.append(
-        f"BT /F2 16 Tf 1 1 1 rg 48 767 Td ({_pdf_escape(brief.zone_id)} - {_pdf_escape(brief.risk_tier)} Flood Susceptibility) Tj ET"
+    """Render a complete A4 brief with Unicode text and natural pagination."""
+    styles = _styles()
+    output = BytesIO()
+    doc = SimpleDocTemplate(
+        output,
+        pagesize=A4,
+        leftMargin=18 * mm,
+        rightMargin=18 * mm,
+        topMargin=38 * mm,
+        bottomMargin=17 * mm,
+        title=f"{brief.zone_id} Zone Brief",
+        author="DrainScope",
     )
-    ops.append(
-        f"BT /F1 9.5 Tf 0.133 0.773 0.898 rg 48 751 Td ({_pdf_escape(brief.headline)} | {_pdf_escape(brief.scenario_label)}) Tj ET"
-    )
+    story = []
 
-    ops.append(
-        f"BT /F2 8 Tf 0.85 0.90 0.95 rg 435 788 Td ({_pdf_escape(brief.synthesis_mode.upper())}) Tj ET"
-    )
+    story.append(_p("EXECUTIVE SCREENING SUMMARY", styles["section"]))
+    story.append(_p(brief.executive_summary, styles["body"]))
+    story.append(Spacer(1, 4))
 
-    y = 716
-    ops.append("BT /F2 10 Tf 0.07 0.10 0.15 rg 36 716 Td (EXECUTIVE SCREENING SUMMARY) Tj ET")
-    y -= 15
-    for line in textwrap.wrap(brief.executive_summary, width=94):
-        ops.append(f"BT /F1 9.5 Tf 0.15 0.19 0.25 rg 36 {y} Td ({_pdf_escape(line)}) Tj ET")
-        y -= 13
-
-    y -= 8
     cards = [
         ("EST. PONDING", f"~{brief.est_ponding_cm} cm"),
         ("1-HR RUNOFF", f"{brief.runoff_volume_kl:,.1f} KL"),
         ("FLOOD ONSET", f">={brief.rain_to_flood_mm:.0f} mm/hr"),
         ("IMPERVIOUS", f"{brief.impervious_pct:.0f}%"),
     ]
-    card_w = 124
-    gap = 9
-    box_h = 46
-    box_y = y - box_h
-    for idx, (lbl, val) in enumerate(cards):
-        cx = 36 + idx * (card_w + gap)
-        ops.append("0.95 0.97 0.99 rg")
-        ops.append(f"{cx} {box_y} {card_w} {box_h} re f")
-        ops.append("0.82 0.86 0.91 RG 0.6 w")
-        ops.append(f"{cx} {box_y} {card_w} {box_h} re S")
-        ops.append(f"BT /F2 7.5 Tf 0.38 0.45 0.54 rg {cx + 8} {box_y + 30} Td ({_pdf_escape(lbl)}) Tj ET")
-        ops.append(f"BT /F2 12 Tf 0.06 0.09 0.14 rg {cx + 8} {box_y + 12} Td ({_pdf_escape(val)}) Tj ET")
+    card_data = [[_p(label, styles["card_label"]) for label, _ in cards],
+                 [_p(value, styles["card_value"]) for _, value in cards]]
+    card_table = Table(card_data, colWidths=[(A4[0] - 36 * mm) / 4] * 4)
+    card_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), PALE),
+        ("BOX", (0, 0), (-1, -1), 0.5, RULE),
+        ("INNERGRID", (0, 0), (-1, -1), 0.35, RULE),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.extend([card_table, Spacer(1, 8)])
 
-    y = box_y - 18
-    col_w = 256
-    col_h = 54
-    col_y = y - col_h
     park_sub = (
         f"~{brief.park_capacity_kl:,.0f} KL est. detention"
-        if brief.park_capacity_kl > 0
-        else "No >=0.25 ha park mapped <=350m"
+        if brief.park_capacity_kl > 0 else "No >=0.25 ha park mapped <=350m"
     )
-    cols = [
-        ("NEAREST MAPPED TRUNK OUTFALL", brief.nearest_drain_name, f"{brief.nearest_drain_m:.0f} m distance"),
+    site_rows = [
+        ("NEAREST MAPPED TRUNK OUTFALL", brief.nearest_drain_name,
+         f"{brief.nearest_drain_m:.0f} m distance"),
         ("NEARBY NBS DETENTION CANDIDATE", brief.park_name, park_sub),
     ]
-    for idx, (hdr, title, sub) in enumerate(cols):
-        cx = 36 + idx * (col_w + 11)
-        ops.append("0.95 0.97 0.99 rg")
-        ops.append(f"{cx} {col_y} {col_w} {col_h} re f")
-        ops.append("0.82 0.86 0.91 RG 0.6 w")
-        ops.append(f"{cx} {col_y} {col_w} {col_h} re S")
-        ops.append(f"BT /F2 7.5 Tf 0.38 0.45 0.54 rg {cx + 9} {col_y + 39} Td ({_pdf_escape(hdr)}) Tj ET")
-        ops.append(f"BT /F2 9.5 Tf 0.06 0.09 0.14 rg {cx + 9} {col_y + 24} Td ({_pdf_escape(title[:42])}) Tj ET")
-        ops.append(f"BT /F1 8.5 Tf 0.04 0.45 0.62 rg {cx + 9} {col_y + 10} Td ({_pdf_escape(sub)}) Tj ET")
+    site_data = [[_p(h, styles["subhead"]), _p(t, styles["body"]), _p(s, styles["small"])]
+                 for h, t, s in site_rows]
+    site_table = Table(site_data, colWidths=[72 * mm, 62 * mm, 40 * mm])
+    site_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), PALE), ("BOX", (0, 0), (-1, -1), 0.5, RULE),
+        ("INNERGRID", (0, 0), (-1, -1), 0.35, RULE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.extend([site_table, Spacer(1, 5)])
 
-    y = col_y - 22
-    ops.append(f"BT /F2 10 Tf 0.07 0.10 0.15 rg 36 {y} Td (PRE-MONSOON FIELD VERIFICATION CHECKLIST) Tj ET")
-    y -= 16
-    for i, item in enumerate(brief.field_checklist, start=1):
-        wrapped = textwrap.wrap(f"{i}. {item}", width=92)
-        for line in wrapped:
-            ops.append(f"BT /F1 9.5 Tf 0.15 0.19 0.25 rg 40 {y} Td ({_pdf_escape(line)}) Tj ET")
-            y -= 13
-        y -= 4
+    story.append(_p("PRE-MONSOON FIELD VERIFICATION CHECKLIST", styles["section"]))
+    for index, item in enumerate(brief.field_checklist, start=1):
+        story.append(_p(f"{index}. {item}", styles["body"]))
 
-    foot_h = 48
-    foot_y = 42
-    ops.append("0.94 0.96 0.98 rg")
-    ops.append(f"36 {foot_y} 523 {foot_h} re f")
-    ops.append("0.80 0.84 0.89 RG 0.6 w")
-    ops.append(f"36 {foot_y} 523 {foot_h} re S")
-    fy = foot_y + 33
-    for line in textwrap.wrap(brief.provenance_disclaimer, width=102)[:3]:
-        ops.append(f"BT /F1 8 Tf 0.30 0.36 0.44 rg 44 {fy} Td ({_pdf_escape(line)}) Tj ET")
-        fy -= 11
+    story.append(_p("SOURCES FOR MODEL INPUTS AND CLAIMS", styles["section"]))
+    for citation in brief.citations:
+        parts = [f"<b>{escape(str(citation.supports))}:</b> {escape(str(citation.source_name))}"]
+        url = _safe_http_url(citation.url)
+        if url:
+            parts.append(f'<link href="{escape(url, quote=True)}" color="#087a9a">{escape(url)}</link>')
+        elif citation.url:
+            parts.append(escape(citation.url))
+        for label, value in (
+            ("input", citation.source_file),
+            ("sha256", f"{citation.source_sha256[:16]}..." if citation.source_sha256 else None),
+            ("product year", citation.product_year),
+            ("retrieved", f"{citation.retrieved_at_utc[:10]} UTC" if citation.retrieved_at_utc else None),
+            ("source snapshot", f"{citation.source_timestamp_utc[:10]} UTC" if citation.source_timestamp_utc else None),
+            ("note", citation.note),
+        ):
+            if value:
+                parts.append(f"{escape(label)}: {escape(str(value))}")
+        story.append(_p_with_escaped_markup(" | ".join(parts), styles["small"]))
 
-    stream_bytes = "\n".join(ops).encode("latin-1")
+    story.append(_p("MODEL PROVENANCE DISCLAIMER", styles["section"]))
+    story.append(_p(brief.provenance_disclaimer, styles["small"]))
 
-    objects: list[bytes] = []
-    objects.append(b"<< /Type /Catalog /Pages 2 0 R >>")
-    objects.append(b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
-    objects.append(
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
-        b"/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>"
-    )
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
-    objects.append(
-        f"<< /Length {len(stream_bytes)} >>\nstream\n".encode("latin-1")
-        + stream_bytes
-        + b"\nendstream"
-    )
-
-    buf = bytearray(b"%PDF-1.4\n")
-    offsets = [0]
-    for idx, obj in enumerate(objects, start=1):
-        offsets.append(len(buf))
-        buf.extend(f"{idx} 0 obj\n".encode("latin-1"))
-        buf.extend(obj)
-        buf.extend(b"\nendobj\n")
-
-    xref_pos = len(buf)
-    buf.extend(f"xref\n0 {len(objects) + 1}\n".encode("latin-1"))
-    buf.extend(b"0000000000 65535 f \n")
-    for off in offsets[1:]:
-        buf.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
-
-    buf.extend(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode(
-            "latin-1"
-        )
-    )
-    return bytes(buf)
+    doc.build(story, onFirstPage=_header_footer(brief), onLaterPages=_header_footer(brief))
+    return output.getvalue()

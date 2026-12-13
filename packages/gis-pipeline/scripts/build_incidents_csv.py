@@ -4,7 +4,9 @@ using fallback queries so landmark names resolve reliably."""
 import csv
 import time
 from pathlib import Path
+
 import osmnx as ox
+import requests
 
 # Each entry: (Display Name, [primary_query, fallback_query, ...], Published Source)
 HOTSPOTS = [
@@ -40,8 +42,8 @@ def geocode_with_fallback(queries: list[str]) -> tuple[float, float, str] | None
             lat, lon = ox.geocode(q)
             if BBOX[1] <= lat <= BBOX[3] and BBOX[0] <= lon <= BBOX[2]:
                 return lat, lon, q
-        except Exception:
-            pass
+        except (requests.exceptions.RequestException, ValueError, TypeError) as exc:
+            print(f"[WARN] Geocoding query failed ({type(exc).__name__}): {q}")
         time.sleep(1.1)
     return None
 

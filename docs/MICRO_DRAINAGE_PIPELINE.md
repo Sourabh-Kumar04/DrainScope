@@ -15,10 +15,10 @@ OpenStreetMap maps major urban trunk drains and nallahs, but **kerbside storm gr
    * Rejects boxes above the horizon (`cy_norm < 0.48`) or oversized false positives (`bw_norm > 0.65` or `bh_norm > 0.45`).
 3. **Curb GPS Projection (`Depth-Anything-V2-Small` + Compass Geometry):**
    Samples median normalized depth inside each detection box to estimate forward distance (`3 m – 16 m`), computes horizontal angular offset from camera heading (`~75°` FOV), and offsets the camera's WGS84 coordinate to an approximate curb location.
-4. **Condition Triage (`clear` / `silted` / `blocked`):**
-   * `blocked`: Label indicates active ponding, flooding, or clogging.
-   * `silted`: Local RGB crop exhibits elevated earthy/brownish debris ratio (`R - B > 0.08`) or flattened luminance contrast (`std < 0.09`) suggesting silt-filled grate slots.
-   * `clear`: Visible kerbside storm grate or drainage cover.
+4. **Condition Candidate (`silted` / `blocked` / `needs_review`):**
+* `blocked`: A detector label suggests blockage, ponding, or flooding; this is a low-confidence candidate for field verification.
+* `silted`: A local RGB crop has an earthy/brown debris cue (`R - B > 0.08` across enough pixels), suggesting silt or leaf litter. It is not a verified condition label.
+* `needs_review`: The image evidence does not establish whether the inlet is clear or obstructed. The current extractor does not automatically certify a clear drain.
 5. **Multi-Frame Deduplication:**
    Clusters repeat detections from consecutive street frames within `10 m` (keeping highest confidence, counting `sightings`, and preserving the highest severity condition).
 
@@ -77,9 +77,9 @@ Each feature is a WGS84 `Point` served directly by `GET /v1/catchments/{slug}/mi
     "id": "MD-001",
     "corridor": "Moolchand - Lajpat Nagar",
     "label": "storm drain grate",
-    "condition": "silted",
-    "condition_note": "Potential silt/debris accumulation obscuring grate slots (needs field check)",
-    "confidence": 0.412,
+    "condition": "needs_review",
+    "condition_note": "Drain detected, but image cues do not establish whether it is clear or obstructed",
+    "confidence": 0.0,
     "est_dist_m": 6.4,
     "bbox_norm": [0.612, 0.714, 0.748, 0.831],
     "image_id": "123456789012345",
@@ -93,3 +93,5 @@ Each feature is a WGS84 `Point` served directly by `GET /v1/catchments/{slug}/mi
 ```
 
 In the frontend (`MicroDrainEvidenceCard.tsx`), if a cached Mapillary thumbnail URL expires, the browser automatically fetches a fresh `thumb_1024_url` using `image_id` and `NEXT_PUBLIC_MAPILLARY_TOKEN`.
+
+Every detection is a candidate, not an installed-asset record or a field-verified condition. The extractor writes frame-level and candidate-level review templates, including successful frames with no detections. Use `scripts/evaluate_micro_drain_reviews.py` to report reviewed-set metrics; the checked-in repository has no completed representative review set, so no measured model precision/recall claim is available.

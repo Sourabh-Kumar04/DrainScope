@@ -9,22 +9,82 @@ Outputs real, zero-mock layers from bare-earth DEM + ESA WorldCover + OpenStreet
 """
 
 import argparse
+import inspect
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
-import numpy as np
-import pandas as pd
+from typing import Any
+
 import geopandas as gpd
+import h3
+import numpy as np
 import osmnx as ox
+import osmnx._overpass as ox_overpass
+import pandas as pd
 import rasterio
+import whitebox
 from rasterio.features import rasterize, shapes
-from rasterio.warp import reproject, Resampling
+from rasterio.warp import Resampling, reproject
 from rasterstats import zonal_stats
 from scipy.ndimage import distance_transform_edt, gaussian_filter
-from shapely.geometry import box, Polygon, shape
-import h3
-import whitebox
+from shapely.geometry import Polygon, box, shape
+from validate_artifacts import validate_and_manifest
 
 CRS_WGS84 = "EPSG:4326"
+
+
+@contextmanager
+def capture_osmnx_overpass_metadata() -> Iterator[list[dict[str, Any]]]:
+    """Capture snapshot metadata from the same raw OSMnx responses used for features."""
+    osmnx_version = version("osmnx")
+    if not osmnx_version.startswith("2."):
+        raise RuntimeError(
+            f"Overpass metadata capture supports OSMnx 2.x; found {osmnx_version}."
+        )
+    original_request = ox_overpass._overpass_request
+    if tuple(inspect.signature(original_request).parameters) != ("data",):
+        raise RuntimeError("OSMnx Overpass request signature changed; refusing unsafe metadata capture.")
+
+    responses: list[dict[str, Any]] = []
+
+    def capturing_request(data):
+        payload = original_request(data)
+        osm3s = payload.get("osm3s") if isinstance(payload, dict) else None
+        responses.append(
+            {
+                "source_timestamp_utc": (osm3s or {}).get("timestamp_osm_base"),
+                "response_observed_at_utc": datetime.now(UTC).isoformat(),
+            }
+        )
+        return payload
+
+    ox_overpass._overpass_request = capturing_request
+    try:
+        yield responses
+    finally:
+        ox_overpass._overpass_request = original_request
+
+
+def summarize_osm_source(responses: list[dict[str, Any]]) -> dict[str, Any]:
+    timestamps = sorted(
+        {
+            row["source_timestamp_utc"]
+            for row in responses
+            if row.get("source_timestamp_utc")
+        }
+    )
+    return {
+        "provider": "OpenStreetMap via Overpass API",
+        "source_url": ox.settings.overpass_url.rstrip("/") + "/interpreter",
+        "query_count": len(responses),
+        "source_timestamps_utc": timestamps,
+        "response_observed_at_utc": [
+            row["response_observed_at_utc"] for row in responses
+        ],
+    }
 
 
 def minmax_series(series: pd.Series) -> pd.Series:
@@ -47,15 +107,21 @@ def minmax_array(arr: np.ndarray, valid_mask: np.ndarray) -> np.ndarray:
     return out
 
 
-def fetch_osm_layer(bbox: tuple[float, float, float, float], tags: dict, geom_types: tuple[str, ...], crs_utm: str) -> gpd.GeoDataFrame:
-    try:
-        gdf = ox.features_from_bbox(bbox=bbox, tags=tags)
-    except Exception:
-        return gpd.GeoDataFrame(geometry=[], crs=crs_utm)
+def fetch_osm_layer(
+    bbox: tuple[float, float, float, float],
+    tags: dict,
+    geom_types: tuple[str, ...],
+    crs_utm: str,
+) -> tuple[gpd.GeoDataFrame, dict[str, Any]]:
+    with capture_osmnx_overpass_metadata() as responses:
+        try:
+            gdf = ox.features_from_bbox(bbox=bbox, tags=tags)
+        except Exception:  # noqa: BLE001 - individual OSM layers retain their existing empty-layer fallback.
+            return gpd.GeoDataFrame(geometry=[], crs=crs_utm), summarize_osm_source(responses)
     if gdf.empty:
-        return gpd.GeoDataFrame(geometry=[], crs=crs_utm)
+        return gpd.GeoDataFrame(geometry=[], crs=crs_utm), summarize_osm_source(responses)
     gdf = gdf[gdf.geometry.geom_type.isin(geom_types)].copy()
-    return gdf.to_crs(crs_utm).reset_index(drop=True)
+    return gdf.to_crs(crs_utm).reset_index(drop=True), summarize_osm_source(responses)
 
 
 def clip_and_reproject_raster(
@@ -348,10 +414,36 @@ def main() -> None:
         )
 
     print("1/7 Fetching OSM drains, underpasses, parks & arterials...")
-    drains = fetch_osm_layer(bbox_buf, {"waterway": ["drain", "canal", "ditch", "stream", "river"]}, ("LineString", "MultiLineString"), crs_utm)
-    underpasses = fetch_osm_layer(bbox, {"tunnel": ["yes", "underpass"], "layer": ["-1", "-2"]}, ("LineString", "MultiLineString", "Point"), crs_utm)
-    parks = fetch_osm_layer(bbox, {"leisure": ["park", "garden"], "natural": ["water"]}, ("Polygon", "MultiPolygon"), crs_utm)
-    arterials = fetch_osm_layer(bbox, {"highway": ["primary", "secondary", "trunk", "motorway"]}, ("LineString", "MultiLineString"), crs_utm)
+    drains, drain_source = fetch_osm_layer(
+        bbox_buf,
+        {"waterway": ["drain", "canal", "ditch", "stream", "river"]},
+        ("LineString", "MultiLineString"),
+        crs_utm,
+    )
+    underpasses, underpass_source = fetch_osm_layer(
+        bbox,
+        {"tunnel": ["yes", "underpass"], "layer": ["-1", "-2"]},
+        ("LineString", "MultiLineString", "Point"),
+        crs_utm,
+    )
+    parks, park_source = fetch_osm_layer(
+        bbox,
+        {"leisure": ["park", "garden"], "natural": ["water"]},
+        ("Polygon", "MultiPolygon"),
+        crs_utm,
+    )
+    arterials, arterial_source = fetch_osm_layer(
+        bbox,
+        {"highway": ["primary", "secondary", "trunk", "motorway"]},
+        ("LineString", "MultiLineString"),
+        crs_utm,
+    )
+    osm_layer_sources = {
+        "drains": drain_source,
+        "underpasses": underpass_source,
+        "parks": park_source,
+        "arterials": arterial_source,
+    }
 
     if not drains.empty:
         drains_wgs = drains.to_crs(CRS_WGS84)
@@ -370,7 +462,11 @@ def main() -> None:
         up_pts = underpasses.copy()
         up_pts["name"] = up_pts.get("name", "Road Underpass Dip").fillna("Road Underpass Dip")
         up_pts["geometry"] = up_pts.geometry.centroid
-        up_pts[["name", "geometry"]].to_crs(CRS_WGS84).to_file(
+        up_pts = up_pts[["name", "geometry"]].to_crs(CRS_WGS84)
+        # OSM bbox queries can return long tunnel features whose centroid is far
+        # outside the requested pilot extent; keep mapped point markers in-scope.
+        up_pts = up_pts[up_pts.geometry.within(box(*bbox))]
+        up_pts.to_file(
             out_dir / f"{slug}_underpasses.geojson", driver="GeoJSON"
         )
 
@@ -448,7 +544,14 @@ def main() -> None:
     out_wgs = hexes.to_crs(CRS_WGS84)
     out_wgs.to_parquet(out_dir / f"{slug}_h3_scores.parquet", index=False)
     out_wgs.to_file(out_dir / f"{slug}_h3_scores.geojson", driver="GeoJSON")
+    manifest = validate_and_manifest(
+        args.config, out_dir, work_dir, osm_layer_sources=osm_layer_sources
+    )
+    (out_dir / f"{slug}_provenance.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"Done. Exported organic zones + {len(out_wgs)} H3 cells to {out_dir}/")
+    print(f"Validated {len(manifest['input_rasters'])} rasters and generated provenance manifest.")
 
 
 if __name__ == "__main__":

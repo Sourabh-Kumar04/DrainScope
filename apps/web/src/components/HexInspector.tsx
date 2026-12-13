@@ -286,7 +286,7 @@ export default function HexInspector({
             <div className="mt-3 space-y-2 text-[11px] text-[#94A3B8]">
               <div className="flex justify-between">
                 <span>Elevation Source</span>
-                <span className="font-mono text-[#E5E7EB]">Copernicus GLO-30 (30m)</span>
+                <span className="font-mono text-[#E5E7EB]">30m DEM (see Methodology)</span>
               </div>
               <div className="flex justify-between">
                 <span>Land Cover</span>

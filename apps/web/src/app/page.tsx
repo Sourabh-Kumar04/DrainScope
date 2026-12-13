@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Crosshair } from "lucide-react";
-import { simulateOrganicZones } from "@/lib/api";
+import { fetchMethodology, fetchValidation, simulateOrganicZones } from "@/lib/api";
 import ScrollToTop from "@/components/ScrollToTop";
 import type { CatchmentSummary } from "@/lib/types";
 
@@ -28,6 +28,9 @@ const SEED_SUMMARY: CatchmentSummary = {
 export default function LandingPage() {
   const [summary, setSummary] = useState<CatchmentSummary>(SEED_SUMMARY);
   const [previewRain, setPreviewRain] = useState<number>(60);
+  const [validation, setValidation] = useState<Awaited<ReturnType<typeof fetchValidation>> | null>(null);
+  const [validationUnavailable, setValidationUnavailable] = useState(false);
+  const [boundarySource, setBoundarySource] = useState<"configured_polygon" | "exploratory_bbox" | "unavailable">("unavailable");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,7 +44,20 @@ export default function LandingPage() {
     return () => controller.abort();
   }, [previewRain]);
 
-  const peakScale = Math.min(1, Math.max(0.28, previewRain / 140));
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchValidation("barapullah", controller.signal)
+      .then(setValidation)
+      .catch(() => {
+        if (!controller.signal.aborted) setValidationUnavailable(true);
+      });
+    fetchMethodology("barapullah", controller.signal)
+      .then((report) => setBoundarySource(report.boundary_source))
+      .catch(() => {
+        if (!controller.signal.aborted) setBoundarySource("unavailable");
+      });
+    return () => controller.abort();
+  }, []);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#0B1017] text-[#E6EDF5]">
@@ -76,7 +92,7 @@ export default function LandingPage() {
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-7">
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5BB4F8]">
-              Barapullah Sub-Catchment · South Delhi · 78 km²
+              Barapullah Pilot Extent · South Delhi · ~78 km² · {boundarySource === "configured_polygon" ? "configured polygon" : boundarySource === "exploratory_bbox" ? "exploratory bbox" : "boundary status unavailable"}
             </p>
             <h1 className="mt-3 text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
               Hydro-operations workspace for urban pluvial flood screening.
@@ -107,21 +123,33 @@ export default function LandingPage() {
                 <dd className="mt-1 text-lg font-semibold text-white">716 Cells</dd>
               </div>
               <div className="px-4">
-                <dt className="font-sans text-[10px] text-[#7D92AA]">Validation</dt>
-                <dd className="mt-1 text-lg font-semibold text-[#5BB4F8]">0.693 AUC · 2.79×</dd>
+                <dt className="font-sans text-[10px] text-[#7D92AA]">
+                  {validation?.evaluation_scope === "spatial_holdout" ? "Holdout AUC" : "In-Sample AUC"}
+                </dt>
+                <dd className="mt-1 text-lg font-semibold text-[#5BB4F8]">
+                  {validation?.roc_auc != null
+                    ? `${validation.roc_auc.toFixed(3)} · ${validation.lift_top_10_pct?.toFixed(2) ?? "—"}× lift`
+                    : validationUnavailable ? "Unavailable" : "Loading…"}
+                </dd>
               </div>
               <div className="pl-4">
-                <dt className="font-sans text-[10px] text-[#7D92AA]">Mapped Parks</dt>
-                <dd className="mt-1 text-lg font-semibold text-[#34D399]">376 Reservoirs</dd>
+                <dt className="font-sans text-[10px] text-[#7D92AA]">Mapped Public Parks</dt>
+                <dd className="mt-1 text-lg font-semibold text-[#34D399]">376 parks</dd>
               </div>
             </dl>
+            {validation?.evaluation_scope === "exploratory_bbox_fit" && (
+              <p className="mt-2 text-[10px] leading-relaxed text-amber-200/80">
+                Exploratory fit on the configured bounding box; it is not held-out predictive accuracy.
+                {validation.source_file ? ` Source: ${validation.source_file}.` : ""}
+              </p>
+            )}
           </div>
 
           <div className="space-y-4 lg:col-span-5">
             <div className="rounded-lg border border-[#223042] bg-[#101722] p-4">
               <div className="flex items-center justify-between border-b border-[#1D2A3B] pb-2.5 font-mono text-[10px]">
                 <span className="font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
-                  Live Storm Hydrograph Preview
+                  Rainfall Scenario Preview
                 </span>
                 <span className="text-[#5BB4F8]">{previewRain} mm/hr</span>
               </div>
@@ -141,22 +169,9 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              <svg viewBox="0 0 360 88" className="mt-3 h-20 w-full" aria-hidden="true">
-                {[18, 44, 70].map((y) => (
-                  <line key={y} x1="0" y1={y} x2="360" y2={y} stroke="#1B2736" strokeWidth="1" />
-                ))}
-                <path
-                  d={`M0,76 C70,75 130,72 195,${(72 - peakScale * 54).toFixed(1)} C245,${(72 - peakScale * 50).toFixed(1)} 290,54 360,64 L360,80 L0,80 Z`}
-                  fill="#5BB4F8"
-                  fillOpacity="0.16"
-                />
-                <path
-                  d={`M0,76 C70,75 130,72 195,${(72 - peakScale * 54).toFixed(1)} C245,${(72 - peakScale * 50).toFixed(1)} 290,54 360,64`}
-                  fill="none"
-                  stroke="#5BB4F8"
-                  strokeWidth="2"
-                />
-              </svg>
+              <p className="mt-3 rounded border border-[#223042] bg-[#0B1017] px-3 py-2 text-[11px] leading-relaxed text-[#9EB1C7]">
+                Analyst-selected rainfall input for deterministic screening. This preview is not a forecast or a time-series hydrograph.
+              </p>
 
               <div className="mt-2 grid grid-cols-3 divide-x divide-[#1D2A3B] border-y border-[#1D2A3B] py-2.5 font-mono">
                 <div className="pr-2">
@@ -211,7 +226,7 @@ export default function LandingPage() {
 
       <footer className="border-t border-[#223042] py-4">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 font-mono text-[10px] text-[#647B94]">
-          <span>Copernicus 30m DEM · ESA WorldCover 10m · OpenStreetMap · Open-Meteo · Gemini 3.5</span>
+          <span>30m DEM · ESA WorldCover 10m · OpenStreetMap · Open-Meteo · Gemini 3.5</span>
           <Link href="/about" className="text-slate-300 hover:text-[#5BB4F8]">Validation &amp; Sources &rarr;</Link>
         </div>
       </footer>
