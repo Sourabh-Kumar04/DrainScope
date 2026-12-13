@@ -1,6 +1,6 @@
 {
   "slug": "barapullah",
-  "display_name": "Barapullah Sub-Catchment, South Delhi",
+  "display_name": "South Delhi \u00b7 Barapullah",
   "bbox_wgs84": [
     77.175,
     28.515,
@@ -60,5 +60,67 @@
       "drain_decay": 1.22,
       "rationale": "Illustrative high-stress scenario (+11.5% paved), +18% extreme rain, 22% unmaintained drain loss."
     }
-  }
+  },
+  "region_label": "Barapullah Sub-Catchment \u00b7 South Delhi",
+  "area_km2": 78.0,
+  "center_wgs84": [
+    77.232,
+    28.562
+  ],
+  "default_rainfall_mm_hr": 60,
+  "rainfall_presets_mm_hr": [
+    25,
+    60,
+    100,
+    140
+  ],
+  "wsi_weights": {
+    "twi": 0.25,
+    "trap": 0.2,
+    "runoff": 0.2,
+    "drain_deficit": 0.2,
+    "storm": 0.15
+  },
+  "risk_tier_thresholds": {
+    "critical": 0.68,
+    "high": 0.52,
+    "moderate": 0.38
+  },
+  "landmarks": [
+    {
+      "label": "Moolchand Underpass",
+      "subtitle": "Ring Rd \u00b7 Chronic dip",
+      "lng": 77.2342,
+      "lat": 28.5642,
+      "zoom": 15.6
+    },
+    {
+      "label": "Chirag Delhi Crossing",
+      "subtitle": "Outer Ring Rd \u00b7 Nallah",
+      "lng": 77.2286,
+      "lat": 28.5396,
+      "zoom": 15.4
+    },
+    {
+      "label": "Lajpat Nagar Central",
+      "subtitle": "Dense concrete cover",
+      "lng": 77.2432,
+      "lat": 28.5677,
+      "zoom": 15.2
+    },
+    {
+      "label": "Defence Colony",
+      "subtitle": "Barapullah trunk drain",
+      "lng": 77.2324,
+      "lat": 28.5733,
+      "zoom": 15.2
+    },
+    {
+      "label": "Andrews Ganj",
+      "subtitle": "South Ex \u00b7 Ring Rd",
+      "lng": 77.2266,
+      "lat": 28.5625,
+      "zoom": 15.3
+    }
+  ]
 }

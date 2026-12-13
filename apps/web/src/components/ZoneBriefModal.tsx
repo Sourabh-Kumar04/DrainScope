@@ -37,6 +37,7 @@ interface ZoneBriefData {
 }
 
 interface ZoneBriefModalProps {
+  catchmentSlug?: string;
   zone: ZoneProperties;
   rainfallMmHr: number;
   projectionYears: ProjectionYear;
@@ -59,6 +60,7 @@ const citationHref = (url?: string | null): string | undefined => {
 };
 
 export default function ZoneBriefModal({
+  catchmentSlug = "barapullah",
   zone,
   rainfallMmHr,
   projectionYears,
@@ -75,7 +77,7 @@ export default function ZoneBriefModal({
     setDownloadingPdf(true);
     try {
       const res = await fetch(
-        `${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
+        `${API_BASE}/v1/catchments/${encodeURIComponent(catchmentSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
@@ -110,7 +112,7 @@ export default function ZoneBriefModal({
     setError(null);
     void (async () => {
       try {
-        const response = await fetch(`${API_BASE}/v1/catchments/barapullah/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
+        const response = await fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(catchmentSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
           signal: controller.signal,
@@ -130,7 +132,7 @@ export default function ZoneBriefModal({
       }
     })();
     return () => controller.abort();
-  }, [zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
+  }, [catchmentSlug, zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
 
   return (
     <div className="ds-print-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:static print:block print:bg-white print:p-0">

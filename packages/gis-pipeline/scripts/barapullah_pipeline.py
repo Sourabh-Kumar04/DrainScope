@@ -542,6 +542,27 @@ def main() -> None:
     hexes["ips_score"] = np.sqrt(hexes["wsi_score"] * impact).clip(0.0, 1.0).round(3)
 
     out_wgs = hexes.to_crs(CRS_WGS84)
+    boundary_filename = cfg.get("catchment_boundary_filename")
+    if boundary_filename and (out_dir / boundary_filename).is_file():
+        boundary_wgs = gpd.read_file(out_dir / boundary_filename).to_crs(CRS_WGS84)
+        boundary_union = boundary_wgs.geometry.union_all()
+        out_wgs = out_wgs[out_wgs.geometry.representative_point().apply(boundary_union.covers)].copy().reset_index(drop=True)
+        zones_path = out_dir / f"{slug}_waterlogging_zones.geojson"
+        if zones_path.is_file():
+            z_gdf = gpd.read_file(zones_path).to_crs(CRS_WGS84)
+            z_clipped = gpd.clip(z_gdf, boundary_wgs)
+            z_clipped = z_clipped[~z_clipped.geometry.is_empty].copy().reset_index(drop=True)
+            if not z_clipped.empty:
+                z_clipped.to_file(zones_path, driver="GeoJSON")
+        for layer_suffix, buf_deg in (("drains", 0.004), ("parks", 0.001), ("underpasses", 0.0)):
+            lp = out_dir / f"{slug}_{layer_suffix}.geojson"
+            if lp.is_file():
+                lgdf = gpd.read_file(lp).to_crs(CRS_WGS84)
+                clip_geom = boundary_wgs.buffer(buf_deg) if buf_deg > 0 else boundary_wgs
+                lclipped = gpd.clip(lgdf, clip_geom)
+                lclipped = lclipped[~lclipped.geometry.is_empty].copy().reset_index(drop=True)
+                lclipped.to_file(lp, driver="GeoJSON")
+
     out_wgs.to_parquet(out_dir / f"{slug}_h3_scores.parquet", index=False)
     out_wgs.to_file(out_dir / f"{slug}_h3_scores.geojson", driver="GeoJSON")
     manifest = validate_and_manifest(

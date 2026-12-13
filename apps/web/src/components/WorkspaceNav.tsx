@@ -5,19 +5,20 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, BookOpen, Crosshair, Keyboard, Map as MapIcon, Table2 } from "lucide-react";
 import { useOidcSession } from "@/lib/oidc-context";
+import { useCatchment } from "@/lib/catchment-context";
 
 const NAV_ITEMS = [
   { href: "/map", label: "Model Map", key: "1", icon: MapIcon, keepQuery: true },
   { href: "/hotspots", label: "Hotspots", key: "2", icon: Table2, keepQuery: true },
   { href: "/screener", label: "Site Check", key: "3", icon: Crosshair, keepQuery: true },
   { href: "/impact", label: "Park Impact", key: "4", icon: BarChart3, keepQuery: true },
-  { href: "/about", label: "Accuracy", key: "5", icon: BookOpen, keepQuery: false },
+  { href: "/about", label: "Accuracy", key: "5", icon: BookOpen, keepQuery: true },
 ];
 
 function getLiveScenarioQuery(): string {
   const current = new URLSearchParams(window.location.search);
   const params = new URLSearchParams();
-  for (const k of ["rain", "yr", "nbs", "park"]) {
+  for (const k of ["catchment", "rain", "yr", "nbs", "park"]) {
     const v = current.get(k);
     if (v) params.set(k, v);
   }
@@ -31,10 +32,11 @@ function WorkspaceNavInner() {
   const searchParams = useSearchParams();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { configured, loading: authLoading, user, login, logout } = useOidcSession();
+  const { catchments, slug, setCatchmentSlug } = useCatchment();
 
   const scenarioQuery = (() => {
     const params = new URLSearchParams();
-    for (const k of ["rain", "yr", "nbs", "park"]) {
+    for (const k of ["catchment", "rain", "yr", "nbs", "park"]) {
       const v = searchParams.get(k);
       if (v) params.set(k, v);
     }
@@ -65,15 +67,27 @@ function WorkspaceNavInner() {
   return (
     <header className="relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-[#223042] bg-[#0B1017] px-4">
       <div className="flex min-w-0 items-center gap-3">
-        <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
+        <Link href={`/${scenarioQuery}`} className="flex shrink-0 items-center gap-2.5 transition hover:opacity-90">
           <span className="flex h-6 w-6 items-center justify-center rounded border border-[#5BB4F8]/40 bg-[#101722] text-[#5BB4F8]">
             <Crosshair className="h-3.5 w-3.5" />
           </span>
           <span className="font-mono text-xs font-bold tracking-[0.16em] text-white">DRAINSCOPE</span>
         </Link>
-        <span className="hidden whitespace-nowrap font-mono text-[11px] text-[#52657D] xl:inline">
-          {"//"} HYDRO-OPERATIONS WORKSPACE
-        </span>
+
+        {catchments.length > 0 && (
+          <select
+            aria-label="Select catchment area"
+            value={slug}
+            onChange={(e) => setCatchmentSlug(e.target.value)}
+            className="rounded border border-[#223042] bg-[#101722] px-2 py-1 font-mono text-[11px] text-[#7DD3FC] outline-none transition hover:border-[#5BB4F8] focus:border-[#5BB4F8]"
+          >
+            {catchments.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.display_name} ({c.area_km2} km²)
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <nav className="flex h-full items-center gap-1">

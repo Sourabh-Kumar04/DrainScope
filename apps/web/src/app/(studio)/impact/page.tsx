@@ -7,6 +7,7 @@ import { simulateOrganicZones } from "@/lib/api";
 import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { useCatchment } from "@/lib/catchment-context";
 
 interface ParkRoiRow {
   parkName: string;
@@ -18,23 +19,8 @@ interface ParkRoiRow {
   sampleZoneId: string;
 }
 
-const SEED_BASE_SUMMARY: CatchmentSummary = {
-  catchment_slug: "barapullah", workspace_id: "default", total_hexes: 716,
-  critical_count: 66, high_count: 164, moderate_count: 281, low_count: 205,
-  mean_wsi: 0.62, mean_ips: 0.54, mean_wsi_delta: 0.0, storm_return_period: "5yr",
-  rainfall_mm_hr: 60, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false,
-};
-
-const SEED_STRESS_SUMMARY: CatchmentSummary = {
-  ...SEED_BASE_SUMMARY, critical_count: 89, high_count: 171, mean_wsi: 0.66, projection_years: 5,
-};
-
-const SEED_NBS_SUMMARY: CatchmentSummary = {
-  ...SEED_BASE_SUMMARY, critical_count: 38, high_count: 129, mean_wsi: 0.57,
-  projection_years: 5, nbs_impervious_reduction_pct: 25, park_detention_enabled: true,
-};
-
 function AnalyticsRoiPage() {
+  const { slug, activeCatchment } = useCatchment();
   const { rain, setRain, yr: stressYr, setYr: setStressYr, nbsPct, setNbsPct, parkDetention, setParkDetention } = useScenarioParams({ yr: 5, nbs: 25 });
   const requestRain = useDebouncedValue(rain);
   const requestStressYr = useDebouncedValue(stressYr);
@@ -51,9 +37,9 @@ function AnalyticsRoiPage() {
   const isCostValid = costInput.trim() !== "" && Number.isFinite(parsedCost) && parsedCost >= 500 && parsedCost <= 50000;
   const bioswaleCostPerM3 = isCostValid ? parsedCost : null;
 
-  const [baseSummary, setBaseSummary] = useState<CatchmentSummary | null>(SEED_BASE_SUMMARY);
-  const [stressSummary, setStressSummary] = useState<CatchmentSummary | null>(SEED_STRESS_SUMMARY);
-  const [nbsSummary, setNbsSummary] = useState<CatchmentSummary | null>(SEED_NBS_SUMMARY);
+  const [baseSummary, setBaseSummary] = useState<CatchmentSummary | null>(null);
+  const [stressSummary, setStressSummary] = useState<CatchmentSummary | null>(null);
+  const [nbsSummary, setNbsSummary] = useState<CatchmentSummary | null>(null);
   const [sensitivitySummaries, setSensitivitySummaries] = useState<CatchmentSummary[]>([]);
   const [zones, setZones] = useState<ZoneProperties[]>([]);
   const [sortBy, setSortBy] = useState<"capacityKl" | "areaHa" | "zonesServed" | "estCapexLakhs">("capacityKl");
@@ -71,11 +57,11 @@ function AnalyticsRoiPage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
-      simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
-      simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: requestNbsPct, park_detention_enabled: requestParkDetention }, controller.signal),
+      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
+      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
+      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: requestNbsPct, park_detention_enabled: requestParkDetention }, controller.signal),
       ...sensitivityReductions.map((reductionPct) =>
-        simulateOrganicZones("barapullah", { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: reductionPct, park_detention_enabled: requestParkDetention }, controller.signal),
+        simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: reductionPct, park_detention_enabled: requestParkDetention }, controller.signal),
       ),
     ])
       .then(([b, s, n, ...sensitivity]) => {
@@ -88,7 +74,7 @@ function AnalyticsRoiPage() {
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [requestRain, requestStressYr, requestNbsPct, requestParkDetention, sensitivityReductions]);
+  }, [slug, requestRain, requestStressYr, requestNbsPct, requestParkDetention, sensitivityReductions]);
 
   const topParks = useMemo<ParkRoiRow[]>(() => {
     const map = new Map<string, { areaSqm: number; capKl: number; zones: number; sampleZoneId: string }>();

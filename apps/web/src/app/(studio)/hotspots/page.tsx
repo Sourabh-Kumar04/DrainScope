@@ -8,6 +8,7 @@ import { downloadFile, toCsv } from "@/lib/export";
 import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, RiskTier, ZoneFeatureCollection, ZoneProperties } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { useCatchment } from "@/lib/catchment-context";
 
 type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm" | "nearest_drain_m" | "park_offset_pct";
 
@@ -19,6 +20,7 @@ const TIER_TEXT: Record<RiskTier, string> = {
 };
 
 function HotspotsRegisterPage() {
+  const { slug, activeCatchment } = useCatchment();
   const { rain, setRain, yr, setYr } = useScenarioParams();
   const requestRain = useDebouncedValue(rain);
   const requestYr = useDebouncedValue(yr);
@@ -40,7 +42,7 @@ function HotspotsRegisterPage() {
     setLoading(true);
     setError(null);
     simulateOrganicZones(
-      "barapullah",
+      slug,
       { rainfall_mm_hr: requestRain, projection_years: requestYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false },
       controller.signal
     )
@@ -48,7 +50,7 @@ function HotspotsRegisterPage() {
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [requestRain, requestYr]);
+  }, [slug, requestRain, requestYr]);
 
   const rows = useMemo<ZoneProperties[]>(() => {
     if (!zonesFc) return [];
@@ -98,10 +100,6 @@ function HotspotsRegisterPage() {
     return { total: rows.length, critical, high, underpasses };
   }, [rows]);
 
-  const seedKpis = !zonesFc && rain === 60 && yr === 0
-    ? { total: 262, critical: 66, high: 164 }
-    : null;
-
   const toggleSort = (key: SortKey) => {
     if (sortBy === key) setSortAsc((v) => !v);
     else {
@@ -136,7 +134,7 @@ function HotspotsRegisterPage() {
       lng: z.centroid_lng,
     }));
     try {
-      downloadFile(`barapullah_hotspots_${rain}mm_${yr}yr.csv`, toCsv(flat, zoneSummary?.data_attribution ?? "Source products could not be verified; consult the catchment provenance documentation."), "text/csv;charset=utf-8");
+      downloadFile(`${slug}_hotspots_${rain}mm_${yr}yr.csv`, toCsv(flat, zoneSummary?.data_attribution ?? "Source products could not be verified; consult the catchment provenance documentation."), "text/csv;charset=utf-8");
       setExportMessage("CSV export started.");
     } catch (err) {
       setExportMessage(`Export failed: ${err instanceof Error ? err.message : "Browser could not create the download."}`);
@@ -149,7 +147,7 @@ function HotspotsRegisterPage() {
     const payload = {
       type: "FeatureCollection",
       metadata: {
-        catchment: "barapullah",
+        catchment: slug,
         rainfall_mm_hr: rain,
         stress_scenario_yr: yr,
         attribution: zoneSummary?.data_attribution ?? "Source products could not be verified; consult the catchment provenance documentation.",
@@ -158,7 +156,7 @@ function HotspotsRegisterPage() {
     };
     try {
       downloadFile(
-        `barapullah_hotspots_${rain}mm_${yr}yr.geojson`,
+        `${slug}_hotspots_${rain}mm_${yr}yr.geojson`,
         JSON.stringify(payload, null, 2),
         "application/geo+json"
       );
@@ -206,15 +204,15 @@ function HotspotsRegisterPage() {
       <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] border-b border-[#223042] font-mono sm:grid-cols-4 sm:divide-y-0">
         <div className="py-4 pr-4">
           <dt className="font-sans text-[11px] text-slate-400">Filtered Zones</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{loading ? (seedKpis ? seedKpis.total : "—") : kpis.total}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{loading ? "—" : kpis.total}</dd>
         </div>
         <div className="py-4 px-4">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-rose-400">{loading ? (seedKpis ? seedKpis.critical : "—") : kpis.critical}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-rose-400">{loading ? "—" : kpis.critical}</dd>
         </div>
         <div className="py-4 px-4">
           <dt className="font-sans text-[11px] text-slate-400">High</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{loading ? (seedKpis ? seedKpis.high : "—") : kpis.high}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{loading ? "—" : kpis.high}</dd>
         </div>
         <div className="py-4 pl-4">
           <dt className="font-sans text-[11px] text-slate-400">Underpass Traps</dt>
@@ -265,7 +263,7 @@ function HotspotsRegisterPage() {
         </button>
 
         <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
-          {[25, 60, 100, 140].map((v) => (
+          {(activeCatchment?.rainfall_presets_mm_hr ?? [25, 60, 100, 140]).map((v) => (
             <button
               key={v}
               type="button"
@@ -347,7 +345,7 @@ function HotspotsRegisterPage() {
             ) : loading ? (
               <tr>
                 <td colSpan={9} className="px-4 py-10 text-center font-mono text-slate-400">
-                  Loading Barapullah zones…
+                  Loading zones…
                 </td>
               </tr>
             ) : rows.length === 0 ? (

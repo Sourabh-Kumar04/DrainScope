@@ -831,21 +831,89 @@ class CatchmentEngine:
         )
         return frame.loc[inside].reset_index(drop=True)
 
+    def get_catchment_meta(self, slug: str) -> CatchmentMeta:
+        slug = _validate_slug(slug)
+        cfg = self._load_config(slug)
+        df = self._filter_cells_to_boundary(slug, self._load_catchment(slug))
+        drains_exists = (self.data_dir / f"{slug}_drains.geojson").exists()
+        bbox = list(self._get_bbox(slug))
+        boundary = self._get_boundary_geometries(slug)
+        if boundary is not None:
+            bbox = list(geometry_bounds(boundary))
+        center = cfg.get("center_wgs84")
+        if not (isinstance(center, list) and len(center) == 2):
+            center = [round((bbox[0] + bbox[2]) / 2.0, 6), round((bbox[1] + bbox[3]) / 2.0, 6)]
+        area_km2 = float(cfg.get("area_km2") or 0.0)
+        if area_km2 <= 0.0:
+            lat_mid = math.radians((bbox[1] + bbox[3]) / 2.0)
+            w_km = (bbox[2] - bbox[0]) * 111.32 * math.cos(lat_mid)
+            h_km = (bbox[3] - bbox[1]) * 110.57
+            area_km2 = round(max(0.1, w_km * h_km), 2)
+        zones_path = self.data_dir / f"{slug}_waterlogging_zones.geojson"
+        zone_count = 0
+        if zones_path.is_file():
+            try:
+                zone_count = len(self._filter_zones_to_boundary(slug, self._load_zones(slug)))
+            except Exception:
+                zone_count = 0
+        parks_path = self.data_dir / f"{slug}_parks.geojson"
+        park_count = 0
+        if parks_path.is_file():
+            try:
+                park_count = len(self._read_geojson_file(slug, "parks").features)
+            except Exception:
+                park_count = 0
+        presets = cfg.get("rainfall_presets_mm_hr")
+        if not (isinstance(presets, list) and presets):
+            presets = [25, 60, 100, 140]
+        return CatchmentMeta(
+            slug=slug,
+            display_name=str(cfg.get("display_name") or slug.replace("-", " ").title()),
+            region_label=str(cfg.get("region_label") or cfg.get("display_name") or slug.replace("-", " ").title()),
+            area_km2=round(area_km2, 2),
+            center_wgs84=[float(center[0]), float(center[1])],
+            bbox_wgs84=[round(float(v), 6) for v in bbox],
+            boundary_type="polygon" if boundary is not None else "bbox",
+            hex_count=len(df),
+            zone_count=zone_count,
+            park_count=park_count,
+            has_drains_layer=drains_exists,
+            default_rainfall_mm_hr=int(cfg.get("default_rainfall_mm_hr") or 60),
+            rainfall_presets_mm_hr=[int(v) for v in presets],
+            landmarks=cfg.get("landmarks") or [],
+        )
+
+    def get_boundary_geojson(self, slug: str) -> GeoJSONFeatureCollection:
+        slug = _validate_slug(slug)
+        cfg = self._load_config(slug)
+        filename = cfg.get("catchment_boundary_filename")
+        if filename:
+            boundary_path = self.data_dir / filename
+            if not boundary_path.is_file():
+                raise FileNotFoundError(f"Configured boundary '{filename}' not found.")
+            raw = json.loads(boundary_path.read_text(encoding="utf-8"))
+            if raw.get("type") == "FeatureCollection":
+                return GeoJSONFeatureCollection(features=raw.get("features") or [])
+            if raw.get("type") == "Feature":
+                return GeoJSONFeatureCollection(features=[raw])
+            return GeoJSONFeatureCollection(features=[{"type": "Feature", "properties": {"slug": slug}, "geometry": raw}])
+        min_lng, min_lat, max_lng, max_lat = self._get_bbox(slug)
+        ring = [[min_lng, min_lat], [max_lng, min_lat], [max_lng, max_lat], [min_lng, max_lat], [min_lng, min_lat]]
+        return GeoJSONFeatureCollection(features=[{
+            "type": "Feature",
+            "properties": {"slug": slug, "boundary_type": "bbox"},
+            "geometry": {"type": "Polygon", "coordinates": [ring]},
+        }])
+
     def list_catchments(self) -> list[CatchmentMeta]:
         if not self.data_dir.exists():
             return []
-        metas: list[CatchmentMeta] = []
+        metas = []
         for p in sorted(self.data_dir.glob("*_h3_scores.parquet")):
             slug = p.name.removesuffix("_h3_scores.parquet")
             if not SLUG_RE.match(slug):
                 continue
-            df = self._load_catchment(slug)
-            drains_exists = (self.data_dir / f"{slug}_drains.geojson").exists()
-            metas.append(
-                CatchmentMeta(
-                    slug=slug, hex_count=len(df), has_drains_layer=drains_exists
-                )
-            )
+            metas.append(self.get_catchment_meta(slug))
         return metas
 
     def get_validation_report(self, slug: str) -> ValidationReport:
@@ -901,7 +969,13 @@ class CatchmentEngine:
         slug = _validate_slug(slug)
         from app.services.forecast import get_catchment_forecast
 
-        return get_catchment_forecast(slug)
+        coords = None
+        try:
+            meta = self.get_catchment_meta(slug)
+            coords = (meta.center_wgs84[1], meta.center_wgs84[0], meta.region_label or meta.display_name)
+        except FileNotFoundError:
+            coords = None
+        return get_catchment_forecast(slug, coords=coords)
 
     def get_ablation_report(self, slug: str) -> AblationReport:
         slug = _validate_slug(slug)
@@ -981,32 +1055,19 @@ class CatchmentEngine:
         )
 
     def list_basin_registry(self) -> list[BasinRegistryEntry]:
-        return [
-            BasinRegistryEntry(
-                slug="barapullah",
-                name="Barapullah Sub-Catchment (South Delhi)",
-                area_km2=78.0,
-                status="active_pilot",
-                dem_source="Copernicus GLO-30 (30m) + ESA WorldCover (10m)",
-                notes="716 H3 Res-9 cells, 65+ validated monsoon incidents, 376 mapped parks.",
-            ),
-            BasinRegistryEntry(
-                slug="najafgarh",
-                name="Najafgarh Drain Basin (West / South-West Delhi)",
-                area_km2=340.0,
-                status="schema_ready",
-                dem_source="Copernicus GLO-30 (30m) + ESA WorldCover (10m)",
-                notes="Pipeline configuration ready for H3 Res-9 tiling and MCD West Zone incident ingestion.",
-            ),
-            BasinRegistryEntry(
-                slug="shahdara",
-                name="Shahdara Outfall Basin (East Delhi)",
-                area_km2=112.0,
-                status="schema_ready",
-                dem_source="Copernicus GLO-30 (30m) + ESA WorldCover (10m)",
-                notes="Pipeline configuration ready for Yamuna floodplain backwater & underpass screening.",
-            ),
-        ]
+        entries: list[BasinRegistryEntry] = []
+        for meta in self.list_catchments():
+            entries.append(
+                BasinRegistryEntry(
+                    slug=meta.slug,
+                    name=meta.region_label or meta.display_name,
+                    city=meta.display_name,
+                    area_km2=meta.area_km2,
+                    status="active",
+                    notes=f"{meta.hex_count} cells · {meta.zone_count} zones · {meta.park_count} parks ({meta.boundary_type})",
+                )
+            )
+        return entries
 
     def get_incidents_geojson(
         self, slug: str, workspace_id: str = "default"

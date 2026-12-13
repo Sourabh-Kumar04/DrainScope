@@ -7,6 +7,8 @@ import type { SavedScenarioItem } from "./SimulatorDock";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 
 interface HydroTelemetryPaneProps {
+  catchmentSlug: string;
+  defaultRainfall?: number;
   activeZone: ZoneProperties | null;
   isExplicitSelection: boolean;
   topZones: ZoneProperties[];
@@ -42,6 +44,8 @@ const TIER_CLASS: Record<ZoneProperties["risk_tier"], string> = {
 };
 
 export default function HydroTelemetryPane({
+  catchmentSlug,
+  defaultRainfall = 60,
   activeZone,
   isExplicitSelection,
   topZones,
@@ -84,7 +88,7 @@ export default function HydroTelemetryPane({
     if (workspaceId) void (async () => {
       try {
         const response = await fetch(
-          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
+          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=${encodeURIComponent(catchmentSlug)}`,
           { signal: controller.signal, headers: await getApiAuthHeaders() },
         );
         if (!response.ok) throw new Error(`Scenario list request failed (${response.status})`);
@@ -98,7 +102,7 @@ export default function HydroTelemetryPane({
       }
     })();
     return () => controller.abort();
-  }, [workspaceId]);
+  }, [workspaceId, catchmentSlug]);
 
   const handleSave = async () => {
     const requestWorkspace = workspaceId;
@@ -114,7 +118,7 @@ export default function HydroTelemetryPane({
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
         body: JSON.stringify({
-          catchment_slug: "barapullah",
+          catchment_slug: catchmentSlug,
           name,
           rainfall_mm_hr: rainfallMmHr,
           projection_years: projectionYears,
@@ -518,7 +522,7 @@ export default function HydroTelemetryPane({
               <button
                 type="button"
                 onClick={onResetScenario}
-                title="Reset scenario to Baseline · 60 mm/hr"
+                title={`Reset scenario to Baseline · ${defaultRainfall} mm/hr`}
                 className="rounded border border-[#223042] bg-[#0B1017] p-1 text-slate-400 hover:text-white"
               >
                 <RotateCcw className="h-3 w-3" />

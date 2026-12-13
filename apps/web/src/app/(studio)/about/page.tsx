@@ -8,6 +8,7 @@ import type { MethodologyReport, ValidationReport } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 import { useOidcSession } from "@/lib/oidc-context";
+import { useCatchment } from "@/lib/catchment-context";
 
 type AboutTab = "accuracy" | "calibrate" | "report" | "sources";
 
@@ -72,6 +73,7 @@ function parseCoordinate(value: string): number | null {
 }
 
 export default function AboutDataPage() {
+  const { slug, activeCatchment } = useCatchment();
   const { workspaceId } = useOidcSession();
   const activeWorkspaceRef = useRef(workspaceId);
   activeWorkspaceRef.current = workspaceId;
@@ -95,8 +97,14 @@ export default function AboutDataPage() {
   );
 
   const [repLocation, setRepLocation] = useState("");
-  const [repLat, setRepLat] = useState("28.5642");
-  const [repLng, setRepLng] = useState("77.2342");
+  const [repLat, setRepLat] = useState("");
+  const [repLng, setRepLng] = useState("");
+  const [coordSlug, setCoordSlug] = useState<string | null>(null);
+  if (activeCatchment && coordSlug !== activeCatchment.slug) {
+    setCoordSlug(activeCatchment.slug);
+    setRepLat(activeCatchment.center_wgs84[1].toFixed(4));
+    setRepLng(activeCatchment.center_wgs84[0].toFixed(4));
+  }
   const [repDepth, setRepDepth] = useState(35);
   const [repDriver, setRepDriver] = useState(DRIVER_TAGS[0]);
   const [repSourceType, setRepSourceType] = useState<FieldIncidentReport["source_type"]>("field_observation");
@@ -116,7 +124,7 @@ export default function AboutDataPage() {
     setRepStatus(null);
     setRepSubmitting(false);
     setReviewingReportId(null);
-  }, [workspaceId]);
+  }, [slug, workspaceId]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -127,15 +135,15 @@ export default function AboutDataPage() {
         setDataError(err instanceof Error ? err.message : "Could not load validation data.");
       }
     };
-    fetchValidation("barapullah", ctrl.signal)
+    fetchValidation(slug, ctrl.signal)
       .then((data) => { if (!ctrl.signal.aborted) setValidation(data); })
       .catch(reportError);
-    fetchMethodology("barapullah", ctrl.signal)
+    fetchMethodology(slug, ctrl.signal)
       .then((data) => { if (!ctrl.signal.aborted) setMethodology(data); })
       .catch(reportError);
     if (workspaceId) {
       getApiAuthHeaders()
-        .then((headers) => fetch(`${API_BASE}/v1/catchments/barapullah/ablation`, {
+        .then((headers) => fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(slug)}/ablation`, {
           signal: ctrl.signal,
           headers,
         }))
@@ -153,7 +161,7 @@ export default function AboutDataPage() {
     setCalibrationError(workspaceId ? null : "Sign in to a workspace to view calibration metrics.");
     if (!workspaceId) return () => ctrl.abort();
     getApiAuthHeaders()
-      .then((headers) => fetch(`${API_BASE}/v1/catchments/barapullah/calibrate`, {
+      .then((headers) => fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(slug)}/calibrate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify(Object.fromEntries(
@@ -176,7 +184,7 @@ export default function AboutDataPage() {
       })
       .finally(() => { if (!ctrl.signal.aborted) setCalibrating(false); });
     return () => ctrl.abort();
-  }, [calibrationWeights, calibrationRefresh, workspaceId]);
+  }, [slug, calibrationWeights, calibrationRefresh, workspaceId]);
 
   useEffect(() => {
     if (tab !== "report") return;
@@ -190,7 +198,7 @@ export default function AboutDataPage() {
       return () => ctrl.abort();
     }
     getApiAuthHeaders()
-      .then((headers) => fetch(`${API_BASE}/v1/catchments/barapullah/incidents/reports`, {
+      .then((headers) => fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(slug)}/incidents/reports`, {
         signal: ctrl.signal,
         headers,
       }))
@@ -216,7 +224,7 @@ export default function AboutDataPage() {
       })
       .finally(() => { if (!ctrl.signal.aborted) setReviewLoading(false); });
     return () => ctrl.abort();
-  }, [tab, reviewRefresh, workspaceId]);
+  }, [slug, tab, reviewRefresh, workspaceId]);
 
   const submitFieldIncident = async () => {
     const requestWorkspace = workspaceId;
@@ -260,7 +268,7 @@ export default function AboutDataPage() {
     try {
       const headers = await getApiAuthHeaders();
       if (activeWorkspaceRef.current !== requestWorkspace) return;
-      const res = await fetch(`${API_BASE}/v1/catchments/barapullah/incidents/report`, {
+      const res = await fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(slug)}/incidents/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
@@ -307,7 +315,7 @@ export default function AboutDataPage() {
       const headers = await getApiAuthHeaders();
       if (activeWorkspaceRef.current !== requestWorkspace) return;
       const res = await fetch(
-        `${API_BASE}/v1/catchments/barapullah/incidents/${encodeURIComponent(reportId)}/review`,
+        `${API_BASE}/v1/catchments/${encodeURIComponent(slug)}/incidents/${encodeURIComponent(reportId)}/review`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", ...headers },
@@ -628,7 +636,7 @@ export default function AboutDataPage() {
           <div className="grid divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             {[
               ["01", "Elevation & Land", `${methodology.dem_source_name}, ESA 10m WorldCover, OSM drains & parks.`],
-              ["02", "Spatial & CV Prep", "716 screening cells plus street-level inlet detection pins."],
+              ["02", "Spatial & CV Prep", `${activeCatchment?.hex_count ?? 0} screening cells plus street-level inlet detection pins.`],
               ["03", "API & Synthesis", "FastAPI simulation engine, Open-Meteo 72h rain & Gemini briefs."],
               ["04", "3D Flow Studio", "MapLibre GL map + Three.js diffusive Manning solver."],
             ].map(([n, t, d]) => (
@@ -644,7 +652,7 @@ export default function AboutDataPage() {
             {[
               ["30m Elevation", `${methodology.dem_source_name} · ±30m tolerance`, "Screening ponding and local depression metrics reflect 30m satellite elevation rather than survey-grade LiDAR."],
               ["10m Land Cover", "ESA WorldCover 2021 (CC BY 4.0)", "Separates built-up impervious surfaces from vegetated and permeable land cover."],
-              ["Drainage & Parks", "OpenStreetMap (ODbL 1.0)", "Maps trunk drains, road dips, and 376 public parks; minor lateral grates require field inspection."],
+              ["Drainage & Parks", "OpenStreetMap (ODbL 1.0)", `Maps trunk drains, road dips, and ${activeCatchment?.park_count ?? 0} public parks; minor lateral grates require field inspection.`],
               ["Runoff Scope Cap", `Zones ≤${methodology.rational_method_max_area_ha} ha`, "Peak flow (L/s) is calculated only for sub-catchment zones within the area cap and is not summed basin-wide. Above the cap the inspector shows 'Suppressed >50 ha' instead of a synthesised rate."],
             ].map(([title, meta, desc]) => (
               <div key={title} className="rounded-xl border border-[#223042] bg-[#101722] p-5">

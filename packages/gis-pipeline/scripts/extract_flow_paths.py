@@ -174,7 +174,11 @@ def main() -> None:
                 if simplified.is_empty or len(simplified.coords) < 2:
                     continue
                 coords_wgs84 = [transformer.transform(x, y) for x, y in simplified.coords]
-                clipped = LineString(coords_wgs84).intersection(box(*bbox_buffered))
+                clip_poly = box(*bbox_buffered)
+                if cfg.get("catchment_boundary_filename") and (out_dir / cfg["catchment_boundary_filename"]).is_file():
+                    import geopandas as gpd
+                    clip_poly = gpd.read_file(out_dir / cfg["catchment_boundary_filename"]).to_crs("EPSG:4326").geometry.union_all().buffer(0.003)
+                clipped = LineString(coords_wgs84).intersection(clip_poly)
                 parts = [clipped] if clipped.geom_type == "LineString" else list(getattr(clipped, "geoms", []))
                 for part in parts:
                     if part.geom_type != "LineString" or len(part.coords) < 2:

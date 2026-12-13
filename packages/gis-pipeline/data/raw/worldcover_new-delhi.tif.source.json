@@ -1,0 +1,5 @@
+{
+  "source_url": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
+  "retrieved_at_utc": "2026-12-13T15:52:17.925697+00:00",
+  "retrieval_method": "rasterio COG window read"
+}

@@ -12,6 +12,9 @@ import type {
 import type { LandmarkTarget } from "./TopBar";
 
 interface CatchmentMapProps {
+  boundary?: GenericFeatureCollection | null;
+  defaultCenter?: [number, number];
+  defaultBbox?: [number, number, number, number];
   zones: ZoneFeatureCollection | null;
   hexes: HexFeature[];
   drains: GenericFeatureCollection | null;
@@ -114,6 +117,7 @@ function hexFillColor(v: number, opacity: number): [number, number, number, numb
 
 export default function CatchmentMap(props: CatchmentMapProps) {
   const {
+    boundary = null, defaultCenter, defaultBbox,
     zones, hexes, drains, parks, underpasses, incidents, microDrains, flowPaths,
     metric, displayMode, h3DataLoading = false, h3DataError = null,
     basemap, is3D, showFlow, stormMinute, contourOpacity,
@@ -132,11 +136,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const [deckLoadAttempt, setDeckLoadAttempt] = useState(0);
 
   const liveRef = useRef({
-    is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
+    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
     flowPaths, selectedZone, onSelectZone, onSelectMicroDrain,
   });
   liveRef.current = {
-    is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
+    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
     flowPaths, selectedZone, onSelectZone, onSelectMicroDrain,
   };
 
@@ -200,6 +204,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
 
     const geoSources: Array<[string, FeatureCollection]> = [
       ["ds-parks", (cur.parks ?? EMPTY_FC) as FeatureCollection],
+      ["ds-boundary", (cur.boundary ?? EMPTY_FC) as FeatureCollection],
       ["ds-zones", (cur.zones ?? EMPTY_FC) as FeatureCollection],
       ["ds-drains", (cur.drains ?? EMPTY_FC) as FeatureCollection],
       ["ds-flow-beds", buildFlowBedsFC(cur.flowPaths)],
@@ -302,7 +307,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: resolveBasemapStyle(basemapInitRef.current),
-      center: [77.232, 28.562],
+      center: liveRef.current.defaultCenter ?? [0, 0],
       zoom: 13.5,
       maxZoom: 17,
       pitch: liveRef.current.is3D ? 40 : 0,
@@ -503,6 +508,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       try { installNative3DLayers(map); } catch {}
     }
     const updates: Array<[string, FeatureCollection]> = [
+      ["ds-boundary", (boundary ?? EMPTY_FC) as FeatureCollection],
       ["ds-zones", (zones ?? EMPTY_FC) as FeatureCollection],
       ["ds-drains", (drains ?? EMPTY_FC) as FeatureCollection],
       ["ds-parks", (parks ?? EMPTY_FC) as FeatureCollection],
@@ -512,7 +518,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-flow-beds", buildFlowBedsFC(flowPaths)],
     ];
     for (const [id, data] of updates) (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
-  }, [styleVersion, zones, drains, parks, underpasses, incidents, microDrains, flowPaths]);
+  }, [styleVersion, boundary, zones, drains, parks, underpasses, incidents, microDrains, flowPaths]);
 
   useEffect(() => {
     const map = mapRef.current;

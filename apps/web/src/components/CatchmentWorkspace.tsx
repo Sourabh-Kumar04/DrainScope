@@ -19,6 +19,7 @@ import {
   Waves,
 } from "lucide-react";
 import {
+  fetchBoundary,
   fetchFlowPaths,
   fetchMethodology,
   fetchOverlay,
@@ -49,21 +50,13 @@ import MethodologyModal from "./MethodologyModal";
 import MicroDrainEvidenceCard from "./MicroDrainEvidenceCard";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useOidcSession } from "@/lib/oidc-context";
+import { useCatchment } from "@/lib/catchment-context";
 
 const StreetViewModal = dynamic(() => import("./StreetViewModal"), { ssr: false });
 const FlowSandbox3DModal = dynamic(() => import("./FlowSandbox3DModal"), { ssr: false });
 const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false });
 
-const SLUG = "barapullah";
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
-const BARAPULLAH_LANDMARKS: LandmarkTarget[] = [
-  { label: "Moolchand Underpass", subtitle: "Ring Rd · Chronic dip", lng: 77.2342, lat: 28.5642, zoom: 15.6 },
-  { label: "Chirag Delhi Crossing", subtitle: "Outer Ring Rd · Nallah", lng: 77.2286, lat: 28.5396, zoom: 15.4 },
-  { label: "Lajpat Nagar Central", subtitle: "Dense concrete cover", lng: 77.2432, lat: 28.5677, zoom: 15.2 },
-  { label: "Defence Colony", subtitle: "Barapullah trunk drain", lng: 77.2324, lat: 28.5733, zoom: 15.2 },
-  { label: "Andrews Ganj", subtitle: "South Ex · Ring Rd", lng: 77.2266, lat: 28.5625, zoom: 15.3 },
-];
 
 function parseYear(raw: string | null): ProjectionYear {
   const n = Number(raw);
@@ -73,6 +66,7 @@ function parseYear(raw: string | null): ProjectionYear {
 
 export default function CatchmentWorkspace() {
   const searchParams = useSearchParams();
+  const { slug: SLUG, activeCatchment } = useCatchment();
   const initialRain = Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60));
   const initialYr = parseYear(searchParams.get("yr"));
   const initialNbs = Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0));
@@ -99,6 +93,7 @@ export default function CatchmentWorkspace() {
   const [showUnderpasses, setShowUnderpasses] = useState<boolean>(false);
   const [showMicroDrains, setShowMicroDrains] = useState<boolean>(false);
 
+  const [boundary, setBoundary] = useState<GenericFeatureCollection | null>(null);
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
   const [hexes, setHexes] = useState<HexFeature[]>([]);
   const [drains, setDrains] = useState<GenericFeatureCollection | null>(null);
@@ -110,17 +105,7 @@ export default function CatchmentWorkspace() {
   const [flowPaths, setFlowPaths] = useState<FlowPathItem[]>([]);
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [methodology, setMethodology] = useState<MethodologyReport | null>(null);
-  const [summary, setSummary] = useState<CatchmentSummary | null>(() =>
-    initialRain === 60 && initialYr === 0 && initialNbs === 0 && !initialPark
-      ? {
-          catchment_slug: SLUG, workspace_id: workspaceId, total_hexes: 716,
-          critical_count: 66, high_count: 164, moderate_count: 281, low_count: 205,
-          mean_wsi: 0.62, mean_ips: 0.54, mean_wsi_delta: 0.0, storm_return_period: "5yr",
-          rainfall_mm_hr: 60, projection_years: 0, nbs_impervious_reduction_pct: 0,
-          park_detention_enabled: false,
-        }
-      : null,
-  );
+  const [summary, setSummary] = useState<CatchmentSummary | null>(null);
   const [forecast, setForecast] = useState<CatchmentForecastInfo | null>(null);
   const [selectedZone, setSelectedZone] = useState<ZoneProperties | null>(null);
   const [pendingZoneId, setPendingZoneId] = useState<string | null>(initialZoneParam);
@@ -171,12 +156,13 @@ export default function CatchmentWorkspace() {
   }, [topZones, query]);
 
   const filteredLandmarks = useMemo(() => {
+    const list = activeCatchment?.landmarks ?? [];
     const q = query.trim().toLowerCase();
-    if (!q) return BARAPULLAH_LANDMARKS;
-    return BARAPULLAH_LANDMARKS.filter(
+    if (!q) return list;
+    return list.filter(
       (l) => l.label.toLowerCase().includes(q) || l.subtitle.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [activeCatchment, query]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -225,6 +211,8 @@ export default function CatchmentWorkspace() {
     const reportFailure = (layer: string, err: Error) => {
       if (err.name !== "AbortError") setLayerErrors((prev) => prev.includes(layer) ? prev : [...prev, layer]);
     };
+    setBoundary(null); setDrains(null); setParks(null); setUnderpasses(null); setMicroDrains(null); setFlowPaths([]); setSelectedZone(null);
+    fetchBoundary(SLUG, controller.signal).then(setBoundary).catch(() => {});
     fetchOverlay(SLUG, "drains", controller.signal).then(setDrains).catch((err: Error) => reportFailure("drains", err));
     fetchOverlay(SLUG, "parks", controller.signal).then(setParks).catch((err: Error) => reportFailure("parks", err));
     fetchOverlay(SLUG, "underpasses", controller.signal).then(setUnderpasses).catch((err: Error) => reportFailure("underpasses", err));
@@ -256,7 +244,7 @@ export default function CatchmentWorkspace() {
       window.clearInterval(forecastRefreshTimer);
       controller.abort();
     };
-  }, []);
+  }, [SLUG]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -276,7 +264,7 @@ export default function CatchmentWorkspace() {
         }
       });
     return () => controller.abort();
-  }, [workspaceId]);
+  }, [SLUG, workspaceId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -324,7 +312,7 @@ export default function CatchmentWorkspace() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
 
     return () => controller.abort();
-  }, [displayMode, requestRain, requestProjectionYears, requestNbsPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId]);
+  }, [SLUG, displayMode, requestRain, requestProjectionYears, requestNbsPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -344,6 +332,7 @@ export default function CatchmentWorkspace() {
 
   const handleCopyShareLink = () => {
     const qs = new URLSearchParams();
+    qs.set("catchment", SLUG);
     qs.set("rain", String(rainfallMmHr));
     qs.set("yr", String(projectionYears));
     qs.set("nbs", String(nbsPct));
@@ -418,8 +407,7 @@ export default function CatchmentWorkspace() {
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200">
             <MapPin className="h-3 w-3 text-[#34D399]" />
-            BARAPULLAH · 78 km²
-          </span>
+            {activeCatchment ? `${activeCatchment.display_name.toUpperCase()} · ${activeCatchment.area_km2} km²` : SLUG.toUpperCase()}</span>
           <span className="inline-flex items-center gap-1.5 rounded border border-[#5BB4F8]/35 bg-[#122031] px-2 py-1 text-[#7DD3FC]">
             <CloudRain className="h-3 w-3" />
             RAIN: {rainfallMmHr} MM/HR
@@ -667,6 +655,9 @@ export default function CatchmentWorkspace() {
       <div className="grid shrink-0 grid-cols-1 gap-2.5 p-2.5 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-12">
         <div className="relative h-[420px] overflow-hidden rounded-lg border border-[#223042] bg-[#090E15] lg:col-span-7 lg:h-auto lg:min-h-[360px]">
           <CatchmentMap
+            boundary={boundary}
+            defaultCenter={activeCatchment?.center_wgs84}
+            defaultBbox={activeCatchment?.bbox_wgs84}
             zones={zones}
             hexes={hexes}
             drains={drains}
@@ -712,7 +703,7 @@ export default function CatchmentWorkspace() {
                 </span>
               ) : (
                 <span className="text-slate-300">
-                  BARAPULLAH · <strong className="text-white">{summary?.total_hexes ?? 716} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "62%"}
+                  {(activeCatchment?.display_name || SLUG).toUpperCase()} · <strong className="text-white">{summary?.total_hexes ?? activeCatchment?.hex_count ?? "—"} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "—"}
                 </span>
               )}
             </div>
@@ -735,6 +726,8 @@ export default function CatchmentWorkspace() {
 
         <div className="overflow-visible lg:col-span-5 lg:min-h-0 lg:overflow-hidden">
           <HydroTelemetryPane
+            catchmentSlug={SLUG}
+            defaultRainfall={activeCatchment?.default_rainfall_mm_hr ?? 60}
             activeZone={activeZone}
             isExplicitSelection={Boolean(selectedZone)}
             topZones={topZones}
@@ -759,7 +752,7 @@ export default function CatchmentWorkspace() {
               setParkDetention(s.park_detention_enabled);
             }}
             onResetScenario={() => {
-              setRainfallMmHr(60);
+              setRainfallMmHr(activeCatchment?.default_rainfall_mm_hr ?? 60);
               setProjectionYears(0);
               setNbsPct(0);
               setParkDetention(false);
@@ -802,6 +795,7 @@ export default function CatchmentWorkspace() {
         showFlow={showFlow}
         onToggleFlow={() => setShowFlow((v) => !v)}
         rainfallMmHr={rainfallMmHr}
+        rainfallPresets={activeCatchment?.rainfall_presets_mm_hr}
         onRainfallChange={setRainfallMmHr}
         forecast={forecast}
       />
@@ -810,10 +804,11 @@ export default function CatchmentWorkspace() {
         <StreetViewModal zone={activeZone} initialRainfallMmHr={rainfallMmHr} onClose={() => setStreetViewOpen(false)} />
       )}
       {sandboxOpen && activeZone && (
-        <FlowSandbox3DModal zone={activeZone} initialRainfallMmHr={rainfallMmHr} onClose={() => setSandboxOpen(false)} />
+        <FlowSandbox3DModal catchmentSlug={SLUG} zone={activeZone} initialRainfallMmHr={rainfallMmHr} onClose={() => setSandboxOpen(false)} />
       )}
       {briefOpen && activeZone && (
         <ZoneBriefModal
+          catchmentSlug={SLUG}
           zone={activeZone}
           rainfallMmHr={rainfallMmHr}
           projectionYears={projectionYears}

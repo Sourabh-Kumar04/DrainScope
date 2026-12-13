@@ -1,5 +1,6 @@
 import type {
   CatchmentHexResponse,
+  CatchmentMeta,
   DataSourceCitation,
   FlowPathsResponse,
   GenericFeatureCollection,
@@ -223,4 +224,14 @@ export async function fetchStreetDepthFlood(
     signal,
   });
   return handleJson<StreetDepthResponse>(res);
+}
+
+export async function fetchCatchments(signal?: AbortSignal): Promise<CatchmentMeta[]> {
+  const res = await fetch(`${API_BASE}/v1/catchments`, { signal });
+  return handleJson<CatchmentMeta[]>(res);
+}
+
+export async function fetchBoundary(slug: string, signal?: AbortSignal): Promise<GenericFeatureCollection> {
+  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/boundary`, { signal });
+  return handleJson<GenericFeatureCollection>(res);
 }

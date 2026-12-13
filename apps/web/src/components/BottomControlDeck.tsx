@@ -21,6 +21,7 @@ interface BottomControlDeckProps {
   showFlow: boolean;
   onToggleFlow: () => void;
   rainfallMmHr: number;
+  rainfallPresets?: number[];
   onRainfallChange: (mm: number) => void;
   forecast: CatchmentForecastInfo | null;
 }
@@ -33,6 +34,7 @@ export default function BottomControlDeck({
   showFlow,
   onToggleFlow,
   rainfallMmHr,
+  rainfallPresets = [25, 60, 100, 140],
   onRainfallChange,
   forecast,
 }: BottomControlDeckProps) {
@@ -97,7 +99,7 @@ export default function BottomControlDeck({
           </div>
           <div className="flex items-center gap-2">
             <div className="grid grid-cols-4 gap-1 font-mono text-[10px]">
-              {[25, 60, 100, 140].map((v) => (
+              {rainfallPresets.map((v) => (
                 <button
                   key={v}
                   type="button"

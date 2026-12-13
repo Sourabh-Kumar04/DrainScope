@@ -71,8 +71,11 @@ def _build_fallback_forecast(slug: str, label: str) -> CatchmentForecastResponse
     )
 
 
-def get_catchment_forecast(slug: str) -> CatchmentForecastResponse:
-    if slug not in _CATCHMENT_COORDS:
+def get_catchment_forecast(
+    slug: str, coords: tuple[float, float, str] | None = None
+) -> CatchmentForecastResponse:
+    resolved = coords or _CATCHMENT_COORDS.get(slug)
+    if resolved is None:
         raise ValueError(f"No forecast location configured for catchment '{slug}'.")
 
     cached = _get_cached_forecast(slug)
@@ -85,7 +88,7 @@ def get_catchment_forecast(slug: str) -> CatchmentForecastResponse:
         cached = _get_cached_forecast(slug)
         if cached is not None:
             return cached
-        result = _fetch_catchment_forecast(slug)
+        result = _fetch_catchment_forecast(slug, resolved)
         with _CACHE_LOCK:
             _CACHE[slug] = (time.monotonic(), result)
         return result
@@ -100,8 +103,8 @@ def _get_cached_forecast(slug: str) -> CatchmentForecastResponse | None:
     return None
 
 
-def _fetch_catchment_forecast(slug: str) -> CatchmentForecastResponse:
-    lat, lng, label = _CATCHMENT_COORDS.get(slug, (28.562, 77.232, f"{slug.title()} Catchment"))
+def _fetch_catchment_forecast(slug: str, coords: tuple[float, float, str]) -> CatchmentForecastResponse:
+    lat, lng, label = coords
     url = (
         f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lng}"
         "&hourly=precipitation&past_days=3&forecast_days=3&timezone=Asia%2FKolkata"

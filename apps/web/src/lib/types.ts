@@ -62,6 +62,31 @@ export type ZoneGeoJSONFeature = Feature<Geometry, ZoneProperties>;
 export type ZoneFeatureCollection = FeatureCollection<Geometry, ZoneProperties>;
 export type GenericFeatureCollection = FeatureCollection<Geometry, Record<string, unknown>>;
 
+export interface CatchmentLandmark {
+  label: string;
+  subtitle: string;
+  lng: number;
+  lat: number;
+  zoom: number;
+}
+
+export interface CatchmentMeta {
+  slug: string;
+  display_name: string;
+  region_label: string;
+  area_km2: number;
+  center_wgs84: [number, number];
+  bbox_wgs84: [number, number, number, number];
+  boundary_type: "polygon" | "bbox";
+  hex_count: number;
+  zone_count: number;
+  park_count: number;
+  has_drains_layer: boolean;
+  default_rainfall_mm_hr: number;
+  rainfall_presets_mm_hr: number[];
+  landmarks: CatchmentLandmark[];
+}
+
 export interface HexFeature {
   h3_id: string;
   wsi_score: number;

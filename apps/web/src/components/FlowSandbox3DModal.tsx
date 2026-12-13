@@ -7,6 +7,7 @@ import { fetchTerrainPatch } from "@/lib/api";
 import type { TerrainPatchResponse, ZoneProperties } from "@/lib/types";
 
 interface FlowSandbox3DModalProps {
+  catchmentSlug?: string;
   zone: ZoneProperties;
   initialRainfallMmHr: number;
   onClose: () => void;
@@ -164,7 +165,7 @@ async function buildHybridMapTexture(
   return tex;
 }
 
-export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose }: FlowSandbox3DModalProps) {
+export default function FlowSandbox3DModal({ catchmentSlug = "barapullah", zone, initialRainfallMmHr, onClose }: FlowSandbox3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const terrainMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -192,11 +193,11 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
   useEffect(() => {
     const controller = new AbortController();
     setWebglUnavailable(false);
-    fetchTerrainPatch("barapullah", zone.zone_id, controller.signal)
+    fetchTerrainPatch(catchmentSlug, zone.zone_id, controller.signal)
       .then((d) => { setPatch(d); setError(null); })
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); });
     return () => controller.abort();
-  }, [zone.zone_id]);
+  }, [catchmentSlug, zone.zone_id]);
 
   useEffect(() => {
     const canvas = fallbackCanvasRef.current;

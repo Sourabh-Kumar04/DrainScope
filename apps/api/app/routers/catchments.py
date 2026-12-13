@@ -84,6 +84,16 @@ def get_data_sources(slug: str, engine: CatchmentEngine = Depends(get_engine)):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.get("/{slug}/boundary", response_model=GeoJSONFeatureCollection)
+def get_catchment_boundary(slug: str, engine: CatchmentEngine = Depends(get_engine)):
+    try:
+        return engine.get_boundary_geojson(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @router.get("/{slug}/forecast", response_model=CatchmentForecastResponse)
 async def get_catchment_forecast_route(
     slug: str, engine: CatchmentEngine = Depends(get_engine)

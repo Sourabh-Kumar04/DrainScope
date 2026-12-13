@@ -5,16 +5,10 @@ import Link from "next/link";
 import { Crosshair, Download, ExternalLink, Play } from "lucide-react";
 import { screenPortfolioSites } from "@/lib/api";
 import { useScenarioParams } from "@/lib/useScenarioParams";
+import { useCatchment } from "@/lib/catchment-context";
 import { downloadFile, toCsv } from "@/lib/export";
 import type { PortfolioScreenResponse, RiskTier, ScreenSiteInput } from "@/lib/types";
 
-const SAMPLE_CSV = `Moolchand Crossing,28.5644,77.2342
-Defence Colony Market,28.5714,77.2330
-Lajpat Nagar Central,28.5677,77.2432
-Chirag Delhi Junction,28.5389,77.2323
-AIIMS Flyover South,28.5703,77.2098
-Nehru Place District,28.5493,77.2530
-Saket Select Citywalk,28.5285,77.2190`;
 const MAX_CSV_CHARACTERS = 50_000;
 
 const TIER_PILL: Record<RiskTier, string> = {
@@ -139,7 +133,23 @@ function parseSitesCsv(text: string): ParseResult {
 }
 
 function SiteScreenerPage() {
-  const [csvText, setCsvText] = useState(SAMPLE_CSV);
+  const { slug, activeCatchment } = useCatchment();
+  const sampleCsv = useMemo(() => {
+    const lms = activeCatchment?.landmarks ?? [];
+    if (lms.length > 0) {
+      return lms.slice(0, 6).map((l) => `${l.label.replace(/,/g, " ")},${l.lat.toFixed(4)},${l.lng.toFixed(4)}`).join("\n");
+    }
+    if (activeCatchment) {
+      return `${activeCatchment.display_name} Center,${activeCatchment.center_wgs84[1].toFixed(4)},${activeCatchment.center_wgs84[0].toFixed(4)}`;
+    }
+    return "";
+  }, [activeCatchment]);
+  const [csvText, setCsvText] = useState("");
+  const [seededSlug, setSeededSlug] = useState<string | null>(null);
+  if (activeCatchment && seededSlug !== activeCatchment.slug && sampleCsv) {
+    setSeededSlug(activeCatchment.slug);
+    setCsvText(sampleCsv);
+  }
   const [csvInputError, setCsvInputError] = useState<string | null>(null);
   const { rain, setRain, yr, setYr, nbsPct, setNbsPct } = useScenarioParams();
   const [result, setResult] = useState<PortfolioScreenResponse | null>(null);
@@ -170,7 +180,7 @@ function SiteScreenerPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await screenPortfolioSites("barapullah", {
+      const res = await screenPortfolioSites(slug, {
         sites,
         rainfall_mm_hr: rain,
         projection_years: yr,
@@ -208,22 +218,17 @@ function SiteScreenerPage() {
       top_driver: s.top_driver,
     }));
     try {
-      downloadFile(`drainscope_portfolio_screen_${rain}mm.csv`, toCsv(rows, result.data_attribution), "text/csv;charset=utf-8");
+      downloadFile(`drainscope_${slug}_screen_${rain}mm.csv`, toCsv(rows, result.data_attribution), "text/csv;charset=utf-8");
       setExportMessage("CSV export started.");
     } catch (err) {
       setExportMessage(`Export failed: ${err instanceof Error ? err.message : "Browser could not create the download."}`);
     }
   };
 
-  const QUICK_LANDMARKS: Array<[string, string]> = [
-    ["Moolchand", "Moolchand Crossing,28.5644,77.2342"],
-    ["AIIMS Flyover", "AIIMS Flyover South,28.5703,77.2098"],
-    ["Nehru Place", "Nehru Place District,28.5493,77.2530"],
-    ["Lajpat Nagar", "Lajpat Nagar Central,28.5677,77.2432"],
-    ["Defence Colony", "Defence Colony Market,28.5714,77.2330"],
-    ["Chirag Delhi", "Chirag Delhi Junction,28.5389,77.2323"],
-    ["Saket", "Saket Select Citywalk,28.5285,77.2190"],
-  ];
+  const QUICK_LANDMARKS: Array<[string, string]> = (activeCatchment?.landmarks ?? []).slice(0, 6).map((l) => [
+    l.label.split(" ").slice(0, 2).join(" "),
+    `${l.label.replace(/,/g, " ")},${l.lat.toFixed(4)},${l.lng.toFixed(4)}`,
+  ]);
 
   const liveRowCount = parsedCsv.rowCount;
 
@@ -279,10 +284,10 @@ function SiteScreenerPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setCsvText(SAMPLE_CSV); setCsvInputError(null); setError(null); setParseWarnings([]); }}
+                onClick={() => { setCsvText(sampleCsv); setCsvInputError(null); setError(null); setParseWarnings([]); }}
                 className="font-medium text-[#5BB4F8] hover:underline"
               >
-                Load 7 South Delhi Samples
+                Load Sample Sites
               </button>
             </div>
           </div>
@@ -290,7 +295,7 @@ function SiteScreenerPage() {
           <textarea
             rows={7}
             value={csvText}
-            placeholder="Moolchand Crossing,28.5644,77.2342"
+            placeholder="Site Name,lat,lng"
             onChange={(e) => {
               if (e.target.value.length > MAX_CSV_CHARACTERS) {
                 setCsvInputError(`CSV input is limited to ${MAX_CSV_CHARACTERS.toLocaleString()} characters. Reduce it to at most 100 sites and try again.`);

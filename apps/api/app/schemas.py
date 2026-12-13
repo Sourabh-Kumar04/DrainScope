@@ -10,10 +10,29 @@ ProjectionYear = Literal[0, 2, 5, 10]
 IncidentReviewStatus = Literal["pending", "approved", "rejected"]
 
 
+class CatchmentLandmark(BaseModel):
+    label: str
+    subtitle: str = ""
+    lng: float
+    lat: float
+    zoom: float = 14.8
+
+
 class CatchmentMeta(BaseModel):
     slug: str
+    display_name: str = ""
+    region_label: str = ""
+    area_km2: float = 0.0
+    center_wgs84: list[float] = Field(default_factory=lambda: [0.0, 0.0])
+    bbox_wgs84: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0])
+    boundary_type: Literal["polygon", "bbox"] = "bbox"
     hex_count: int
+    zone_count: int = 0
+    park_count: int = 0
     has_drains_layer: bool
+    default_rainfall_mm_hr: int = 60
+    rainfall_presets_mm_hr: list[int] = Field(default_factory=lambda: [25, 60, 100, 140])
+    landmarks: list[CatchmentLandmark] = Field(default_factory=list)
 
 
 class HexFeature(BaseModel):
@@ -388,8 +407,8 @@ class CalibrateWeightsResponse(BaseModel):
 
 class FieldIncidentCreate(BaseModel):
     location: str = Field(min_length=2, max_length=120)
-    lat: float = Field(ge=28.40, le=28.85)
-    lng: float = Field(ge=76.95, le=77.45)
+    lat: float = Field(ge=-90.0, le=90.0)
+    lng: float = Field(ge=-180.0, le=180.0)
     observed_depth_cm: int = Field(default=30, ge=5, le=250)
     driver_tag: str = Field(default="Silted Roadside Grate", min_length=1, max_length=64)
     reporter_note: str = Field(default="", max_length=280)
