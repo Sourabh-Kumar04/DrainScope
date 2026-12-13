@@ -359,13 +359,34 @@ def test_validation_endpoint_with_real_report(test_client):
 
 
 def test_methodology_endpoint(test_client):
-    client, _ = test_client
+    client, tmp_path = test_client
     r = client.get("/v1/catchments/barapullah/methodology")
     assert r.status_code == 200
     body = r.json()
     assert body["display_wsi_cutoff"] == 0.38
     assert body["rational_method_max_area_ha"] == 50.0
-    assert "Copernicus" in body["dem_license_note"]
+    assert "unverified" in body["dem_source_name"].lower()
+    assert "provenance manifest" in body["dem_license_note"].lower()
+
+    (tmp_path / "barapullah_provenance.json").write_text(
+        json.dumps({
+            "config": {
+                "rasters": {
+                    "dem_filename": "copernicus_barapullah.tif",
+                    "dem_license": "Copernicus GLO-30 DEM (Open Commercial License).",
+                }
+            },
+            "source_rasters": [
+                {"path": "data/raw/copernicus_barapullah.tif", "sha256": "abc123"}
+            ],
+        }),
+        encoding="utf-8",
+    )
+    r_manifest = client.get("/v1/catchments/barapullah/methodology")
+    assert r_manifest.status_code == 200
+    body_manifest = r_manifest.json()
+    assert body_manifest["dem_source_name"] == "Copernicus DEM GLO-30"
+    assert "Copernicus" in body_manifest["dem_license_note"]
     assert "OpenStreetMap" in body["osm_drain_caveat"]
 
 

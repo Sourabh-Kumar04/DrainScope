@@ -72,12 +72,12 @@ def _valid_polygon_geometry(geometry: dict[str, Any]) -> bool:
                     return False
                 if not (math.isfinite(lng) and math.isfinite(lat) and -180 <= lng <= 180 and -90 <= lat <= 90):
                     return False
-        signed_area = sum(
-            ring[index][0] * ring[index + 1][1] - ring[index + 1][0] * ring[index][1]
-            for index in range(len(ring) - 1)
-        )
-        if math.isclose(signed_area, 0.0, abs_tol=1e-12):
-            return False
+            signed_area = sum(
+                ring[index][0] * ring[index + 1][1] - ring[index + 1][0] * ring[index][1]
+                for index in range(len(ring) - 1)
+            )
+            if math.isclose(signed_area, 0.0, abs_tol=1e-12):
+                return False
     return True
 
 

@@ -585,7 +585,7 @@ class CatchmentEngine:
         dem_record = find_input(configured_dem) or find_input(fallback_dem)
         dem_filename = Path(str(dem_record.get("path", ""))).name if dem_record else None
         dem_license_note = str(raster_cfg.get("dem_license", "")).split("Note:", 1)[0].strip()
-        if dem_filename == configured_dem:
+        if dem_record is not None and configured_dem and dem_filename == configured_dem:
             dem_source = BriefCitation(
                 supports="Terrain pooling and elevation-derived factors",
                 source_name="Copernicus DEM GLO-30",
@@ -600,7 +600,7 @@ class CatchmentEngine:
                     else "",
                 ))),
             )
-        elif dem_filename == fallback_dem:
+        elif dem_record is not None and fallback_dem and dem_filename == fallback_dem:
             dem_source = BriefCitation(
                 supports="Terrain pooling and elevation-derived factors",
                 source_name="FABDEM v1-2 (configured DEM fallback)",
