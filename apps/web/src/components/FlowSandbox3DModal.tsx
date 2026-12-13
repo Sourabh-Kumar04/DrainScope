@@ -762,10 +762,10 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
 
             {!webglUnavailable && <div className="pointer-events-none absolute bottom-4 left-4 rounded-xl border border-white/10 bg-[#0B111B]/85 px-3 py-1.5 text-[11px] text-slate-300 backdrop-blur-md">
               {toolMode === "orbit"
-                ? `Drag to orbit · Scroll to zoom · Peak cell depth (20 m cell): ${stats.peakMaxCm} cm · Outflow: ${stats.outflowKl.toLocaleString()} KL · ${surfaceMode === "elevation" ? "Elevation only" : texStatus === "loading" ? "Loading basemap…" : texStatus === "fallback" ? "Basemap unavailable · elevation colors only" : "Esri basemap"}`
+                ? `Peak: ${stats.peakMaxCm} cm · Outflow: ${stats.outflowKl.toLocaleString()} KL${texStatus === "loading" ? " · Loading…" : ""}`
                 : toolMode === "bioswale"
-                ? "Click any street or park to carve a 45 cm bioswale (150 mm/hr infiltration)"
-                : "Click a flooded pocket to install a 450 L/s dewatering sump pump"}
+                ? "Click terrain to carve bioswale"
+                : "Click terrain to place 450 L/s pump"}
             </div>}
           </div>
 
@@ -812,7 +812,7 @@ export default function FlowSandbox3DModal({ zone, initialRainfallMmHr, onClose 
                   <span className="font-mono font-bold text-rose-300">{drainClogPct}% clogged</span>
                 </div>
                 <input disabled={webglUnavailable} type="range" min={0} max={100} step={10} value={drainClogPct} onChange={(e) => setDrainClogPct(Number(e.target.value))} className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
-                <p className="mt-1 text-[10px] text-slate-400">Cyan tint = mapped OSM drains; green = bioswales; rose = underpass dip.</p>
+                <p className="mt-1 text-[10px] text-slate-500">Cyan: drains · Green: swales · Rose: dips</p>
               </div>
             </div>
 

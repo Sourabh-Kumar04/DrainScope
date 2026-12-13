@@ -1,7 +1,6 @@
 "use client";
 
 import { CloudLightning, Pause, Play, RotateCcw, Waves } from "lucide-react";
-import ForecastFreshness from "@/components/ForecastFreshness";
 
 export interface CatchmentForecastInfo {
   source: "open_meteo_live" | "fallback_monsoon_reference";
@@ -131,16 +130,15 @@ export default function BottomControlDeck({
           <div className="flex items-center justify-between font-mono text-[10px]">
             <span className="flex items-center gap-1 text-[#7D92AA]">
               <CloudLightning className="h-3 w-3 text-[#5BB4F8]" />
-              RAINFALL · ANTECEDENT &amp; NEXT 72H
+              72H RAIN
             </span>
             <span className="font-semibold text-white">
-              {forecast ? `${forecast.antecedent_72h_mm} mm antecedent · ${forecast.forecast_72h_total_mm} mm forecast` : "Syncing…"}
+              {forecast ? `${forecast.antecedent_72h_mm} mm past · ${forecast.forecast_72h_total_mm} mm next` : "Syncing…"}
             </span>
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0B1017]">
             <div className="h-full rounded-full bg-[#5BB4F8]" style={{ width: `${moisturePct}%` }} />
           </div>
-          {forecast && <p className="mt-1 text-[9px] text-slate-500"><ForecastFreshness source={forecast.source} retrievedAtUtc={forecast.retrieved_at_utc} cacheAgeSeconds={forecast.cache_age_seconds} /></p>}
         </div>
         {forecast && (
           <button

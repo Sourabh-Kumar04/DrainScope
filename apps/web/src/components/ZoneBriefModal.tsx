@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Download, FileText, Loader2, Printer, ShieldAlert, X } from "lucide-react";
+import { CheckCircle2, Download, FileText, Loader2, Printer, X } from "lucide-react";
 import type { ProjectionYear, ZoneProperties } from "@/lib/types";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 
@@ -259,27 +259,18 @@ export default function ZoneBriefModal({
               </ul>
             </div>
 
-            <section aria-label="Sources supporting this brief" className="rounded border border-[#263445] bg-[#0B1018] p-3 print:border-slate-300 print:bg-slate-100">
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Sources &amp; claim context</h3>
-              <ul className="space-y-2">
-                {brief.citations.map((citation) => (
-                  <li key={`${citation.source_name}-${citation.supports}`} className="text-[10px] leading-relaxed text-[#94A3B8] print:text-slate-700">
-                    <span className="font-semibold text-[#CBD5E1] print:text-slate-900">{citation.supports}: </span>
-                    {citationHref(citation.url) ? <a href={citationHref(citation.url)} target="_blank" rel="noreferrer" className="text-[#7DD3FC] underline print:text-sky-800">{citation.source_name}</a> : <span>{citation.source_name}</span>}
-                    {citation.source_file && <span className="block break-all font-mono text-[9px]">Input: {citation.source_file}</span>}
-                    {citation.source_sha256 && <span className="block break-all font-mono text-[9px]">SHA-256: {citation.source_sha256}</span>}
-                    {citation.product_year && <span className="block">Product year: {citation.product_year}</span>}
-                    {citation.retrieved_at_utc && <span className="block">Retrieved: {new Date(citation.retrieved_at_utc).toLocaleDateString(undefined, { timeZone: "UTC" })} UTC</span>}
-                    {citation.source_timestamp_utc && <span className="block">Source snapshot: {new Date(citation.source_timestamp_utc).toLocaleDateString(undefined, { timeZone: "UTC" })} UTC</span>}
-                    {citation.note && <span> — {citation.note}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <div className="flex items-start gap-2 rounded border border-[#263445] bg-[#0B1018] p-3 text-[10px] leading-relaxed text-[#94A3B8] print:border-slate-300 print:bg-slate-100 print:text-slate-700">
-              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22C5E5] print:text-sky-700" />
-              <span>{brief.provenance_disclaimer}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#94A3B8] print:text-slate-700">
+              <span className="font-semibold uppercase tracking-wider text-[#CBD5E1] print:text-black">Sources:</span>
+              {brief.citations.map((citation, idx) => (
+                <span key={`${citation.source_name}-${citation.supports}`}>
+                  {idx > 0 && <span className="mr-2 text-slate-600">·</span>}
+                  {citationHref(citation.url) ? (
+                    <a href={citationHref(citation.url)} target="_blank" rel="noreferrer" className="text-[#7DD3FC] hover:underline print:text-sky-800">{citation.source_name}</a>
+                  ) : (
+                    <span>{citation.source_name}</span>
+                  )}
+                </span>
+              ))}
             </div>
           </div>
         )}

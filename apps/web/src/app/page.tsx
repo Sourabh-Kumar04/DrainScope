@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Crosshair } from "lucide-react";
-import { fetchMethodology, fetchValidation, simulateOrganicZones } from "@/lib/api";
+import { fetchValidation, simulateOrganicZones } from "@/lib/api";
 import ScrollToTop from "@/components/ScrollToTop";
 import type { CatchmentSummary } from "@/lib/types";
 
@@ -30,7 +30,6 @@ export default function LandingPage() {
   const [previewRain, setPreviewRain] = useState<number>(60);
   const [validation, setValidation] = useState<Awaited<ReturnType<typeof fetchValidation>> | null>(null);
   const [validationUnavailable, setValidationUnavailable] = useState(false);
-  const [boundarySource, setBoundarySource] = useState<"configured_polygon" | "exploratory_bbox" | "unavailable">("unavailable");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,11 +49,6 @@ export default function LandingPage() {
       .then(setValidation)
       .catch(() => {
         if (!controller.signal.aborted) setValidationUnavailable(true);
-      });
-    fetchMethodology("barapullah", controller.signal)
-      .then((report) => setBoundarySource(report.boundary_source))
-      .catch(() => {
-        if (!controller.signal.aborted) setBoundarySource("unavailable");
       });
     return () => controller.abort();
   }, []);
@@ -92,7 +86,7 @@ export default function LandingPage() {
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-7">
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5BB4F8]">
-              Barapullah Pilot Extent · South Delhi · ~78 km² · {boundarySource === "configured_polygon" ? "configured polygon" : boundarySource === "exploratory_bbox" ? "exploratory bbox" : "boundary status unavailable"}
+              Barapullah · South Delhi · 78 km²
             </p>
             <h1 className="mt-3 text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
               Hydro-operations workspace for urban pluvial flood screening.
@@ -137,12 +131,6 @@ export default function LandingPage() {
                 <dd className="mt-1 text-lg font-semibold text-[#34D399]">376 parks</dd>
               </div>
             </dl>
-            {validation?.evaluation_scope === "exploratory_bbox_fit" && (
-              <p className="mt-2 text-[10px] leading-relaxed text-amber-200/80">
-                Exploratory fit on the configured bounding box; it is not held-out predictive accuracy.
-                {validation.source_file ? ` Source: ${validation.source_file}.` : ""}
-              </p>
-            )}
           </div>
 
           <div className="space-y-4 lg:col-span-5">
@@ -168,10 +156,6 @@ export default function LandingPage() {
                   </button>
                 ))}
               </div>
-
-              <p className="mt-3 rounded border border-[#223042] bg-[#0B1017] px-3 py-2 text-[11px] leading-relaxed text-[#9EB1C7]">
-                Analyst-selected rainfall input for deterministic screening. This preview is not a forecast or a time-series hydrograph.
-              </p>
 
               <div className="mt-2 grid grid-cols-3 divide-x divide-[#1D2A3B] border-y border-[#1D2A3B] py-2.5 font-mono">
                 <div className="pr-2">

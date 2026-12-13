@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import {
   fetchFlowPaths,
-  fetchDataSources,
   fetchMethodology,
   fetchOverlay,
   fetchValidation,
@@ -30,7 +29,6 @@ import {
 import type {
   BasemapMode,
   CatchmentSummary,
-  DataSourceCitation,
   DisplayMode,
   FlowPathItem,
   GenericFeatureCollection,
@@ -58,17 +56,6 @@ const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false })
 
 const SLUG = "barapullah";
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
-function artifactDate(value: string | null | undefined): string {
-  if (!value) return "date not recorded";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "date unavailable" : parsed.toISOString().slice(0, 10);
-}
-
-function sourceFilename(path: string | null | undefined): string | null {
-  if (!path) return null;
-  return path.split(/[\\/]/).at(-1) || null;
-}
 
 const BARAPULLAH_LANDMARKS: LandmarkTarget[] = [
   { label: "Moolchand Underpass", subtitle: "Ring Rd · Chronic dip", lng: 77.2342, lat: 28.5642, zoom: 15.6 },
@@ -123,7 +110,6 @@ export default function CatchmentWorkspace() {
   const [flowPaths, setFlowPaths] = useState<FlowPathItem[]>([]);
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [methodology, setMethodology] = useState<MethodologyReport | null>(null);
-  const [dataSources, setDataSources] = useState<DataSourceCitation[] | null>(null);
   const [summary, setSummary] = useState<CatchmentSummary | null>(() =>
     initialRain === 60 && initialYr === 0 && initialNbs === 0 && !initialPark
       ? {
@@ -246,7 +232,6 @@ export default function CatchmentWorkspace() {
     fetchFlowPaths(SLUG, controller.signal).then((r) => setFlowPaths(r.paths)).catch((err: Error) => reportFailure("flow paths", err));
     fetchValidation(SLUG, controller.signal).then(setValidation).catch((err: Error) => reportFailure("validation", err));
     fetchMethodology(SLUG, controller.signal).then(setMethodology).catch((err: Error) => reportFailure("methodology", err));
-    fetchDataSources(SLUG, controller.signal).then(setDataSources).catch((err: Error) => reportFailure("data sources", err));
     let forecastInFlight = false;
     const loadForecast = async () => {
       if (forecastInFlight || controller.signal.aborted) return;
@@ -433,7 +418,7 @@ export default function CatchmentWorkspace() {
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200">
             <MapPin className="h-3 w-3 text-[#34D399]" />
-            BARAPULLAH PILOT EXTENT · 78 km² · {methodology?.boundary_source === "configured_polygon" ? "CONFIGURED POLYGON" : methodology ? "EXPLORATORY BBOX" : "BOUNDARY LOADING"}
+            BARAPULLAH · 78 km²
           </span>
           <span className="inline-flex items-center gap-1.5 rounded border border-[#5BB4F8]/35 bg-[#122031] px-2 py-1 text-[#7DD3FC]">
             <CloudRain className="h-3 w-3" />
@@ -674,49 +659,6 @@ export default function CatchmentWorkspace() {
                   </button>
                 ))}
               </div>
-              <section aria-label="Coverage and evidence" className="mt-3 border-t border-[#223042] pt-3">
-                <h3 className="font-mono text-[9px] font-semibold uppercase tracking-wider text-slate-300">
-                  Coverage &amp; Evidence
-                </h3>
-                <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-                  {summary?.total_hexes ?? 716} modeled cells · {methodology ? `${methodology.dem_resolution_m} m terrain grid` : "terrain resolution loading"}
-                </p>
-                {validation && (
-                  <p className="mt-1 rounded bg-amber-500/5 px-2 py-1.5 text-[10px] leading-relaxed text-amber-200/90">
-                    {validation.incident_points_in_aoi} incident points · {validation.evaluation_scope === "spatial_holdout" ? "spatial holdout" : "exploratory in-sample"}
-                    {validation.evaluation_boundary ? ` · ${validation.evaluation_boundary}` : ""}
-                  </p>
-                )}
-                {dataSources ? (
-                  <ul className="mt-2 space-y-2">
-                    {dataSources.filter((source) => source.supports !== "Risk tier, scenario thresholds, and deterministic screening assumptions").map((source) => (
-                      <li key={source.supports} className="rounded border border-[#223042] bg-[#0B1017] px-2 py-1.5">
-                        <p className="text-[10px] font-medium text-slate-200">
-                          {source.url?.startsWith("https://") || source.url?.startsWith("http://") ? (
-                            <a href={source.url} target="_blank" rel="noreferrer" className="hover:text-[#7DD3FC]">{source.source_name}</a>
-                          ) : source.source_name}
-                        </p>
-                        <p className="mt-0.5 text-[9px] leading-relaxed text-slate-400">{source.supports}</p>
-                        <p className="mt-0.5 text-[9px] leading-relaxed text-slate-500">
-                          {source.product_year ? `Product ${source.product_year} · ` : ""}
-                          Retrieved {artifactDate(source.retrieved_at_utc)}
-                          {source.source_timestamp_utc ? ` · source snapshot ${artifactDate(source.source_timestamp_utc)}` : ""}
-                          {sourceFilename(source.source_file) ? ` · ${sourceFilename(source.source_file)}` : ""}
-                          {source.source_sha256 ? ` · SHA-256 ${source.source_sha256.slice(0, 12)}…` : ""}
-                        </p>
-                        {source.note && <p className="mt-1 text-[9px] leading-relaxed text-slate-500">{source.note}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : layerErrors.includes("data sources") ? (
-                  <p role="status" className="mt-2 text-[10px] text-amber-200">Source provenance could not be loaded.</p>
-                ) : (
-                  <p role="status" className="mt-2 text-[10px] text-slate-500">Loading source provenance…</p>
-                )}
-                <p className="mt-2 text-[9px] leading-relaxed text-slate-500">
-                  Inlet detections are candidate locations and need field review. Source dates are shown only when recorded in the build manifest.
-                </p>
-              </section>
             </div>
           )}
         </div>
@@ -770,15 +712,14 @@ export default function CatchmentWorkspace() {
                 </span>
               ) : (
                 <span className="text-slate-300">
-                  BARAPULLAH SCREENING EXTENT · <strong className="text-white">{summary?.total_hexes ?? 716} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "62%"}
+                  BARAPULLAH · <strong className="text-white">{summary?.total_hexes ?? 716} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "62%"}
                 </span>
               )}
             </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-10 left-3 z-20 rounded border border-[#223042] bg-[#0B1017]/88 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
-            <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-300">Estimated Ponding · Scenario Output</p>
-            <p className="mb-1 text-[8px] text-slate-500">30 m screening estimate, not observed water depth</p>
+            <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-400">Est. Ponding</p>
             <div className="flex items-center gap-2.5">
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#0ea5e9]" />6–18cm</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#2563eb]" />18–30cm</span>

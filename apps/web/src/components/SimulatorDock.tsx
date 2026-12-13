@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { Bookmark, CalendarClock, ChevronDown, ChevronUp, CloudLightning, CloudRain, Info, RotateCcw, Trash2, Trees } from "lucide-react";
 import type { ProjectionYear } from "@/lib/types";
 import { getApiAuthHeaders } from "@/lib/api-auth";
-import ForecastFreshness from "@/components/ForecastFreshness";
 
 export interface SavedScenarioItem {
   id: string;
@@ -367,8 +366,6 @@ export default function SimulatorDock({
                   {forecast.moisture_regime} · Antecedent 72h: {forecast.antecedent_72h_mm} mm
                 </span>
               </div>
-              {forecast.source === "fallback_monsoon_reference" && <p className="mt-1 text-amber-300">Live weather is unavailable; showing seasonal reference rainfall.</p>}
-              <p className="mt-1 text-[9px]"><ForecastFreshness source={forecast.source} retrievedAtUtc={forecast.retrieved_at_utc} cacheAgeSeconds={forecast.cache_age_seconds} /></p>
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[#94A3B8]">
                 <span className="font-mono tabular-nums">
                   Peak: <strong className="text-white">{forecast.peak_1h_mm_hr} mm/hr</strong> · Next 72h forecast:{" "}

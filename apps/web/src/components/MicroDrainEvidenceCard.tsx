@@ -101,7 +101,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           </p>
           {age && (
             <p className={`mt-1 text-[10px] ${age.isHistorical ? "text-amber-300" : "text-slate-500"}`}>
-              Image age: about {age.label}{age.isHistorical ? " · Verify current condition in the field" : ""}
+              {age.label} old
             </p>
           )}
         </div>

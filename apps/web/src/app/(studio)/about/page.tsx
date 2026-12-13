@@ -363,18 +363,8 @@ export default function AboutDataPage() {
           ))}
         </dl>
       )}
-      {validation?.evaluation_scope === "exploratory_bbox_fit" && (
-        <p className="mt-3 rounded-md border border-amber-400/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
-          These are exploratory in-sample ranking metrics clipped to a bounding box; they are not held-out predictive accuracy. Asterisked calibration values are also evaluated against the calibration incidents.
-        </p>
-      )}
-      {validation && (
-        <p className="mt-2 text-[10px] text-slate-500">
-          Source: {validation.source_name || "unspecified"}{validation.source_file ? ` · ${validation.source_file}` : ""}
-          {validation.source_sha256 ? ` · SHA-256 ${validation.source_sha256.slice(0, 12)}…` : ""}
-          {validation.evaluated_at_utc ? ` · evaluated ${validation.evaluated_at_utc}` : ""}
-          {validation.evaluation_boundary ? ` · ${validation.evaluation_boundary}` : ""}
-        </p>
+      {validation?.source_name && (
+        <p className="mt-2 text-[11px] text-slate-500">Source: {validation.source_name}</p>
       )}
 
       <div className="mt-5 flex flex-wrap gap-1 border-b border-[#223042] pb-3 font-mono text-xs">
@@ -449,10 +439,6 @@ export default function AboutDataPage() {
             </div>
           </div>
 
-          <p role="note" className="mt-3 rounded-md border border-amber-400/20 bg-amber-500/[0.05] px-3 py-2 text-[11px] leading-relaxed text-amber-100/80">
-            These scores are exploratory comparisons against the available calibration incidents; they do not measure performance on an independent holdout set.
-          </p>
-
           <div className="mt-4 grid gap-4 font-mono text-xs sm:grid-cols-4">
             {[
               ["Impervious", wImpervious, setWImpervious],
@@ -506,8 +492,7 @@ export default function AboutDataPage() {
         <div className="mt-6 space-y-4">
           <div className="rounded-xl border border-[#223042] bg-[#101722] p-5">
           <h2 className="text-sm font-semibold text-white">Log Field Incident</h2>
-          <p className="mt-0.5 text-xs text-slate-400">Submit an observed coordinate within the configured pilot bounding box (28.515–28.595°N, 77.175–77.275°E).</p>
-          <p className="mt-1 text-xs text-slate-400">Reports remain pending until reviewed. Approved reports appear in overlays; calibration uses them only when you grant separate consent.</p>
+          <p className="mt-0.5 text-xs text-slate-400">Bounds: 28.515–28.595°N, 77.175–77.275°E.</p>
 
           <div className="mt-4 grid gap-2.5 text-xs sm:grid-cols-5">
             <input type="text" value={repLocation} onChange={(e) => setRepLocation(e.target.value)} placeholder="Location / junction" className="rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8] sm:col-span-2" />
@@ -561,7 +546,7 @@ export default function AboutDataPage() {
               onChange={(event) => setRepCalibrationConsent(event.target.checked)}
               className="mt-0.5 accent-[#5BB4F8]"
             />
-            <span>Allow this report to be used in workspace calibration metrics after approval. A recorded observation time is required. If unchecked, it may still appear in the reviewed incident overlay.</span>
+            <span>Include in calibration (requires observed time)</span>
           </label>
 
           <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-400">

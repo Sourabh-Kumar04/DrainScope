@@ -304,9 +304,6 @@ function SiteScreenerPage() {
             className="w-full rounded-lg border border-[#223042] bg-[#0B1017] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#5BB4F8]"
           />
           {csvInputError && <p role="alert" className="mt-2 text-xs text-rose-300">{csvInputError}</p>}
-          <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
-            Optional header: <code>name,lat,lng</code>. Quote names that contain commas, for example <code>&quot;Hospital, East&quot;,28.56,77.23</code>. Limit: {MAX_CSV_CHARACTERS.toLocaleString()} characters.
-          </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">Presets:</span>
@@ -400,9 +397,6 @@ function SiteScreenerPage() {
 
       {result && (
         <div className="mt-6 space-y-5">
-          <p role="note" className="rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-100/80">
-            {result.assessment_note}
-          </p>
           <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] font-mono sm:grid-cols-4 sm:divide-y-0">
             <div className="p-4">
               <dt className="font-sans text-[11px] text-slate-400">Mean Score</dt>
@@ -417,9 +411,7 @@ function SiteScreenerPage() {
               <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{result.high_count}</dd>
             </div>
             <div className="p-4">
-              <dt className="font-sans text-[11px] text-slate-400">
-                {result.boundary_source === "configured_polygon" ? "Inside Pilot Polygon" : "Inside Configured BBox"}
-              </dt>
+              <dt className="font-sans text-[11px] text-slate-400">In AOI</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{result.in_catchment_count} / {result.total_sites}</dd>
             </div>
           </dl>
@@ -444,9 +436,6 @@ function SiteScreenerPage() {
                     <td className="px-4 py-3">
                       <p className="font-medium text-white">{s.name}</p>
                       <p className="font-mono text-[10px] text-slate-500">{s.lat.toFixed(4)}, {s.lng.toFixed(4)}</p>
-                      <p title={s.assessment_note} className="mt-1 text-[10px] text-slate-500">
-                        {s.match_type.replaceAll("_", " ")}
-                      </p>
                     </td>
                     <td className="px-3 py-3 font-mono text-sm font-semibold tabular-nums text-white">{s.screening_score_100}</td>
                     <td className="px-3 py-3">

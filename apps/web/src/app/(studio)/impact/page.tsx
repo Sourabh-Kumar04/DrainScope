@@ -240,15 +240,14 @@ function AnalyticsRoiPage() {
         ))}
       </div>
 
-      <section aria-label="NbS assumption sensitivity" className="mt-3 rounded-lg border border-[#223042] bg-[#101722] px-4 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold text-white">NbS assumption sensitivity</h2>
-          <p className="font-mono text-[10px] text-slate-400">Impervious reduction {sensitivityNbsLow}–{sensitivityNbsHigh}% · selected {requestNbsPct}%</p>
+      {!error && !loading && sensitivityCritical.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#223042] bg-[#101722] px-4 py-2.5 font-mono text-[11px]">
+          <span className="text-slate-400">NbS Range ({sensitivityNbsLow}–{sensitivityNbsHigh}%)</span>
+          <span className="text-white">
+            {Math.min(...sensitivityCritical)}–{Math.max(...sensitivityCritical)} Critical · {Math.round(Math.min(...sensitivityMeanWsi) * 100)}–{Math.round(Math.max(...sensitivityMeanWsi) * 100)}% Mean WSI
+          </span>
         </div>
-        <p className="mt-1 text-[11px] text-slate-400">
-          Holding rainfall, horizon, and park setting fixed, {error ? "sensitivity results are unavailable." : loading || sensitivityCritical.length === 0 ? "the modeled range is loading…" : `the modeled range is ${Math.min(...sensitivityCritical)}–${Math.max(...sensitivityCritical)} critical zones and ${Math.round(Math.min(...sensitivityMeanWsi) * 100)}–${Math.round(Math.max(...sensitivityMeanWsi) * 100)}% mean WSI.`} This is a scenario sensitivity range, not a confidence interval.
-        </p>
-      </section>
+      )}
 
       {/* Park Detention Table */}
       <div className="mt-6 rounded-xl border border-[#223042] bg-[#101722] p-5">
