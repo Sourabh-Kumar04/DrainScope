@@ -2602,8 +2602,9 @@ class CatchmentEngine:
             )
             return sum_high_risk_area(result.zones_geojson.features)
 
+        ref_rain = float((self._hydro_cfg(slug)).get("default_rainfall_mm_hr", 60.0))
         selected_area = sum_high_risk_area(sim_res.zones_geojson.features)
-        reference_area = high_risk_area(60.0)
+        reference_area = high_risk_area(ref_rain)
         area_change_pct = (
             round(100.0 * (selected_area - reference_area) / reference_area, 1)
             if selected_area is not None and reference_area is not None and reference_area > 0

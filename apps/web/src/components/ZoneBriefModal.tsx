@@ -283,21 +283,12 @@ export default function ZoneBriefModal({
               </div>
             </div>
 
-            <p className="text-[10px] leading-relaxed text-amber-200 print:text-amber-800">
-              Model crossing estimate only (10–150 mm/hr model range); it is not a guaranteed safe limit or official warning level.
-            </p>
-
             <section className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Modeled High / Critical Screening Area</h3>
                 <span className="font-mono text-xs text-white print:text-black">{brief.high_risk_area_ha === null ? "Unavailable" : `${brief.high_risk_area_ha.toFixed(2)} ha`}</span>
               </div>
-              <p className="mt-1 text-[10px] text-[#94A3B8] print:text-slate-600">
-                {brief.high_risk_area_ha === null || brief.baseline_high_risk_area_ha === null
-                  ? "Area comparison unavailable until exclusive hotspot geometry is built."
-                  : `Compared with ${brief.baseline_high_risk_area_ha.toFixed(2)} ha at 60 mm/hr under the same scenario assumptions${brief.high_risk_area_change_pct === null ? ". Change unavailable." : ` · ${brief.high_risk_area_change_pct > 0 ? "+" : ""}${brief.high_risk_area_change_pct}%`}. `}
-                These are screening-zone footprints, not measured flooded area.
-              </p>
+
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2">
@@ -318,8 +309,7 @@ export default function ZoneBriefModal({
               </div>
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Temporary Repairs & Responsibility</h3>
-                <p className="text-xs text-[#CBD5E1] print:text-slate-800"><strong>Repairs:</strong> {brief.documented_temporary_fixes}</p>
-                <p className="mt-1 text-xs text-[#CBD5E1] print:text-slate-800"><strong>Responsible authority:</strong> {brief.responsible_authority}</p>
+
               </div>
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Prevention Options</h3>
