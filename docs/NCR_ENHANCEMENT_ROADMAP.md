@@ -14,7 +14,7 @@
 | **Phase 1** | Full Delhi NCR Catchments & Multi-Source Datasets | `TODO` | `packages/gis-pipeline`, `apps/api/data` | Manifest SHA-256 valid across all 8 basins + overview |
 | **Phase 2** | Physics-Based 2D Rainfall & Surface-Water Solver | `TODO` | `apps/api`, `apps/web` (`FlowSandbox3DModal`) | Mass-balance & monotonicity unit tests pass |
 | **Phase 3** | Click-Anywhere Inspector & Self-Explanatory Map Layers | `TODO` | `apps/api`, `apps/web` (`CatchmentMap`) | Click-any-point E2E test + zero-legend legibility check |
-| **Phase 4** | Search Grounding + SerpAPI Fallback & Caching | `TODO` | `apps/api/app/services/gemini_brief.py` | Unit tests for Gemini -> SerpAPI -> deterministic chain |
+| **Phase 4** | Gemini + NVIDIA NIM Synthesis, SerpAPI Fallback & Caching | `TODO` | `apps/api/app/services/gemini_brief.py` | Unit tests for Gemini -> NVIDIA/SerpAPI -> deterministic chain |
 | **Phase 5** | Modern UI Upgrade (`motion/react` + `21st.dev` Patterns) | `TODO` | `apps/web/src` | 0 ESLint errors, responsive mobile/desktop, 60fps map |
 | **Phase 6** | End-to-End QA, Calibration & Production Deployment | `TODO` | Repo-wide + Vercel / Render | Full pytest + Playwright multi-catchment smoke pass |
 
@@ -105,19 +105,21 @@
 
 ---
 
-## Phase 4 — Search Grounding Verification & SerpAPI Fallback
+## Phase 4 — Search Grounding, NVIDIA NIM & SerpAPI Fallback
 
-### 4.1 Grounding & Fallback Chain (`apps/api/app/services/gemini_brief.py` & `app/config.py`)
-- [ ] Add environment settings: `GEMINI_API_KEY`, `GEMINI_MODEL`, `SERPAPI_API_KEY`, `SEARCH_PROVIDER_PRIORITY` (`gemini,serpapi,none`), and `WEB_RESEARCH_CACHE_TTL_HOURS` (default `168` = 7 days).
-- [ ] Implement a 3-tier fallback pipeline for hotspot web research:
-  1. **Tier 1 — Gemini Google Search Grounding:** Call configured Gemini model with `google_search` tool enabled (compatible with Free-tier eligible models or Paid Tier 1's 5,000 free monthly grounded requests). Gracefully detect `429` / `403` / unsupported-tool responses.
-  2. **Tier 2 — SerpAPI (`engine=google`):** Automatically fall back to SerpAPI (`250/mo` free tier) querying `"{hotspot_name} {city} waterlogging flood drainage"` and returning verified organic titles, snippets, dates, and URLs (optionally summarized by Gemini without grounding tool, or returned directly as structured evidence).
-  3. **Tier 3 — Deterministic Local Grounding:** If both external providers are unconfigured or exhausted, return `synthesis_mode = "deterministic_grounded"` using local dataset citations only—never hallucinated URLs.
-- [ ] Persist web research results in SQLite (`ScenarioStore`) keyed by `(slug, hotspot_id, query_hash)` so repeated views of the same hotspot consume zero API quota.
-- [ ] Surface active provider + cache hit status cleanly in `ZoneBriefResponse` (`gemini_grounded`, `serpapi_grounded`, `cached`, or `deterministic_grounded`).
+### 4.1 LLM Synthesis & Web Grounding Chain (`apps/api/app/services/gemini_brief.py` & `app/config.py`)
+- [ ] Add environment settings: `GEMINI_API_KEY`, `GEMINI_MODEL`, `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` (`https://integrate.api.nvidia.com/v1`), `NVIDIA_MODEL` (e.g., `meta/llama-3.3-70b-instruct`), `LLM_PROVIDER_PRIORITY` (`gemini,nvidia,deterministic`), `SERPAPI_API_KEY`, `SEARCH_PROVIDER_PRIORITY` (`gemini,serpapi,none`), and `WEB_RESEARCH_CACHE_TTL_HOURS` (default `168` = 7 days).
+- [ ] Implement a 3-tier fallback pipeline for hotspot web research & brief synthesis:
+  1. **Tier 1 — Gemini + Google Search Grounding (`GEMINI_API_KEY`):** Call configured Gemini model with `google_search` tool enabled (compatible with Free-tier eligible models or Paid Tier 1's 5,000 free monthly grounded requests). Gracefully detect `429` / `403` / unsupported-tool responses.
+  2. **Tier 2 — NVIDIA NIM (`NVIDIA_API_KEY`) + SerpAPI (`SERPAPI_API_KEY`):**
+     - **Web Retrieval:** Fall back to SerpAPI (`engine=google`, `250/mo` free tier) querying `"{hotspot_name} {city} waterlogging flood drainage"` for verified organic titles, snippets, dates, and URLs.
+     - **Brief Synthesis:** Use NVIDIA NIM's OpenAI-compatible chat-completions endpoint (`NVIDIA_API_KEY`) to synthesize the executive summary and field checklist strictly from fixed zone numbers + verified SerpAPI snippets (or local catchment metrics alone if SerpAPI is unconfigured).
+  3. **Tier 3 — Deterministic Local Grounding:** If Gemini, NVIDIA NIM, and SerpAPI are unconfigured or exhausted, return `synthesis_mode = "deterministic_grounded"` using local dataset citations only—never hallucinated URLs.
+- [ ] Persist web research & synthesis results in SQLite (`ScenarioStore`) keyed by `(slug, hotspot_id, query_hash)` so repeated views of the same hotspot consume zero API quota.
+- [ ] Surface active provider + cache hit status cleanly in `ZoneBriefResponse` (`gemini_grounded`, `nvidia_serpapi_grounded`, `nvidia_grounded`, `serpapi_grounded`, `cached`, or `deterministic_grounded`).
 
 **Exit Criteria (Phase 4):**
-- Unit tests in `apps/api/tests/test_search_grounding.py` verify Gemini success, Gemini `429` → SerpAPI failover, SerpAPI failure → deterministic fallback, and cache hit behavior without live network calls.
+- Unit tests in `apps/api/tests/test_search_grounding.py` verify Gemini success, Gemini `429` → NVIDIA NIM + SerpAPI failover, NVIDIA-only synthesis without SerpAPI, full fallback to deterministic mode, and cache hit behavior without live network calls.
 
 ---
 
@@ -143,7 +145,7 @@
 - [ ] **Backend Tests:** `(cd apps/api && uv run pytest -v)` — all existing 44+ tests plus new `test_hydro_2d.py`, `test_inspect_endpoint.py`, and `test_search_grounding.py` pass.
 - [ ] **GIS Pipeline Tests:** `(cd packages/gis-pipeline && uv run pytest -v)` — all artifact manifests, CRS checks, and soil/SAR ingestion tests pass.
 - [ ] **Web Build & Live E2E Smoke:** `(cd apps/web && npm run lint && npm run build)` + Playwright check switching across Delhi NCR catchments, clicking arbitrary map coordinates, running 2D physics sandbox, opening Zone Brief + PDF download, with `0` console/page/HTTP `>=400` errors.
-- [ ] **Docs Sync:** Update `docs/ARCHITECTURE.md` and `docs/METHODOLOGY.md` to document HiHydroSoil/HYSOGs250m, OPERA DSWx-S1, 2D Manning solver equations, NCR catchment list, and SerpAPI fallback.
+- [ ] **Docs Sync:** Update `docs/ARCHITECTURE.md` and `docs/METHODOLOGY.md` to document HiHydroSoil/HYSOGs250m, OPERA DSWx-S1, 2D Manning solver equations, NCR catchment list, and Gemini / NVIDIA NIM / SerpAPI fallback.
 
 ---
 
