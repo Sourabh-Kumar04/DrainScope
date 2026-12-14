@@ -114,12 +114,12 @@
   2. **Tier 2 — NVIDIA NIM (`NVIDIA_API_KEY`) + SerpAPI (`SERPAPI_API_KEY`):**
      - **Web Retrieval:** Fall back to SerpAPI (`engine=google`, `250/mo` free tier) querying `"{hotspot_name} {city} waterlogging flood drainage"` for verified organic titles, snippets, dates, and URLs.
      - **Brief Synthesis:** Use NVIDIA NIM's OpenAI-compatible chat-completions endpoint (`NVIDIA_API_KEY`) to synthesize the executive summary and field checklist strictly from fixed zone numbers + verified SerpAPI snippets (or local catchment metrics alone if SerpAPI is unconfigured).
-  3. **Fail-Loud Error State (No Deterministic Fallback):** If Gemini, NVIDIA NIM, and SerpAPI are unconfigured, rate-limited, or fail, return a structured `503 Service Unavailable` error with provider failure details and display an explicit error state in the UI instead of synthetic or deterministic fallback prose.
+  3. **Fail-Loud Error State (No Deterministic Fallback):** If Gemini, NVIDIA NIM, and SerpAPI are unconfigured, rate-limited, or fail, log the provider error server-side only, return `503 Service Unavailable` with `{"detail": "Brief is not available due to server-side error"}`, and display `"Brief is not available due to server-side error"` in `ZoneBriefModal.tsx` instead of deterministic fallback prose.
 - [ ] Persist web research & synthesis results in SQLite (`ScenarioStore`) keyed by `(slug, hotspot_id, query_hash)` so repeated views of the same hotspot consume zero API quota.
-- [ ] Surface active provider + cache hit status cleanly in `ZoneBriefResponse` (`gemini_grounded`, `nvidia_serpapi_grounded`, `nvidia_grounded`, `serpapi_grounded`, or `cached`), or surface the structured error payload on failure.
+- [ ] Surface active provider + cache hit status cleanly in `ZoneBriefResponse` (`gemini_grounded`, `nvidia_serpapi_grounded`, `nvidia_grounded`, `serpapi_grounded`, or `cached`), or display `"Brief is not available due to server-side error"` on failure.
 
 **Exit Criteria (Phase 4):**
-- Unit tests in `apps/api/tests/test_search_grounding.py` verify Gemini success, Gemini `429` → NVIDIA NIM + SerpAPI failover, NVIDIA-only synthesis without SerpAPI, explicit `503` error response when all providers fail or are unconfigured, and cache hit behavior without live network calls.
+- Unit tests in `apps/api/tests/test_search_grounding.py` verify Gemini success, Gemini `429` → NVIDIA NIM + SerpAPI failover, NVIDIA-only synthesis without SerpAPI, `503` response returning `"Brief is not available due to server-side error"` when all providers fail or are unconfigured, and cache hit behavior without live network calls.
 
 ---
 
