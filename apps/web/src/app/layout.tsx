@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { OidcProvider } from "@/lib/oidc-context";
 import { CatchmentProvider } from "@/lib/catchment-context";
+import MotionRoot from "@/components/MotionRoot";
 
 export const metadata: Metadata = {
   title: "DrainScope — Pluvial Drainage & Flood Risk Studio",
@@ -19,7 +20,9 @@ export default function RootLayout({
       <body className="bg-[#090D12] font-sans text-[#E6EDF5] antialiased">
         <OidcProvider>
           <Suspense fallback={null}>
-            <CatchmentProvider>{children}</CatchmentProvider>
+            <CatchmentProvider>
+              <MotionRoot>{children}</MotionRoot>
+            </CatchmentProvider>
           </Suspense>
         </OidcProvider>
       </body>

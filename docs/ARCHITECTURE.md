@@ -20,16 +20,16 @@ DrainScope separates **heavy offline compute** (GIS raster hydrology + GPU compu
 
 | Artifact | Producer Script | Consumer Endpoint |
 | :--- | :--- | :--- |
-| `{slug}_h3_scores.parquet` | `barapullah_pipeline.py` | `GET /hexes`, `POST /simulate` |
-| `{slug}_waterlogging_zones.geojson` | `barapullah_pipeline.py` | `POST /zones/simulate`, `POST /screen` |
-| `{slug}_drains.geojson` | `barapullah_pipeline.py` | `GET /drains` |
-| `{slug}_parks.geojson` | `barapullah_pipeline.py` | `GET /parks` |
-| `{slug}_underpasses.geojson` | `barapullah_pipeline.py` | `GET /underpasses` |
+| `{slug}_h3_scores.parquet` | `run_pipeline.py` | `GET /hexes`, `POST /simulate` |
+| `{slug}_waterlogging_zones.geojson` | `run_pipeline.py` | `POST /zones/simulate`, `POST /screen` |
+| `{slug}_drains.geojson` | `run_pipeline.py` | `GET /drains` |
+| `{slug}_parks.geojson` | `run_pipeline.py` | `GET /parks` |
+| `{slug}_underpasses.geojson` | `run_pipeline.py` | `GET /underpasses` |
 | `{slug}_flow_paths.geojson` | `extract_flow_paths.py` | `GET /flow-paths` (`kind: "overland" \| "drain"`) |
 | `{slug}_road_flow.geojson` | `extract_road_flow.py` | `GET /flow-paths` (`kind: "road"`); adjacent source metadata records the Overpass snapshot timestamp when returned |
 | `{slug}_micro_drains.geojson` | `extract_micro_drains.py` | `GET /micro-drains` |
 | `{slug}_validation.json` | `validate_incidents.py` | `GET /validation` |
-| `{slug}_provenance.json` | `barapullah_pipeline.py` + `validate_artifacts.py` | Build-time source/config hashes, raster CRS/resolution/coverage/nodata, raster retrieval metadata, same-response OSM snapshot timestamps per layer, and generated vector/table hashes |
+| `{slug}_provenance.json` | `run_pipeline.py` + `validate_artifacts.py` | Build-time source/config hashes, raster CRS/resolution/coverage/nodata, raster retrieval metadata, same-response OSM snapshot timestamps per layer, and generated vector/table hashes |
 
 `extract_flow_paths.py` reprojects and crops the raw DEM to the configured buffered pilot extent before D8 extraction. Rainfall scenarios do not advect flow paths; the map reuses one GeoJSON source for the dim paths and opacity-pulse highlight instead of parsing and holding a duplicate copy. The optional Deck.gl H3 layer is dynamically imported only when users select H3 Grid.
 
@@ -72,6 +72,67 @@ For catchment membership, a config may set `catchment_boundary_filename` to a lo
 Zone briefs use point-based historical records within 2 km of the modeled zone centroid. When Gemini is configured and returns Google Search citations plus the associated search suggestions, its unmodified structured result is shown in a separate research view; the normal screening view and PDF use deterministic telemetry and supplied records. The modeled rainfall threshold is not a guaranteed safe limit, and modeled High/Critical zone footprints are not observed flood extent. PDF export uses the already generated deterministic brief and does not repeat Gemini searches. GIS hotspot components share a `hotspot_id` across mutually exclusive severity band polygons. Zone area sums are enabled only when the served artifact flags these areas as exclusive, preventing legacy nested contours from being counted more than once.
 
 Field incident reports may provide an HTTPS flood-event photo URL and attribution. These are stored on the workspace-scoped report and shown to reviewers; map popups receive the photo only after approval. Mapillary street imagery and simulated flood overlays remain a separate street-context feature and do not claim to depict historical flood events.
+
+### Click-Anywhere Inspector & 2D Solver
+
+### GET /v1/catchments/{slug}/inspect
+
+Returns a `LocationInspectionResponse` for any WGS84 coordinate inside the catchment.
+
+**Query params:** `lat`, `lng`, `rainfall_mm_hr` (default 60), `projection_years` (0/2/5/10), `nbs_pct` (0–40), `park_detention` (bool)
+
+**Response fields (key subset):**
+- `in_catchment`, `matched_zone_id`, `h3_id`, `elevation_m`, `slope_pct`
+- `impervious_pct`, `soil_group`, `ksat_mm_hr`
+- `risk_tier`, `est_ponding_cm`, `rain_to_flood_mm`, `screening_score_100`
+- `drivers[]` — relative model contribution breakdown
+- `projections[]` — +2yr / +5yr / +10yr risk and ponding estimates
+- `nearby_incidents[]` with `sar_flood_mask_overlap` flag
+- `sar_mask_available` — true when `{slug}_sar_flood_mask.geojson` is present
+- `responsible_authority{name, badge, basis}` — badge is `'Verified Registry'` or `'Inferred from OSM Class'`
+- `recommended_solutions[]` — `{kind: 'engineering'|'nbs'|'maintenance', title, detail, rationale}`
+
+### POST /v1/catchments/{slug}/zones/{zone_id}/simulate-2d
+
+**Request additions over baseline:** `hyetograph_mm_hr[]`, `antecedent_moisture`, `drain_clog_pct`, `bioswale_cells[]`, `pump_cells[]`, `boundary_mode` (`open`/`closed`), `snapshot_interval_sec`.
+
+**Response additions:** `snapshots[{t_sec, rainfall_mm_hr, peak_depth_cm, ponded_kl, infiltrated_kl, drained_kl}]`, `mass_balance_error_pct` (< 1%), `soil_source`, `dem_source`.
+
+### GET terrain-patch — Physics parity fields
+
+New fields returned: `ksat_mm_hr[]` (n×n), `manning_n[]` (n×n), `soil_source`, `soil_group`, `drain_capacity_mm_hr`, `bioswale_depth_m`, `bioswale_ksat_mm_hr`, `pump_rate_lps`, `storm_duration_sec`. These parity arrays let the WebGL sandbox use the same physics constants as the Python solver.
+
+### Viewport Filtering
+
+All overlay endpoints (`/zones/simulate`, `/hexes`, `/drains`, `/parks`, `/underpasses`, `/micro-drains`, `/incidents`) accept `bbox=min_lng,min_lat,max_lng,max_lat` and `limit=N` for NCR-scale streaming.
+
+### Phase 3 LLM/Search Provider Chain
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | — | Tier 1: Gemini + Google Search grounding |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
+| `NVIDIA_API_KEY` | — | Tier 2: NVIDIA NIM chat completions |
+| `NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com/v1` | NIM endpoint |
+| `NVIDIA_MODEL` | `meta/llama-3.3-70b-instruct` | NIM model |
+| `LLM_PROVIDER_PRIORITY` | `gemini,nvidia` | Tier ordering |
+| `SERPAPI_API_KEY` | — | Web retrieval for Tier 2 |
+| `SEARCH_PROVIDER_PRIORITY` | `gemini,serpapi,none` | Search ordering |
+| `WEB_RESEARCH_CACHE_TTL_HOURS` | `168` | Cache lifetime (7 days) |
+
+**Fail-loud:** when all configured providers fail or are absent, `POST .../brief` returns HTTP 503 `{"detail": "Brief is not available due to server-side error"}`. No deterministic fallback prose.
+
+**Cache:** SQLite/Postgres `web_research_cache` table, keyed by `(catchment_slug, hotspot_id, query_hash)`, TTL-based expiry.
+
+### GIS Pipeline Scripts
+
+| Script | Outputs | Notes |
+|---|---|---|
+| `run_pipeline.py` | H3 scores, zones, drains, parks, underpasses | Renamed from `barapullah_pipeline.py` |
+| `fetch_soil_and_sar.py` | `{slug}_soil_summary.json`, `{slug}_sar_flood_mask.geojson` | HiHydroSoil Ksat + HYSOGs250m; OPERA DSWx-S1 SAR |
+| `fetch_rainfall_idf.py` | `{slug}_rainfall_idf.json`, `{slug}_rainfall_hyetographs.json` | IMD IDF curves; GPM IMERG (best-effort) |
+| `build_ncr_incidents.py` | `{slug}_incidents.csv` | Geocode + clip waterlogging records |
+| `build_authority_layers.py` | `{slug}_authority.geojson` | Polygon features with `authority`/`badge`/`basis` props |
 
 ## 4. 3D MapLibre Rendering & Z-Order Stack (`CatchmentMap.tsx`)
 

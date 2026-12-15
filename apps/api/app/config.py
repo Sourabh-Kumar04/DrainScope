@@ -28,6 +28,23 @@ class Settings(BaseSettings):
     )
     forecast_shared_cache_ttl_seconds: int = Field(default=900, ge=0, le=86_400)
     forecast_fallback_cache_ttl_seconds: int = Field(default=60, ge=0, le=900)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    nvidia_api_key: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = "meta/llama-3.3-70b-instruct"
+    llm_provider_priority: str = "gemini,nvidia"
+    serpapi_api_key: str = ""
+    search_provider_priority: str = "gemini,serpapi,none"
+    web_research_cache_ttl_hours: int = Field(default=168, ge=0, le=8760)
+
+    @property
+    def llm_provider_order(self) -> list[str]:
+        return [p.strip() for p in self.llm_provider_priority.split(",") if p.strip()]
+
+    @property
+    def search_provider_order(self) -> list[str]:
+        return [p.strip() for p in self.search_provider_priority.split(",") if p.strip()]
 
     @property
     def cors_origin_list(self) -> list[str]:

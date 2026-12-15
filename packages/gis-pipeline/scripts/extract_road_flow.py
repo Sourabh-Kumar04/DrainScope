@@ -44,7 +44,7 @@ def main() -> None:
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     slug = cfg["slug"]
-    bbox = cfg.get("bbox_wgs84", [77.175, 28.515, 77.275, 28.595])
+    bbox = cfg["bbox_wgs84"]
     raw_dir = Path("data/raw").resolve()
     out_dir = Path("data/out").resolve()
     out_dir.mkdir(parents=True, exist_ok=True)

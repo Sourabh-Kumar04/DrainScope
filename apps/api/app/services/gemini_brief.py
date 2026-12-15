@@ -1,18 +1,41 @@
-"""Bounded Gemini 3.5 Flash-Lite synthesis for Zone Intervention Briefs.
+"""Two-tier LLM synthesis chain for Zone Intervention Briefs.
 
-Strictly enforces structured JSON output (temperature=0.2) grounded solely in
-precomputed deterministic telemetry. Falls back cleanly to None when
-GEMINI_API_KEY / GOOGLE_API_KEY is not configured or unreachable.
+Tier 1: Gemini with Google Search grounding (structured JSON, temperature=0.2).
+Tier 2: NVIDIA NIM OpenAI-compatible chat completions, optionally grounded with
+SerpAPI organic search snippets.
+
+There is deliberately no deterministic prose fallback: when every configured
+provider fails or is unconfigured, callers receive ``BriefUnavailableError`` and
+the API returns HTTP 503 so operators notice instead of reading synthesised
+caveat boilerplate. Successful research payloads are persisted in the workspace
+``ScenarioStore`` keyed by ``(slug, hotspot_id, query_hash)`` so repeated views
+of the same hotspot consume zero provider quota.
 """
 
+from __future__ import annotations
+
+import hashlib
 import json
 import logging
-import os
 import urllib.error
 import urllib.request
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+_BRIEF_FIELDS = (
+    "executive_summary",
+    "field_checklist",
+    "cause_assessment",
+    "prevention_actions",
+    "historical_summary",
+    "documented_temporary_fixes",
+    "responsible_authority",
+)
+
+
+class BriefUnavailableError(RuntimeError):
+    """Raised when no configured LLM/search provider can produce a grounded brief."""
 
 
 def _thinking_config(model: str) -> dict[str, Any] | None:
@@ -26,9 +49,46 @@ def _thinking_config(model: str) -> dict[str, Any] | None:
     return None
 
 
-def _call_gemini_model(api_key: str, model: str, system_instruction: str, prompt: str) -> dict[str, Any] | None:
-    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+def _request_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: float) -> dict[str, Any]:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", **headers},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
+
+def _coerce_brief_payload(parsed: dict[str, Any]) -> dict[str, Any] | None:
+    summary = str(parsed.get("executive_summary") or "").strip()
+    checklist = [str(i).strip() for i in (parsed.get("field_checklist") or []) if str(i).strip()]
+    causes = [str(i).strip() for i in (parsed.get("cause_assessment") or []) if str(i).strip()]
+    prevention = [str(i).strip() for i in (parsed.get("prevention_actions") or []) if str(i).strip()]
+    result = {
+        "executive_summary": summary,
+        "field_checklist": checklist[:5],
+        "cause_assessment": causes[:4],
+        "prevention_actions": prevention[:5],
+        "historical_summary": str(parsed.get("historical_summary") or "").strip(),
+        "documented_temporary_fixes": str(parsed.get("documented_temporary_fixes") or "").strip(),
+        "responsible_authority": str(parsed.get("responsible_authority") or "").strip(),
+    }
+    if (
+        len(summary) >= 30
+        and len(checklist) >= 2
+        and causes
+        and prevention
+        and result["historical_summary"]
+        and result["documented_temporary_fixes"]
+        and result["responsible_authority"]
+    ):
+        return result
+    return None
+
+
+def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: str) -> dict[str, Any] | None:
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     gen_cfg: dict[str, Any] = {
         "temperature": 0.2,
         "maxOutputTokens": 1536,
@@ -37,21 +97,14 @@ def _call_gemini_model(api_key: str, model: str, system_instruction: str, prompt
             "type": "OBJECT",
             "properties": {
                 "executive_summary": {"type": "STRING"},
-                "field_checklist": {
-                    "type": "ARRAY",
-                    "items": {"type": "STRING"},
-                },
+                "field_checklist": {"type": "ARRAY", "items": {"type": "STRING"}},
                 "cause_assessment": {"type": "ARRAY", "items": {"type": "STRING"}},
                 "prevention_actions": {"type": "ARRAY", "items": {"type": "STRING"}},
                 "historical_summary": {"type": "STRING"},
                 "documented_temporary_fixes": {"type": "STRING"},
                 "responsible_authority": {"type": "STRING"},
             },
-            "required": [
-                "executive_summary", "field_checklist", "cause_assessment",
-                "prevention_actions", "historical_summary",
-                "documented_temporary_fixes", "responsible_authority",
-            ],
+            "required": list(_BRIEF_FIELDS),
         },
     }
     tcfg = _thinking_config(model)
@@ -64,89 +117,262 @@ def _call_gemini_model(api_key: str, model: str, system_instruction: str, prompt
         "tools": [{"google_search": {}}],
         "generationConfig": gen_cfg,
     }
-
-    req = urllib.request.Request(
-        endpoint,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
     try:
-        with urllib.request.urlopen(req, timeout=20.0) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")).strip()
-        if text.startswith("```"):
-            text = text.strip("`").removeprefix("json").strip()
-        parsed = json.loads(text)
-        grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
-        search_suggestions_html = str(
-            (grounding.get("searchEntryPoint") or {}).get("renderedContent") or ""
-        )
-        web_sources: list[dict[str, str]] = []
-        for chunk in grounding.get("groundingChunks", []) or []:
-            web = chunk.get("web") or {}
-            uri, title = str(web.get("uri") or "").strip(), str(web.get("title") or "Web source").strip()
-            if uri.startswith(("https://", "http://")):
-                web_sources.append({"url": uri, "title": title})
-        web_sources = list({source["url"]: source for source in web_sources}.values())[:8]
-        summary = str(parsed.get("executive_summary") or "").strip()
-        checklist = [str(item).strip() for item in (parsed.get("field_checklist") or []) if str(item).strip()]
-        causes = [str(item).strip() for item in (parsed.get("cause_assessment") or []) if str(item).strip()]
-        prevention = [str(item).strip() for item in (parsed.get("prevention_actions") or []) if str(item).strip()]
-        result = {
-            "executive_summary": summary,
-            "field_checklist": checklist[:5],
-            "cause_assessment": causes[:4],
-            "prevention_actions": prevention[:5],
-            "historical_summary": str(parsed.get("historical_summary") or "").strip(),
-            "documented_temporary_fixes": str(parsed.get("documented_temporary_fixes") or "").strip(),
-            "responsible_authority": str(parsed.get("responsible_authority") or "").strip(),
-            "web_sources": web_sources,
-            "grounded_result_text": text,
-            "search_suggestions_html": search_suggestions_html,
-        }
-        if (len(summary) >= 30 and len(checklist) >= 2 and causes
-                and prevention and result["historical_summary"]
-                and result["documented_temporary_fixes"] and result["responsible_authority"]):
-            return result
-        logger.warning("Gemini brief (%s) returned incomplete JSON payload", model)
+        body = _request_json(endpoint, payload, {}, timeout=25.0)
     except urllib.error.HTTPError as exc:
         logger.warning("Gemini brief (%s) returned HTTP %s", model, exc.code)
-    except Exception as exc:  # noqa: BLE001 - AI synthesis is optional and falls back to deterministic output.
+        return None
+    except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
         logger.warning("Gemini brief (%s) failed: %s", model, type(exc).__name__)
-    return None
-
-
-def synthesize_gemini_brief(telemetry: dict[str, Any]) -> dict[str, Any] | None:
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-    if not api_key:
         return None
 
-    model = os.getenv("GEMINI_BRIEF_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+    text = "".join(
+        p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")
+    ).strip()
+    if text.startswith("```"):
+        text = text.strip("`").removeprefix("json").strip()
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        logger.warning("Gemini brief (%s) returned unparseable JSON payload", model)
+        return None
+    result = _coerce_brief_payload(parsed if isinstance(parsed, dict) else {})
+    if result is None:
+        logger.warning("Gemini brief (%s) returned incomplete JSON payload", model)
+        return None
 
-    system_instruction = (
-        "You are an urban flood screening analyst. Use supplied telemetry and verifiable findings from Google Search. "
-        "Never invent incident dates, event details, causes, temporary repairs, responsible agencies, "
-        "rainfall observations, or measurements. Search the web for historical incidents and official "
-        "municipal/agency records near the supplied place names and coordinates. Prefer official sources "
-        "and only state repairs or responsibility when a source explicitly supports it. Clearly distinguish recorded history from model-based "
-        "possible mechanisms. When evidence is absent, say it is not recorded or not identified. "
-        "A modeled rainfall threshold is not a guaranteed safe rainfall limit. Do not call modeled "
-        "screening area actual inundated area. Never imply that a listed data source proves agency responsibility."
+    grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
+    result["search_suggestions_html"] = str(
+        (grounding.get("searchEntryPoint") or {}).get("renderedContent") or ""
+    )
+    web_sources: list[dict[str, str]] = []
+    for chunk in grounding.get("groundingChunks", []) or []:
+        web = chunk.get("web") or {}
+        uri = str(web.get("uri") or "").strip()
+        title = str(web.get("title") or "Web source").strip()
+        if uri.startswith(("https://", "http://")):
+            web_sources.append({"url": uri, "title": title})
+    result["web_sources"] = list({s["url"]: s for s in web_sources}.values())[:8]
+    result["grounded_result_text"] = text
+    return result
+
+
+def _serpapi_search(api_key: str, query: str) -> list[dict[str, str]]:
+    from urllib.parse import urlencode
+
+    url = "https://serpapi.com/search.json?" + urlencode(
+        {"engine": "google", "q": query, "num": "8", "api_key": api_key}
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "DrainScope/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001 - retrieval failures degrade to NVIDIA-only synthesis.
+        logger.warning("SerpAPI retrieval failed: %s", type(exc).__name__)
+        return []
+    out: list[dict[str, str]] = []
+    for item in body.get("organic_results") or []:
+        link = str(item.get("link") or "").strip()
+        if not link.startswith(("https://", "http://")):
+            continue
+        out.append(
+            {
+                "url": link,
+                "title": str(item.get("title") or "Web source").strip(),
+                "snippet": str(item.get("snippet") or "").strip(),
+                "date": str(item.get("date") or "").strip(),
+            }
+        )
+    return out[:8]
+
+
+def _serpapi_suggestions_html(snippets: list[dict[str, str]]) -> str:
+    items = "".join(
+        f'<li><a href="{s["url"]}">{s["title"]}</a></li>' for s in snippets[:6]
+    )
+    return f'<ul class="serpapi-sources">{items}</ul>' if items else ""
+
+
+def _nvidia_generate(
+    api_key: str, base_url: str, model: str, system_instruction: str, prompt: str
+) -> dict[str, Any] | None:
+    try:
+        body = _request_json(
+            f"{base_url.rstrip('/')}/chat/completions",
+            {
+                "model": model,
+                "temperature": 0.2,
+                "max_tokens": 1536,
+                "messages": [
+                    {"role": "system", "content": system_instruction},
+                    {"role": "user", "content": prompt},
+                ],
+            },
+            {"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            timeout=30.0,
+        )
+    except urllib.error.HTTPError as exc:
+        logger.warning("NVIDIA NIM brief (%s) returned HTTP %s", model, exc.code)
+        return None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("NVIDIA NIM brief (%s) failed: %s", model, type(exc).__name__)
+        return None
+
+    text = str(
+        ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    ).strip()
+    if text.startswith("```"):
+        text = text.strip("`").removeprefix("json").strip()
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        logger.warning("NVIDIA NIM brief (%s) returned unparseable JSON payload", model)
+        return None
+    result = _coerce_brief_payload(parsed if isinstance(parsed, dict) else {})
+    if result is None:
+        logger.warning("NVIDIA NIM brief (%s) returned incomplete JSON payload", model)
+    return result
+
+
+def _research_query(telemetry: dict[str, Any]) -> str:
+    place = str(telemetry.get("nearest_drain_name") or telemetry.get("zone_id") or "")
+    city = str(telemetry.get("catchment_slug") or "").replace("-", " ").title()
+    return f"{place} {city} waterlogging flood drainage".strip()
+
+
+def _brief_system_instruction() -> str:
+    return (
+        "You are an urban flood screening analyst. Use supplied telemetry and verifiable "
+        "search findings only. Never invent incident dates, event details, causes, temporary "
+        "repairs, responsible agencies, rainfall observations, or measurements. Prefer official "
+        "sources and only state repairs or responsibility when a supplied source explicitly "
+        "supports it. Clearly distinguish recorded history from model-based possible mechanisms. "
+        "When evidence is absent, say it is not recorded or not identified. A modeled rainfall "
+        "threshold is not a guaranteed safe rainfall limit. Do not call modeled screening area "
+        "actual inundated area. Never imply that a listed data source proves agency responsibility."
     )
 
-    prompt = (
-        "Research this specific hotspot using Google Search and return a concise executive_summary, "
-        "2-4 evidence-grounded cause_assessment items, "
+
+def _brief_prompt(telemetry: dict[str, Any], snippets: list[dict[str, str]]) -> str:
+    base = (
+        "Return a concise executive_summary, 2-4 evidence-grounded cause_assessment items, "
         "3-5 prevention_actions, 3-5 field_checklist items, and short historical_summary, "
-        "documented_temporary_fixes, and responsible_authority values. Only report an incident as "
-        "nearby if it appears in nearby_incidents, preserving its place/source. Since the supplied "
-        "records may omit repairs and ownership, search for attributable sources; if none support an answer, "
-        "explicitly say not found instead of guessing. Describe "
-        "cause_assessment as plausible model indications, not proven historical causes. Input:\n"
+        "documented_temporary_fixes, and responsible_authority values. Only report an incident "
+        "as nearby if it appears in nearby_incidents, preserving its place/source. Describe "
+        "cause_assessment as plausible model indications, not proven historical causes. "
+        "If supplied web snippets do not support repairs or ownership, explicitly say not found. "
+        "Respond with JSON only.\nInput:\n"
         + json.dumps(telemetry, indent=2)
     )
+    if snippets:
+        base += "\nVerified organic search snippets (title, date, snippet, URL):\n" + json.dumps(
+            snippets, indent=2
+        )
+    return base
 
-    return _call_gemini_model(api_key, model, system_instruction, prompt)
+
+def _query_hash(telemetry: dict[str, Any], research_query: str) -> str:
+    digest_src = json.dumps(
+        {
+            "slug": telemetry.get("catchment_slug"),
+            "hotspot": telemetry.get("hotspot_id") or telemetry.get("zone_id"),
+            "scenario": telemetry.get("scenario"),
+            "research_query": research_query,
+        },
+        sort_keys=True,
+    )
+    return hashlib.sha256(digest_src.encode("utf-8")).hexdigest()
+
+
+def synthesize_zone_brief(
+    telemetry: dict[str, Any],
+    store: Any | None = None,
+    settings: Any | None = None,
+) -> dict[str, Any]:
+    """Run the Gemini -> NVIDIA NIM/SerpAPI synthesis chain with caching.
+
+    Raises ``BriefUnavailableError`` when every configured provider fails or is
+    unconfigured; callers must surface that as a loud error instead of inventing
+    deterministic fallback prose.
+    """
+    if settings is None:
+        from app.config import get_settings
+
+        settings = get_settings()
+
+    slug = str(telemetry.get("catchment_slug") or "")
+    hotspot_id = str(telemetry.get("hotspot_id") or telemetry.get("zone_id") or "")
+    research_query = _research_query(telemetry)
+    query_hash = _query_hash(telemetry, research_query)
+
+    if store is not None:
+        cached = store.get_web_research(slug, hotspot_id, query_hash)
+        if cached is not None:
+            cached.setdefault("web_sources", [])
+            cached.setdefault("search_suggestions_html", "")
+            cached["cached"] = True
+            cached.setdefault("provider", "gemini_grounded")
+            return cached
+
+    system_instruction = _brief_system_instruction()
+    attempts: list[str] = []
+
+    if "gemini" in settings.llm_provider_order and settings.gemini_api_key:
+        attempts.append("gemini")
+        result = _gemini_generate(
+            settings.gemini_api_key, settings.gemini_model, system_instruction,
+            _brief_prompt(telemetry, []),
+        )
+        if result is not None:
+            result["provider"] = "gemini_grounded"
+            _persist(store, slug, hotspot_id, query_hash, result, settings)
+            return result
+
+    if "nvidia" in settings.llm_provider_order and settings.nvidia_api_key:
+        attempts.append("nvidia")
+        snippets: list[dict[str, str]] = []
+        if "serpapi" in settings.search_provider_order and settings.serpapi_api_key:
+            attempts.append("serpapi")
+            snippets = _serpapi_search(settings.serpapi_api_key, research_query)
+        result = _nvidia_generate(
+            settings.nvidia_api_key, settings.nvidia_base_url, settings.nvidia_model,
+            system_instruction, _brief_prompt(telemetry, snippets),
+        )
+        if result is not None:
+            result["provider"] = (
+                "nvidia_serpapi_grounded" if snippets else "nvidia_grounded"
+            )
+            result["web_sources"] = [
+                {"url": s["url"], "title": s["title"], "snippet": s.get("snippet", ""), "date": s.get("date", "")}
+                for s in snippets
+            ]
+            result["search_suggestions_html"] = _serpapi_suggestions_html(snippets)
+            result["grounded_result_text"] = result.get("executive_summary", "")
+            _persist(store, slug, hotspot_id, query_hash, result, settings)
+            return result
+
+    raise BriefUnavailableError(
+        "No brief provider succeeded"
+        + (f" (attempted: {', '.join(attempts)})" if attempts else " (no providers configured)")
+    )
+
+
+def _persist(store: Any, slug: str, hotspot_id: str, query_hash: str, payload: dict[str, Any], settings: Any) -> None:
+    if store is None:
+        return
+    try:
+        store.put_web_research(
+            slug,
+            hotspot_id,
+            query_hash,
+            str(payload.get("provider") or "unknown"),
+            payload,
+            ttl_hours=int(getattr(settings, "web_research_cache_ttl_hours", 168)),
+        )
+    except Exception as exc:  # noqa: BLE001 - cache write failures must not break a successful brief.
+        logger.warning("Web research cache write failed: %s", type(exc).__name__)
+
+
+# Backwards-compatible alias for earlier call sites.
+synthesize_gemini_brief = synthesize_zone_brief

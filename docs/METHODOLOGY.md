@@ -74,3 +74,47 @@ These are illustrative stress-test multipliers exposed via `GET /v1/catchments/{
 5. **Micro-Drain Condition Is a Candidate:** Image labels and color cues are not field verification. New pipeline outputs use `needs_review` when evidence is ambiguous and attach a low heuristic confidence to blockage/silt candidates. The evaluator supports multiple reviewers per frame/candidate and reports raw exact pairwise agreement and nominal Krippendorff alpha. When there are at least 10 multiply reviewed items and at least 80% of 1,000 item-cluster bootstrap replicates yield a defined alpha, it also reports a 95% percentile interval for reviewer agreement. This interval does not measure model performance. No manually labeled set has been completed, so no real-world accuracy, agreement, or uncertainty result is available.
 6. **Incident Metrics Are Exploratory:** The published ROC-AUC, PR-AUC, and lift values are in-sample ranking metrics clipped to a configured bounding box. They are not spatial/temporal holdout results and should not be described as predictive accuracy.
 7. **Pilot Membership Boundary:** The API and GIS pipeline support a configured Polygon/MultiPolygon. This repository does not include an authoritative Barapullah pilot polygon, so the current pilot uses its explicitly exploratory configured WGS84 bounding box. UI and site-screen responses report which boundary basis is active.
+
+---
+
+## 2D Diffusive-Wave Manning Overland Solver
+
+The `POST .../simulate-2d` endpoint runs a deterministic finite-volume overland-flow solver on a 48×48 terrain patch (default 20 m cells).
+
+**Governing equation (Manning diffusive-wave):**
+
+$$q = \frac{1}{n} h^{5/3} S^{1/2}$$
+
+where $q$ is unit discharge (m²/s), $n$ is Manning roughness, $h$ is water depth (m), and $S = |\Delta\text{WSE}|/\Delta x$ is the water-surface-elevation gradient between adjacent cells.
+
+**Numerical scheme:**
+- Cardinal-face finite-volume fluxes (4-connectivity)
+- Adaptive CFL: $\Delta t \in [1\text{ s},\ 15\text{ s}]$, safety factor 0.35
+- Upwind flux cap at 90% of per-cell available water per step → mass-balance error < 1%
+
+**Green-Ampt infiltration:**
+
+$$f = K_{\text{sat}} \left(1 + \frac{\psi\,\Delta\theta}{F}\right)$$
+
+$K_{\text{sat}}$ from HiHydroSoil prior (or config fallback); $\psi = 0.11$ m (suction head); $\Delta\theta = \phi(1-\text{AMC})$ soil-moisture deficit; $F$ cumulative infiltration. Capped at $8K_{\text{sat}}$ to avoid the initial singularity.
+
+**Sinks:** drain conveyance degraded by clog %; bioswale elevated $K_{\text{sat}}$ + storage depression; pump discharge sink.
+
+**Boundary modes:** `open` (Manning free outfall) or `closed` (zero-flux).
+
+**Caveats:** 48×48 screening patch only. Same ±30 m spatial uncertainty as the screening WSI scores. Not a calibrated basin-scale hydrodynamic model.
+
+---
+
+## Click-Anywhere Location Inspector
+
+**Matching rules (`GET .../inspect`):**
+1. Exact point-in-polygon against all displayed screening zones at the requested storm scenario.
+2. If no polygon matches: nearest zone centroid within the screener radius (default 220 m), score discounted 15%.
+3. If still no match: inside-catchment fallback score with no ponding estimate.
+
+**Responsible Authority badge:**
+- `Verified Registry` — point falls inside a polygon in `{slug}_authority.geojson` built from municipal boundary data by `build_authority_layers.py`.
+- `Inferred from OSM Class` — no registry polygon matched; authority assigned by OSM highway/waterway class rules in `hydro_defaults.json`.
+
+**SAR flood-mask overlap caveat:** When `{slug}_sar_flood_mask.geojson` exists (from OPERA DSWx-S1 granules), nearby incidents are tagged `sar_flood_mask_overlap: true` if their coordinates fall inside a water-gain polygon. Radar-shadow, layover, and geometric distortion artifacts may cause false positives or negatives; treat as a qualitative cross-reference only, not a verified inundation boundary.

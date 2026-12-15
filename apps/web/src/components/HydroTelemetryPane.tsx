@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Box, Eye, FileText, RotateCcw, Trash2, Trees } from "lucide-react";
+import { motion } from "motion/react";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
 import type { SavedScenarioItem } from "./SimulatorDock";
 import { getApiAuthHeaders } from "@/lib/api-auth";
@@ -467,13 +468,20 @@ export default function HydroTelemetryPane({
                   key={y}
                   type="button"
                   onClick={() => onProjectionChange(y)}
-                  className={`rounded border px-2 py-0.5 transition ${
+                  className={`relative rounded border px-2 py-0.5 transition ${
                     projectionYears === y
-                      ? "border-[#5BB4F8]/60 bg-[#17263A] font-semibold text-[#5BB4F8]"
+                      ? "border-[#5BB4F8]/60 font-semibold text-[#5BB4F8]"
                       : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
                   }`}
                 >
-                  {y === 0 ? "Now" : `+${y}Y`}
+                  {projectionYears === y && (
+                    <motion.span
+                      layoutId="telemetry-horizon-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded bg-[#17263A]"
+                    />
+                  )}
+                  <span className="relative z-10">{y === 0 ? "Now" : `+${y}Y`}</span>
                 </button>
               ))}
             </div>

@@ -1,7 +1,10 @@
 "use client";
 
+import { useCatchment } from "@/lib/catchment-context";
+
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, CalendarClock, ChevronDown, ChevronUp, CloudLightning, CloudRain, Info, RotateCcw, Trash2, Trees } from "lucide-react";
+import { motion } from "motion/react";
 import type { ProjectionYear } from "@/lib/types";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 
@@ -49,6 +52,11 @@ interface SimulatorDockProps {
   onReset: () => void;
   onOpenMethodology: () => void;
   loading: boolean;
+  rainfallPresets?: number[];
+  rainMin?: number;
+  rainMax?: number;
+  rainStep?: number;
+  maxNbsPct?: number;
 }
 
 const SCENARIOS: { yr: ProjectionYear; label: string; note: string }[] = [
@@ -64,6 +72,8 @@ const RAIN_PRESETS = [
   { label: "Extreme", mm: 100 },
   { label: "Burst", mm: 140 },
 ];
+
+const PILL_SPRING = { type: "spring" as const, stiffness: 420, damping: 34 };
 
 export default function SimulatorDock({
   rainfallMmHr,
@@ -81,7 +91,13 @@ export default function SimulatorDock({
   onReset,
   onOpenMethodology,
   loading,
+  rainfallPresets,
+  rainMin,
+  rainMax,
+  rainStep,
+  maxNbsPct = 40,
 }: SimulatorDockProps) {
+  const { slug } = useCatchment();
   const activeWorkspaceRef = useRef(workspaceId);
   activeWorkspaceRef.current = workspaceId;
   const [collapsed, setCollapsed] = useState(true);
@@ -96,11 +112,12 @@ export default function SimulatorDock({
   useEffect(() => {
     const controller = new AbortController();
     let inFlight = false;
+    if (!slug) return;
     const loadForecast = async () => {
       if (inFlight || controller.signal.aborted) return;
       inFlight = true;
       try {
-        const response = await fetch(`${API_BASE}/v1/catchments/barapullah/forecast`, {
+        const response = await fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(slug)}/forecast`, {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error(`Forecast request failed (${response.status})`);
@@ -124,17 +141,17 @@ export default function SimulatorDock({
       window.clearInterval(refreshTimer);
       controller.abort();
     };
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
     const controller = new AbortController();
     setSavedList([]);
     setStorageError(null);
     setSavingScenario(false);
-    if (workspaceId) void (async () => {
+    if (workspaceId && slug) void (async () => {
       try {
         const response = await fetch(
-          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=barapullah`,
+          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=${encodeURIComponent(slug)}`,
           { signal: controller.signal, headers: await getApiAuthHeaders() }
         );
         if (!response.ok) throw new Error(`Scenario list request failed (${response.status})`);
@@ -145,7 +162,7 @@ export default function SimulatorDock({
       }
     })();
     return () => controller.abort();
-  }, [workspaceId]);
+  }, [workspaceId, slug]);
 
   const handleSaveScenario = async () => {
     const requestWorkspace = workspaceId;
@@ -163,7 +180,7 @@ export default function SimulatorDock({
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
           body: JSON.stringify({
-            catchment_slug: "barapullah",
+            catchment_slug: slug,
             name: trimmed,
             rainfall_mm_hr: rainfallMmHr,
             projection_years: projectionYears,
@@ -209,9 +226,13 @@ export default function SimulatorDock({
   };
   const isModified = rainfallMmHr !== 60 || projectionYears !== 0 || nbsPct !== 0 || parkDetention;
   const activeScenario = SCENARIOS.find((t) => t.yr === projectionYears) ?? SCENARIOS[0];
+  const presetLabel = (mm: number) => RAIN_PRESETS.find((p) => p.mm === mm)?.label ?? `${mm}mm`;
+  const presets = rainfallPresets && rainfallPresets.length > 0
+    ? rainfallPresets.map((mm) => ({ label: presetLabel(mm), mm }))
+    : RAIN_PRESETS;
 
   return (
-    <div className="absolute bottom-4 left-4 z-20 max-h-[52vh] w-[296px] xl:w-[320px] overflow-y-auto rounded-xl border border-white/[0.09] bg-[#0B111B]/86 p-3.5 shadow-2xl backdrop-blur-xl">
+    <div className="absolute bottom-4 left-4 z-20 max-h-[52vh] w-[296px] overflow-y-auto rounded-xl border border-white/[0.09] bg-[#0B111B]/86 p-3.5 shadow-2xl backdrop-blur-xl max-md:fixed max-md:inset-x-3 max-md:bottom-3 max-md:w-auto xl:w-[320px]">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E5E7EB]">
@@ -279,20 +300,26 @@ export default function SimulatorDock({
                 <Info className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-4 gap-1 rounded bg-[#0B1018] p-1">
-              {SCENARIOS.map((s) => (
-                <button
-                  key={s.yr}
-                  onClick={() => onProjectionChange(s.yr)}
-                  className={`rounded py-1 text-[11px] font-medium transition ${
-                    projectionYears === s.yr
-                      ? "bg-[#151D29] text-[#22C5E5] ring-1 ring-[#263445]"
-                      : "text-[#94A3B8] hover:text-[#E5E7EB]"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
+            <div className="relative grid grid-cols-4 gap-1 rounded bg-[#0B1018] p-1">
+              {SCENARIOS.map((s) => {
+                const active = projectionYears === s.yr;
+                return (
+                  <button
+                    key={s.yr}
+                    onClick={() => onProjectionChange(s.yr)}
+                    className={`relative rounded py-1 text-[11px] font-medium transition ${active ? "text-[#22C5E5]" : "text-[#94A3B8] hover:text-[#E5E7EB]"}`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="simulator-horizon-pill"
+                        transition={PILL_SPRING}
+                        className="absolute inset-0 rounded bg-[#151D29] ring-1 ring-[#263445]"
+                      />
+                    )}
+                    <span className="relative z-10">{s.label}</span>
+                  </button>
+                );
+              })}
             </div>
             <p className="mt-1 text-[10px] text-[#94A3B8]">{activeScenario.note}</p>
           </div>
@@ -308,27 +335,33 @@ export default function SimulatorDock({
             </div>
             <input
               type="range"
-              min={10}
-              max={150}
-              step={5}
+              min={rainMin ?? 10}
+              max={rainMax ?? 150}
+              step={rainStep ?? 5}
               value={rainfallMmHr}
               onChange={(e) => onRainfallChange(Number(e.target.value))}
               className="w-full cursor-pointer"
             />
             <div className={`mt-1.5 grid gap-1 ${forecast ? "grid-cols-5" : "grid-cols-4"}`}>
-              {RAIN_PRESETS.map((p) => (
-                <button
-                  key={p.mm}
-                  onClick={() => onRainfallChange(p.mm)}
-                  className={`rounded border py-1 text-[10px] font-medium transition ${
-                    rainfallMmHr === p.mm
-                      ? "border-[#38BDF8]/60 bg-[#38BDF8]/15 text-[#38BDF8]"
-                      : "border-[#263445] bg-[#0B1018] text-[#94A3B8] hover:text-[#E5E7EB]"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
+              {presets.map((p) => {
+                const active = rainfallMmHr === p.mm;
+                return (
+                  <button
+                    key={p.mm}
+                    onClick={() => onRainfallChange(p.mm)}
+                    className={`relative rounded border py-1 text-[10px] font-medium transition ${active ? "border-[#38BDF8]/60 text-[#38BDF8]" : "border-[#263445] bg-[#0B1018] text-[#94A3B8] hover:text-[#E5E7EB]"}`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="simulator-rain-pill"
+                        transition={PILL_SPRING}
+                        className="absolute inset-0 rounded bg-[#38BDF8]/15"
+                      />
+                    )}
+                    <span className="relative z-10">{p.label}</span>
+                  </button>
+                );
+              })}
               {forecast && (
                 <button
                   type="button"
@@ -346,7 +379,7 @@ export default function SimulatorDock({
             </div>
           </div>
 
-          {/* 2b. Live 72-Hr South Delhi Rainfall Outlook */}
+          {/* 2b. Live 72-Hr Catchment Rainfall Outlook */}
           {forecast && (
             <div className="rounded-md border border-[#263445] bg-[#0B1018] p-2.5 text-[10px]">
               <div className="flex items-center justify-between">
@@ -396,9 +429,9 @@ export default function SimulatorDock({
             <input
               type="range"
               min={0}
-              max={40}
-              step={5}
-              value={nbsPct}
+              max={maxNbsPct}
+              step={Math.max(1, Math.round(maxNbsPct / 8))}
+              value={Math.min(nbsPct, maxNbsPct)}
               onChange={(e) => onNbsPctChange(Number(e.target.value))}
               className="w-full cursor-pointer"
             />

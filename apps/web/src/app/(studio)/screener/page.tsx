@@ -174,7 +174,7 @@ function SiteScreenerPage() {
     const sites = parsed.valid;
     if (sites.length === 0) {
       setResult(null);
-      setError("No valid rows found. Use format: Site Name,lat,lng (e.g., Moolchand,28.5644,77.2342).");
+      setError("No valid rows found. Use format: Site Name,lat,lng.");
       return;
     }
     setLoading(true);

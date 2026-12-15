@@ -4,26 +4,46 @@ import type {
   DataSourceCitation,
   FlowPathsResponse,
   GenericFeatureCollection,
+  LocationInspectParams,
+  LocationInspectionResponse,
   MethodologyReport,
   OrganicZonesResponse,
   PortfolioScreenResponse,
   ScreenRequest,
+  Simulate2DRequest,
+  Simulate2DResponse,
   SimulationParams,
   StreetDepthResponse,
   TerrainPatchResponse,
   ValidationReport,
+  ZoneBriefRequest,
+  ZoneBriefResponse,
 } from "./types";
 import { getApiAuthHeaders, getApiWorkspaceId } from "./api-auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
 
+export class ApiError extends Error {
+  status: number;
+  detail: string | null;
+
+  constructor(message: string, status: number, detail: string | null = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `API request failed (${res.status})`);
+    const detail = typeof body.detail === "string" ? body.detail : null;
+    throw new ApiError(detail || `API request failed (${res.status})`, res.status, detail);
   }
   return res.json() as Promise<T>;
 }
+
 
 const zonesCache = new Map<string, { at: number; data: OrganicZonesResponse }>();
 type ZonesInflightRequest = {
@@ -235,3 +255,60 @@ export async function fetchBoundary(slug: string, signal?: AbortSignal): Promise
   const res = await fetch(`${API_BASE}/v1/catchments/${slug}/boundary`, { signal });
   return handleJson<GenericFeatureCollection>(res);
 }
+
+export async function fetchLocationInspection(
+  slug: string,
+  params: LocationInspectParams,
+  signal?: AbortSignal
+): Promise<LocationInspectionResponse> {
+  const query = new URLSearchParams({
+    lat: String(params.lat),
+    lng: String(params.lng),
+  });
+  if (params.rainfall_mm_hr !== undefined) query.set("rainfall_mm_hr", String(params.rainfall_mm_hr));
+  if (params.projection_years !== undefined) query.set("projection_years", String(params.projection_years));
+  if (params.nbs_pct !== undefined) query.set("nbs_pct", String(params.nbs_pct));
+  if (params.park_detention !== undefined) query.set("park_detention", params.park_detention ? "true" : "false");
+  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/inspect?${query.toString()}`, {
+    signal,
+    headers: await getApiAuthHeaders(),
+  });
+  return handleJson<LocationInspectionResponse>(res);
+}
+
+export async function simulateZone2D(
+  slug: string,
+  zoneId: string,
+  req: Simulate2DRequest,
+  signal?: AbortSignal
+): Promise<Simulate2DResponse> {
+  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/zones/${encodeURIComponent(zoneId)}/simulate-2d`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
+    body: JSON.stringify(req),
+    signal,
+  });
+  return handleJson<Simulate2DResponse>(res);
+}
+
+export async function fetchZoneBrief(
+  slug: string,
+  zoneId: string,
+  req: ZoneBriefRequest,
+  signal?: AbortSignal
+): Promise<ZoneBriefResponse> {
+  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/zones/${encodeURIComponent(zoneId)}/brief`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
+    body: JSON.stringify(req),
+    signal,
+  });
+  return handleJson<ZoneBriefResponse>(res);
+}
+
+
+/**
+ * Alias for fetchLocationInspection — matches the fetchInspectLocation name
+ * used by some components and the task spec.
+ */
+export const fetchInspectLocation = fetchLocationInspection;

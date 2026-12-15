@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -46,6 +46,7 @@ import CatchmentMap from "./CatchmentMap";
 import type { LandmarkTarget } from "./TopBar";
 import HydroTelemetryPane from "./HydroTelemetryPane";
 import BottomControlDeck, { type CatchmentForecastInfo } from "./BottomControlDeck";
+import KpiStrip from "./KpiStrip";
 import MethodologyModal from "./MethodologyModal";
 import MicroDrainEvidenceCard from "./MicroDrainEvidenceCard";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
@@ -55,6 +56,8 @@ import { useCatchment } from "@/lib/catchment-context";
 const StreetViewModal = dynamic(() => import("./StreetViewModal"), { ssr: false });
 const FlowSandbox3DModal = dynamic(() => import("./FlowSandbox3DModal"), { ssr: false });
 const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false });
+const SimulatorDock = dynamic(() => import("./SimulatorDock"), { ssr: false });
+const LocationInspectorDrawer = dynamic(() => import("./LocationInspectorDrawer"), { ssr: false });
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
@@ -63,6 +66,59 @@ function parseYear(raw: string | null): ProjectionYear {
   if (n === 2 || n === 5 || n === 10) return n;
   return 0;
 }
+
+type LayerSwatch = { node: React.ReactNode; note: string };
+
+const ZONE_RAMP_SWATCH: LayerSwatch = {
+  note: "Zone severity ramp: Emerald → Amber → Orange → Crimson",
+  node: (
+    <span
+      aria-hidden="true"
+      className="inline-block h-2 w-6 shrink-0 rounded-sm"
+      style={{ backgroundImage: "linear-gradient(90deg, #34D399 0%, #F59E0B 38%, #FB923C 68%, #F43F5E 100%)" }}
+    />
+  ),
+};
+
+const FLOW_SWATCH: LayerSwatch = {
+  note: "Downhill flow paths (cyan, directional)",
+  node: (
+    <svg aria-hidden="true" viewBox="0 0 22 8" className="h-2 w-5 shrink-0">
+      <line x1="1" y1="4" x2="15" y2="4" stroke="#22D3EE" strokeWidth="2" />
+      <polygon points="15,1 21,4 15,7" fill="#22D3EE" />
+    </svg>
+  ),
+};
+
+const DRAIN_DEFICIT_SWATCH: LayerSwatch = {
+  note: "Drain-deficit corridors (amber, dashed)",
+  node: (
+    <svg aria-hidden="true" viewBox="0 0 22 8" className="h-2 w-5 shrink-0">
+      <line x1="1" y1="4" x2="21" y2="4" stroke="#F59E0B" strokeWidth="2" strokeDasharray="4 3" />
+    </svg>
+  ),
+};
+
+const INCIDENT_PIN_SWATCH: LayerSwatch = {
+  note: "Incident records with photo evidence badge",
+  node: (
+    <span aria-hidden="true" className="relative inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full bg-[#F59E0B]">
+      <span className="absolute -right-0.5 -top-1 h-1.5 w-1.5 rounded-full border border-[#090D12] bg-[#5BB4F8]" />
+    </span>
+  ),
+};
+
+const SAR_SWATCH: LayerSwatch = {
+  note: "Observed SAR water gain (indigo, hatched)",
+  node: (
+    <span
+      aria-hidden="true"
+      className="inline-block h-2.5 w-5 shrink-0 rounded-sm border border-indigo-400/70"
+      style={{ backgroundImage: "repeating-linear-gradient(45deg, rgba(129,140,248,0.95) 0 2px, rgba(16,23,34,0.2) 2px 5px)" }}
+    />
+  ),
+};
+
 
 export default function CatchmentWorkspace() {
   const searchParams = useSearchParams();
@@ -92,6 +148,9 @@ export default function CatchmentWorkspace() {
   const [showIncidents, setShowIncidents] = useState<boolean>(false);
   const [showUnderpasses, setShowUnderpasses] = useState<boolean>(false);
   const [showMicroDrains, setShowMicroDrains] = useState<boolean>(false);
+  const [inspectTarget, setInspectTarget] = useState<{ lat: number; lng: number } | null>(null);
+  const [sarMaskAvailable, setSarMaskAvailable] = useState<boolean>(false);
+  const [showSarMask, setShowSarMask] = useState<boolean>(false);
 
   const [boundary, setBoundary] = useState<GenericFeatureCollection | null>(null);
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
@@ -165,6 +224,11 @@ export default function CatchmentWorkspace() {
     );
   }, [activeCatchment, query]);
 
+  const handleSarAvailability = useCallback((available: boolean) => {
+    setSarMaskAvailable((prev) => (prev === available ? prev : available));
+    if (!available) setShowSarMask(false);
+  }, []);
+
   useEffect(() => {
     if (!isPlaying) return;
     const id = window.setInterval(() => {
@@ -184,7 +248,8 @@ export default function CatchmentWorkspace() {
       if (e.key === "Escape") {
         setJumpOpen(false);
         setLayersOpen(false);
-        if (sandboxOpen) setSandboxOpen(false);
+        if (inspectTarget) setInspectTarget(null);
+        else if (sandboxOpen) setSandboxOpen(false);
         else if (methodologyOpen) setMethodologyOpen(false);
         else if (streetViewOpen) setStreetViewOpen(false);
         else if (briefOpen) setBriefOpen(false);
@@ -204,7 +269,7 @@ export default function CatchmentWorkspace() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [sandboxOpen, methodologyOpen, streetViewOpen, briefOpen, selectedZoneId]);
+  }, [sandboxOpen, methodologyOpen, streetViewOpen, briefOpen, selectedZoneId, inspectTarget]);
 
   useEffect(() => {
     if (!SLUG) return;
@@ -353,11 +418,23 @@ export default function CatchmentWorkspace() {
 
   const supportingLayers = [
     {
+      key: "flow-paths",
+      label: "Downhill Flow Paths",
+      active: showFlow,
+      onClick: () => setShowFlow((v) => !v),
+      swatch: FLOW_SWATCH.node,
+      count: flowPaths.length,
+      failed: layerErrors.includes("flow paths"),
+      available: true,
+    },
+    {
       key: "drains",
       label: "Trunk Drains (OSM)",
       active: showDrains,
       onClick: () => setShowDrains((v) => !v),
-      dot: "bg-[#5BB4F8]",
+      swatch: (
+        <span aria-hidden="true" className="inline-block h-1.5 w-5 shrink-0 rounded-sm bg-[#38BDF8] shadow-[0_0_6px_rgba(56,189,248,0.65)]" />
+      ),
       count: drains?.features.length,
       failed: layerErrors.includes("drains"),
       available: true,
@@ -367,7 +444,13 @@ export default function CatchmentWorkspace() {
       label: "Street Inlet Candidates",
       active: showMicroDrains,
       onClick: () => setShowMicroDrains((v) => !v),
-      dot: "bg-[#34D399]",
+      swatch: (
+        <span aria-hidden="true" className="inline-flex w-5 shrink-0 items-center gap-0.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#F43F5E]" />
+        </span>
+      ),
       count: microDrains?.features.length,
       failed: layerErrors.includes("micro-drains"),
       available: true,
@@ -377,7 +460,9 @@ export default function CatchmentWorkspace() {
       label: "Mapped Public Parks",
       active: showParks,
       onClick: () => setShowParks((v) => !v),
-      dot: "bg-emerald-500",
+      swatch: (
+        <span aria-hidden="true" className="inline-block h-2.5 w-4 shrink-0 rounded-sm border border-[#34D399]/70 bg-emerald-500/25" />
+      ),
       count: parks?.features.length,
       failed: layerErrors.includes("parks"),
       available: true,
@@ -387,7 +472,7 @@ export default function CatchmentWorkspace() {
       label: "Historical Incident Records",
       active: showIncidents,
       onClick: () => setShowIncidents((v) => !v),
-      dot: "bg-[#F59E0B]",
+      swatch: INCIDENT_PIN_SWATCH.node,
       count: incidents?.features.length,
       failed: layerErrors.includes("incidents"),
       available: Boolean(workspaceId),
@@ -397,10 +482,22 @@ export default function CatchmentWorkspace() {
       label: "Road Underpass Dips",
       active: showUnderpasses,
       onClick: () => setShowUnderpasses((v) => !v),
-      dot: "bg-rose-400",
+      swatch: (
+        <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#FB7185] bg-[#FB7185]/25" />
+      ),
       count: underpasses?.features.length,
       failed: layerErrors.includes("underpasses"),
       available: true,
+    },
+    {
+      key: "sar-mask",
+      label: "Observed SAR Water Gain (Jul 2023)",
+      active: showSarMask && sarMaskAvailable,
+      onClick: () => setShowSarMask((v) => !v),
+      swatch: SAR_SWATCH.node,
+      count: sarMaskAvailable ? 1 : undefined,
+      failed: false,
+      available: sarMaskAvailable,
     },
   ];
 
@@ -626,30 +723,65 @@ export default function CatchmentWorkspace() {
                 />
               </div>
               <div className="space-y-1 border-t border-[#223042] pt-2">
-                {supportingLayers.map((item) => (
+                <div className="mb-1 flex items-center justify-between gap-2 rounded bg-[#0B1017] px-2 py-1">
+                  <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
+                    {ZONE_RAMP_SWATCH.node}
+                    <span className="truncate">Zone severity (Low → Critical)</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[9px] text-slate-500">screening ramp</span>
+                </div>
+                <div className="mb-1 flex items-center justify-between gap-2 rounded bg-[#0B1017] px-2 py-1">
+                  <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
+                    {DRAIN_DEFICIT_SWATCH.node}
+                    <span className="truncate">Drain-deficit corridors (&gt;150 m trunk gap)</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[9px] text-slate-500">driver cue</span>
+                </div>
+                {supportingLayers.map((item) => {
+                  const statusText =
+                    item.count !== undefined
+                      ? `${item.count} feature${item.count === 1 ? "" : "s"}`
+                      : item.failed
+                      ? "load failed"
+                      : item.available
+                      ? "loading…"
+                      : item.key === "sar-mask"
+                      ? "mask unavailable"
+                      : "sign in required";
+                  const titleHint = item.failed
+                    ? "Layer data failed to load"
+                    : !item.available && item.key === "sar-mask"
+                    ? "Observed SAR water-extent mask is not published for this catchment"
+                    : !item.available
+                    ? "Sign in to load workspace incident reports"
+                    : undefined;
+                  return (
                   <button
                     key={item.key}
                     type="button"
                     onClick={item.onClick}
                     aria-pressed={item.active}
                     disabled={!item.available || item.count === undefined}
-                    title={item.failed ? "Layer data failed to load" : !item.available ? "Sign in to load workspace incident reports" : undefined}
+                    title={titleHint}
                     className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11px] hover:bg-[#172233] disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     <span className="min-w-0">
                       <span className="flex items-center gap-2 text-slate-200">
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${item.active ? item.dot : "bg-slate-600"}`} />
+                        <span className={`flex w-5 shrink-0 items-center justify-center transition ${item.active ? "opacity-100" : "opacity-45"}`}>
+                          {item.swatch}
+                        </span>
                         {item.label}
                       </span>
-                      <span className={`ml-4 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-500"}`}>
-                        {item.count !== undefined ? `${item.count} features` : item.failed ? "load failed" : item.available ? "loading…" : "sign in required"}
+                      <span className={`ml-7 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-500"}`}>
+                        {statusText}
                       </span>
                     </span>
                     <span className={`font-mono text-[10px] ${item.active ? "text-[#5BB4F8]" : "text-slate-500"}`}>
                       {item.available && item.count !== undefined ? item.active ? "ON" : "OFF" : "—"}
                     </span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -688,6 +820,8 @@ export default function CatchmentWorkspace() {
             selectedZone={selectedZone}
             rightPanelOpen={false}
             flyTarget={flyTarget}
+            inspectPoint={inspectTarget ? { lng: inspectTarget.lng, lat: inspectTarget.lat } : null}
+            onInspectLocation={(lng, lat) => setInspectTarget({ lat, lng })}
             onSelectZone={(z) => {
               setFlyTarget(null);
               setSelectedMicroDrain(null);
@@ -726,6 +860,52 @@ export default function CatchmentWorkspace() {
           {selectedMicroDrain && (
             <MicroDrainEvidenceCard drain={selectedMicroDrain} onClose={() => setSelectedMicroDrain(null)} />
           )}
+
+          <KpiStrip
+            summary={summary}
+            loading={loading}
+            rainfallMmHr={rainfallMmHr}
+            catchmentSlug={SLUG}
+          />
+        </div>
+
+        <div className="pointer-events-none relative z-20 md:hidden">
+          <div className="pointer-events-auto">
+            <SimulatorDock
+              rainfallMmHr={rainfallMmHr}
+              onRainfallChange={setRainfallMmHr}
+              projectionYears={projectionYears}
+              onProjectionChange={setProjectionYears}
+              nbsPct={nbsPct}
+              onNbsPctChange={setNbsPct}
+              parkDetention={parkDetention}
+              onToggleParkDetention={() => setParkDetention((v) => !v)}
+              zoneOnlyFix={zoneOnlyFix}
+              selectedZoneId={selectedZoneId}
+              workspaceId={workspaceId ?? "default"}
+              onApplySavedScenario={(s) => {
+                setRainfallMmHr(s.rainfall_mm_hr);
+                setProjectionYears(s.projection_years);
+                setNbsPct(s.nbs_impervious_reduction_pct);
+                setParkDetention(s.park_detention_enabled);
+              }}
+              onReset={() => {
+                setRainfallMmHr(activeCatchment?.default_rainfall_mm_hr ?? 60);
+                setProjectionYears(0);
+                setNbsPct(0);
+                setParkDetention(false);
+                setZoneOnlyFix(false);
+                setStormMinute(0);
+              }}
+              onOpenMethodology={() => setMethodologyOpen(true)}
+              loading={loading}
+              rainfallPresets={activeCatchment?.rainfall_presets_mm_hr}
+              rainMin={activeCatchment?.hydrology?.rainfall_min_mm_hr}
+              rainMax={activeCatchment?.hydrology?.rainfall_max_mm_hr}
+              rainStep={activeCatchment?.hydrology?.rainfall_step_mm_hr}
+              maxNbsPct={activeCatchment?.ui?.max_nbs_pct ?? 40}
+            />
+          </div>
         </div>
 
         <div className="overflow-visible lg:col-span-5 lg:min-h-0 lg:overflow-hidden">
@@ -826,6 +1006,19 @@ export default function CatchmentWorkspace() {
       )}
       {methodologyOpen && (
         <MethodologyModal methodology={methodology} validation={validation} onClose={() => setMethodologyOpen(false)} />
+      )}
+
+      {inspectTarget && (
+        <LocationInspectorDrawer
+          catchmentSlug={SLUG}
+          target={inspectTarget}
+          rainfallMmHr={rainfallMmHr}
+          projectionYears={projectionYears}
+          nbsPct={nbsPct}
+          parkDetention={parkDetention}
+          onClose={() => setInspectTarget(null)}
+          onSarAvailability={handleSarAvailability}
+        />
       )}
 
       {copiedLink && (

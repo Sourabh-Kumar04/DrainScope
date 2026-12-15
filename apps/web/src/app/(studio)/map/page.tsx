@@ -6,7 +6,7 @@ export default function WorkspaceMapPage() {
     <Suspense
       fallback={
         <div className="flex h-screen w-full items-center justify-center bg-[#080B10] font-mono text-xs text-slate-400">
-          Loading Barapullah Map Studio…
+          Loading Map Studio…
         </div>
       }
     >

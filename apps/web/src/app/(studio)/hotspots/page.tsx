@@ -175,7 +175,7 @@ function HotspotsRegisterPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#223042] pb-6">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">
-            Barapullah Register · 716 Cells
+            {`${activeCatchment?.display_name ?? slug} Register`}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Waterlogging Hotspots</h1>
           <p className="mt-1 text-xs text-slate-400">

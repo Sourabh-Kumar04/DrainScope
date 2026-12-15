@@ -33,6 +33,12 @@ class CatchmentMeta(BaseModel):
     default_rainfall_mm_hr: int = 60
     rainfall_presets_mm_hr: list[int] = Field(default_factory=lambda: [25, 60, 100, 140])
     landmarks: list[CatchmentLandmark] = Field(default_factory=list)
+    wsi_weights: dict[str, float] = Field(default_factory=dict)
+    ips_weights: dict[str, float] = Field(default_factory=dict)
+    risk_tier_thresholds: dict[str, float] = Field(default_factory=dict)
+    hydrology: dict[str, Any] = Field(default_factory=dict)
+    sandbox: dict[str, Any] = Field(default_factory=dict)
+    ui: dict[str, Any] = Field(default_factory=dict)
 
 
 class HexFeature(BaseModel):
@@ -51,6 +57,8 @@ class HexFeature(BaseModel):
     nearest_park_m: float = Field(ge=0.0)
     wsi_delta: float = 0.0
     ips_delta: float = 0.0
+    lng: float | None = None
+    lat: float | None = None
 
 
 class CatchmentSummary(BaseModel):
@@ -264,7 +272,61 @@ class TerrainPatchResponse(BaseModel):
     est_ponding_cm: int
     nearest_drain_name: str
     dem_source: str
+    soil_source: str = ""
+    soil_group: str = ""
+    ksat_mm_hr: list[float] = Field(default_factory=list)
+    manning_n: list[float] = Field(default_factory=list)
+    drain_capacity_mm_hr: float = 45.0
+    bioswale_depth_m: float = 0.45
+    bioswale_ksat_mm_hr: float = 150.0
+    pump_rate_lps: float = 450.0
+    storm_duration_sec: float = 3600.0
 
+
+
+class Simulate2DRequest(BaseModel):
+    rainfall_mm_hr: float = Field(default=60.0, ge=0.0, le=300.0)
+    hyetograph_mm_hr: list[float] | None = Field(default=None, max_length=120)
+    duration_sec: float = Field(default=3600.0, ge=60.0, le=21600.0)
+    antecedent_moisture: float = Field(default=0.35, ge=0.0, le=1.0)
+    drain_clog_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+    pump_rate_lps: float | None = Field(default=None, ge=0.0, le=5000.0)
+    bioswale_cells: list[int] = Field(default_factory=list, max_length=1024)
+    pump_cells: list[int] = Field(default_factory=list, max_length=256)
+    boundary_mode: Literal["open", "closed"] = "open"
+    grid_size: int = Field(default=48, ge=24, le=64)
+    snapshot_interval_sec: float | None = Field(default=900.0, ge=60.0, le=3600.0)
+
+
+class Hydro2DSnapshot(BaseModel):
+    t_sec: float
+    rainfall_mm_hr: float
+    peak_depth_cm: float
+    ponded_kl: float
+    infiltrated_kl: float
+    drained_kl: float
+
+
+class Simulate2DResponse(BaseModel):
+    catchment_slug: str
+    zone_id: str
+    grid_size: int
+    cell_size_m: float
+    dem_source: str
+    soil_source: str
+    peak_depth_cm: float
+    mean_depth_cm: float
+    rainfall_input_kl: float
+    infiltrated_kl: float
+    drained_kl: float
+    pumped_kl: float
+    outflow_kl: float
+    ponded_kl: float
+    mass_balance_error_pct: float
+    steps_executed: int
+    final_depth_cm: list[float]
+    max_depth_cm: list[float]
+    snapshots: list[Hydro2DSnapshot]
 
 class StreetDepthRequest(BaseModel):
     image_id: str = Field(min_length=3, max_length=64)
@@ -330,7 +392,19 @@ class ZoneBriefResponse(BaseModel):
     web_research_sources: list[BriefCitation] = Field(default_factory=list)
     citations: list[BriefCitation]
     provenance_disclaimer: str
-    synthesis_mode: Literal["deterministic_grounded", "gemini_grounded"]
+    synthesis_mode: Literal[
+        "gemini_grounded",
+        "nvidia_serpapi_grounded",
+        "nvidia_grounded",
+        "cached",
+    ]
+    synthesis_provider: Literal[
+        "gemini_grounded",
+        "nvidia_serpapi_grounded",
+        "nvidia_grounded",
+        "cached",
+    ] | None = None
+    web_research_cached: bool = False
 
 
 class SavedScenarioCreate(BaseModel):
@@ -514,7 +588,67 @@ class FieldIncidentReviewRequest(BaseModel):
 class BasinRegistryEntry(BaseModel):
     slug: str
     name: str
+    city: str = ""
     area_km2: float
-    status: Literal["active_pilot", "schema_ready"]
-    dem_source: str
+    status: Literal["active_pilot", "schema_ready", "active"] = "active_pilot"
+    dem_source: str = ""
     notes: str
+
+
+class InspectedIncidentRecord(BaseModel):
+    name: str
+    source: str
+    distance_m: float
+    observed_at_utc: str | None = None
+    observed_depth_cm: int | None = None
+    image_url: str | None = None
+    image_credit: str | None = None
+    sar_flood_mask_overlap: bool = False
+
+
+class InspectedAuthority(BaseModel):
+    name: str
+    badge: Literal["Verified Registry", "Inferred from OSM Class"]
+    basis: str
+
+
+class InspectedProjection(BaseModel):
+    projection_years: ProjectionYear
+    risk_tier: RiskTier
+    est_ponding_cm: int
+    high_risk_area_change_pct: float | None = None
+
+
+class InspectedSolution(BaseModel):
+    kind: Literal["engineering", "nbs", "maintenance"]
+    title: str
+    detail: str
+    rationale: str
+
+
+class LocationInspectionResponse(BaseModel):
+    catchment_slug: str
+    lat: float
+    lng: float
+    in_catchment: bool
+    boundary_note: str
+    matched_zone_id: str | None = None
+    matched_hotspot_id: str | None = None
+    h3_id: str | None = None
+    elevation_m: float | None = None
+    slope_pct: float | None = None
+    impervious_pct: float | None = None
+    soil_group: str | None = None
+    ksat_mm_hr: float | None = None
+    risk_tier: RiskTier | None = None
+    est_ponding_cm: int | None = None
+    rain_to_flood_mm: float | None = None
+    screening_score_100: int | None = None
+    diagnosis_headline: str | None = None
+    drivers: list[dict[str, Any]] = Field(default_factory=list)
+    projections: list[InspectedProjection] = Field(default_factory=list)
+    nearby_incidents: list[InspectedIncidentRecord] = Field(default_factory=list)
+    sar_mask_available: bool = False
+    responsible_authority: InspectedAuthority | None = None
+    recommended_solutions: list[InspectedSolution] = Field(default_factory=list)
+    assessment_note: str

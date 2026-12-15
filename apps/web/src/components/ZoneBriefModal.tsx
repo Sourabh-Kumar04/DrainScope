@@ -2,56 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, FileText, Loader2, Printer, X } from "lucide-react";
-import type { ProjectionYear, ZoneProperties } from "@/lib/types";
+import type { BriefSynthesisProvider, ProjectionYear, ZoneBriefResponse, ZoneProperties } from "@/lib/types";
+import { fetchZoneBrief } from "@/lib/api";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 import { useCatchment } from "@/lib/catchment-context";
 
-interface ZoneBriefData {
-  catchment_slug: string;
-  zone_id: string;
-  hotspot_id: string | null;
-  risk_tier: string;
-  headline: string;
-  executive_summary: string;
-  scenario_label: string;
-  est_ponding_cm: number;
-  runoff_volume_kl: number;
-  rain_to_flood_mm: number;
-  impervious_pct: number;
-  nearest_drain_name: string;
-  nearest_drain_m: number;
-  park_name: string;
-  park_capacity_kl: number;
-  field_checklist: string[];
-  nearby_incidents: { name: string; source: string; distance_m: number }[];
-  historical_summary: string;
-  cause_assessment: string[];
-  documented_temporary_fixes: string;
-  responsible_authority: string;
-  prevention_actions: string[];
-  high_risk_area_ha: number | null;
-  baseline_high_risk_area_ha: number | null;
-  high_risk_area_change_pct: number | null;
-  gemini_web_research_text?: string | null;
-  gemini_search_suggestions_html?: string | null;
-  web_research_sources: {
-    supports: string;
-    source_name: string;
-    url?: string | null;
-  }[];
-  citations: {
-    supports: string;
-    source_name: string;
-    url?: string | null;
-    note?: string;
-    source_file?: string | null;
-    source_sha256?: string | null;
-    product_year?: number | null;
-    retrieved_at_utc?: string | null;
-    source_timestamp_utc?: string | null;
-  }[];
-  provenance_disclaimer: string;
-  synthesis_mode: string;
+const PROVIDER_LABELS: Record<BriefSynthesisProvider, string> = {
+  gemini_grounded: "Gemini grounded",
+  nvidia_serpapi_grounded: "NVIDIA NIM + SerpAPI",
+  nvidia_grounded: "NVIDIA NIM",
+  cached: "Cached research",
+};
+
+const BRIEF_UNAVAILABLE_MESSAGE = "Brief is not available due to server-side error";
+
+type ZoneBriefData = ZoneBriefResponse;
+
+function briefProvider(brief: ZoneBriefData): BriefSynthesisProvider {
+  return brief.synthesis_provider ?? brief.synthesis_mode ?? "gemini_grounded";
 }
 
 interface ZoneBriefModalProps {
@@ -134,21 +102,24 @@ export default function ZoneBriefModal({
     setError(null);
     void (async () => {
       try {
-        const response = await fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(activeSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
-          signal: controller.signal,
-          body: JSON.stringify({
+        const data = await fetchZoneBrief(
+          activeSlug,
+          zone.zone_id,
+          {
             rainfall_mm_hr: rainfallMmHr,
             projection_years: projectionYears,
             nbs_impervious_reduction_pct: nbsPct,
             park_detention_enabled: parkDetention,
-          }),
-        });
-        if (!response.ok) throw new Error(`Brief endpoint returned HTTP ${response.status}`);
-        setBrief(await response.json());
+          },
+          controller.signal,
+        );
+        if (!controller.signal.aborted) setBrief(data);
       } catch (err) {
-        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Brief request failed.");
+        if (!controller.signal.aborted) {
+          // The provider chain fails loud: surface the API sentence verbatim and never
+          // substitute deterministic fallback prose.
+          setError(err instanceof Error ? err.message : BRIEF_UNAVAILABLE_MESSAGE);
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -255,9 +226,24 @@ export default function ZoneBriefModal({
                   {brief.headline} · Scenario: {brief.scenario_label}
                 </p>
               </div>
-              <span className="rounded border border-[#263445] bg-[#151D29] px-2.5 py-1 font-mono text-[10px] text-[#94A3B8] print:border-slate-400 print:bg-slate-100 print:text-slate-800">
-                {brief.synthesis_mode.toUpperCase()}
-              </span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="rounded border border-[#263445] bg-[#151D29] px-2.5 py-1 font-mono text-[10px] text-[#94A3B8] print:border-slate-400 print:bg-slate-100 print:text-slate-800">
+                  {brief.synthesis_mode.toUpperCase()}
+                </span>
+                {(() => {
+                  const provider = briefProvider(brief);
+                  return (
+                    <>
+                      <span className="rounded px-1.5 py-0.5 text-[10px] font-medium bg-cyan-900/60 text-cyan-300">
+                        {PROVIDER_LABELS[provider] ?? provider}
+                      </span>
+                      {brief.web_research_cached === true && (
+                        <span className="rounded px-1 py-0.5 text-[9px] bg-slate-700 text-slate-400">Cached</span>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </div>
 
             <p className="text-xs leading-relaxed text-[#CBD5E1] print:text-slate-800">

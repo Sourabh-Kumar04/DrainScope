@@ -16,6 +16,7 @@ import {
   Waves,
 } from "lucide-react";
 import type { BasemapMode, DisplayMode, MetricMode, ZoneProperties } from "@/lib/types";
+import { useCatchment } from "@/lib/catchment-context";
 
 export interface LandmarkTarget {
   label: string;
@@ -25,13 +26,6 @@ export interface LandmarkTarget {
   zoom: number;
 }
 
-const BARAPULLAH_LANDMARKS: LandmarkTarget[] = [
-  { label: "Moolchand Underpass", subtitle: "Ring Rd · Chronic dip", lng: 77.2342, lat: 28.5642, zoom: 15.6 },
-  { label: "Chirag Delhi Crossing", subtitle: "Outer Ring Rd · Nallah", lng: 77.2286, lat: 28.5396, zoom: 15.4 },
-  { label: "Lajpat Nagar Central", subtitle: "Dense concrete cover", lng: 77.2432, lat: 28.5677, zoom: 15.2 },
-  { label: "Defence Colony", subtitle: "Barapullah trunk drain", lng: 77.2324, lat: 28.5733, zoom: 15.2 },
-  { label: "Andrews Ganj", subtitle: "South Ex · Ring Rd", lng: 77.2266, lat: 28.5625, zoom: 15.3 },
-];
 
 interface TopBarProps {
   metric: MetricMode;
@@ -152,12 +146,14 @@ export default function TopBar({
       .slice(0, 5);
   }, [topZones, q]);
 
+  const { activeCatchment, slug } = useCatchment();
+  const catchmentLandmarks = useMemo<LandmarkTarget[]>(() => activeCatchment?.landmarks ?? [], [activeCatchment]);
   const filteredLandmarks = useMemo(() => {
-    if (!q) return BARAPULLAH_LANDMARKS;
-    return BARAPULLAH_LANDMARKS.filter(
+    if (!q) return catchmentLandmarks;
+    return catchmentLandmarks.filter(
       (l) => l.label.toLowerCase().includes(q) || l.subtitle.toLowerCase().includes(q)
     );
-  }, [q]);
+  }, [q, catchmentLandmarks]);
 
   return (
     <header className="absolute inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-white/[0.08] bg-[#06090F]/82 px-4 backdrop-blur-xl">
@@ -167,10 +163,10 @@ export default function TopBar({
           <span className="text-xs font-semibold tracking-[0.12em] text-[#E5E7EB]">DRAINSCOPE</span>
           <span className="text-[#263445]">/</span>
           <span className="hidden truncate text-xs font-medium text-[#94A3B8] xl:inline">
-            South Delhi · Barapullah
+            {activeCatchment?.display_name ?? slug}
           </span>
           <span className="truncate text-xs font-medium text-[#94A3B8] xl:hidden">
-            Barapullah
+            {activeCatchment?.display_name ?? slug}
           </span>
         </div>
 

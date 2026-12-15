@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
-import { fetchTerrainPatch } from "@/lib/api";
+import { BarChart3, Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
+import { fetchTerrainPatch, simulateZone2D } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
-import type { TerrainPatchResponse, ZoneProperties } from "@/lib/types";
+import type { Hydro2DSnapshot, TerrainPatchResponse, ZoneProperties } from "@/lib/types";
 
 interface FlowSandbox3DModalProps {
   catchmentSlug?: string;
@@ -195,11 +195,41 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
   const liveRef = useRef({ isPlaying, rainfallMmHr, drainClogPct, toolMode, surfaceMode });
   liveRef.current = { isPlaying, rainfallMmHr, drainClogPct, toolMode, surfaceMode };
 
+  // Per-cell physics grids from terrain patch
+  const ksatGridRef = useRef<Float32Array | null>(null);
+  const manningGridRef = useRef<Float32Array | null>(null);
+
+  // Bioswale/pump cell sets exposed for backend solver
+  const bioswaleSetRef = useRef<Set<number>>(new Set());
+  const pumpSetRef = useRef<Set<number>>(new Set());
+
+  // Backend solver (simulate-2d) state
+  const [backendSnapshots, setBackendSnapshots] = useState<Hydro2DSnapshot[]>([]);
+  const [backendSolverLoading, setBackendSolverLoading] = useState(false);
+  const [backendSolverError, setBackendSolverError] = useState<string | null>(null);
+  const [snapshotIdx, setSnapshotIdx] = useState(0);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     const controller = new AbortController();
     setWebglUnavailable(false);
     fetchTerrainPatch(activeSlug, zone.zone_id, controller.signal)
-      .then((d) => { setPatch(d); setError(null); })
+      .then((d) => {
+        setPatch(d);
+        setError(null);
+        // Populate per-cell physics grids if the backend provides them
+        const totalCells = d.grid_size * d.grid_size;
+        if (d.ksat_mm_hr && d.ksat_mm_hr.length === totalCells) {
+          ksatGridRef.current = new Float32Array(d.ksat_mm_hr);
+        } else {
+          ksatGridRef.current = null;
+        }
+        if (d.manning_n && d.manning_n.length === totalCells) {
+          manningGridRef.current = new Float32Array(d.manning_n);
+        } else {
+          manningGridRef.current = null;
+        }
+      })
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); });
     return () => controller.abort();
   }, [activeSlug, zone.zone_id]);
@@ -418,6 +448,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
           if (rr >= 1 && rr < N - 1 && cc >= 1 && cc < N - 1 && dr * dr + dc * dc <= 5) {
             const idx = rr * N + cc;
             isBioswale[idx] = 1;
+            bioswaleSetRef.current.add(idx);
             bedZ[idx] = Math.max(0, bedZ[idx] - 0.45);
             imp[idx] = 0.05;
           }
@@ -428,7 +459,10 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
       } else {
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           const rr = r + dr, cc = c + dc;
-          if (rr >= 0 && rr < N && cc >= 0 && cc < N) isPump[rr * N + cc] = 1;
+          if (rr >= 0 && rr < N && cc >= 0 && cc < N) {
+            isPump[rr * N + cc] = 1;
+            pumpSetRef.current.add(rr * N + cc);
+          }
         }
         const placementId = r * N + c;
         if (!pumpPlacementIds.has(placementId) && pumpCount < totalCells) {
@@ -471,11 +505,15 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
     // Mass-Conserving Diffusive Manning Overland Flow Solver (SI units)
     let frameId = 0, frameCounter = 0;
     const DT_SEC = 4.0;
-    const STORM_DURATION_SEC = 3600.0;
+    const STORM_DURATION_SEC = sbCfg?.storm_duration_sec ?? 3600.0;
     const K_SAT_PERVIOUS_M_S = (sbCfg?.k_sat_pervious_mm_hr ?? 12.0) / 3_600_000.0;
     const K_BIOSWALE_M_S = (sbCfg?.k_bioswale_mm_hr ?? 150.0) / 3_600_000.0;
-    const PUMP_M3_S_PER_CELL = ((sbCfg?.pump_rate_lps ?? 450.0) / 1000.0) / 9.0;
+    const PUMP_M3_S_PER_CELL = ((sbCfg?.pump_rate_lps ?? 450.0) / 1000.0) / (sbCfg?.pump_footprint_cells ?? 9.0);
     let liveMaxM = 0, floodedCells = 0, pondedM3 = 0;
+
+    // Capture refs for per-cell physics grids at solver initialisation
+    const ksatGrid = ksatGridRef.current;
+    const manningGrid = manningGridRef.current;
 
     const calcFluxDepth = (etaA: number, etaB: number, zA: number, zB: number, nManning: number): number => {
       const dh = etaA - etaB;
@@ -499,7 +537,9 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
           rainInM3 += rainStepM * cellAreaM2;
         }
         if (water[i] <= 0) continue;
-        let sinkM = (1.0 - imp[i]) * K_SAT_PERVIOUS_M_S * DT_SEC;
+        // Per-cell ksat from patch if available, otherwise use global uniform constant
+        const ksatMS = ksatGrid ? ksatGrid[i] / 3_600_000.0 : K_SAT_PERVIOUS_M_S;
+        let sinkM = (1.0 - imp[i]) * ksatMS * DT_SEC;
         if (isBioswale[i]) sinkM += K_BIOSWALE_M_S * DT_SEC;
         if (isDrain[i] && drainEff > 0) sinkM += (0.045 * drainEff * Math.sqrt(water[i]) * DT_SEC) / dx;
         if (isPump[i]) sinkM += (PUMP_M3_S_PER_CELL / cellAreaM2) * DT_SEC;
@@ -514,7 +554,8 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
           const w = water[i];
           if (w <= 1e-5) { qL[i] = qR[i] = qT[i] = qB[i] = 0; continue; }
           const eta = bedZ[i] + w;
-          const nRough = 0.055 - 0.037 * imp[i];
+          // Per-cell Manning roughness from patch if available, otherwise derived from impervious fraction
+          const nRough = manningGrid ? manningGrid[i] : (0.055 - 0.037 * imp[i]);
           const fl = c > 0 ? calcFluxDepth(eta, bedZ[i - 1] + water[i - 1], bedZ[i], bedZ[i - 1], nRough) : 0;
           const fr = c < N - 1 ? calcFluxDepth(eta, bedZ[i + 1] + water[i + 1], bedZ[i], bedZ[i + 1], nRough) : 0;
           const ft = r > 0 ? calcFluxDepth(eta, bedZ[i - N] + water[i - N], bedZ[i], bedZ[i - N], nRough) : 0;
@@ -535,7 +576,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
           const inflow = (c > 0 ? qR[i - 1] : 0) + (c < N - 1 ? qL[i + 1] : 0) + (r > 0 ? qB[i - N] : 0) + (r < N - 1 ? qT[i + N] : 0);
           water[i] = Math.max(0, water[i] + inflow - (qL[i] + qR[i] + qT[i] + qB[i]));
           if ((r === 0 || r === N - 1 || c === 0 || c === N - 1) && water[i] > 0.004) {
-            const nRough = 0.055 - 0.037 * imp[i];
+            const nRough = manningGrid ? manningGrid[i] : (0.055 - 0.037 * imp[i]);
             const vEdge = Math.min((1.0 / nRough) * Math.pow(water[i], 2.0 / 3.0) * Math.sqrt(0.005), (0.2 * dx) / DT_SEC);
             const lost = Math.min(water[i], (vEdge * water[i] * DT_SEC) / dx);
             water[i] -= lost;
@@ -672,6 +713,26 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
       });
     return () => { cancelled = true; };
   }, [patch, surfaceMode, resetNonce]);
+
+  // Debounce re-run of backend solver when drain blockage changes (only if solver was already run)
+  useEffect(() => {
+    if (backendSnapshots.length === 0) return;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      if (!patch) return;
+      setBackendSolverLoading(true);
+      simulateZone2D(activeSlug, zone.zone_id, {
+        rainfall_mm_hr: rainfallMmHr, duration_sec: 3600, grid_size: patch.grid_size,
+        boundary_mode: "open", drain_clog_pct: drainClogPct, antecedent_moisture: 0,
+        bioswale_cells: Array.from(bioswaleSetRef.current),
+        pump_cells: Array.from(pumpSetRef.current), snapshot_interval_sec: 900,
+      })
+        .then((res) => { setBackendSnapshots(res.snapshots ?? []); setSnapshotIdx(0); })
+        .catch((err: Error) => setBackendSolverError(err.message))
+        .finally(() => setBackendSolverLoading(false));
+    }, 500);
+    return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); };
+  }, [drainClogPct]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-md">
@@ -820,6 +881,79 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                 <input disabled={webglUnavailable} type="range" min={0} max={100} step={10} value={drainClogPct} onChange={(e) => setDrainClogPct(Number(e.target.value))} className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
                 <p className="mt-1 text-[10px] text-slate-500">Cyan: drains · Green: swales · Rose: dips</p>
               </div>
+            </div>
+
+            {/* ── Backend 2D Solver Panel ── */}
+            <div className="mt-3 rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-3 text-[10px]">
+              <p className="mb-2 flex items-center gap-1.5 font-bold uppercase tracking-wider text-cyan-300">
+                <BarChart3 className="h-3 w-3" />Backend Solver
+              </p>
+              <button
+                onClick={() => {
+                  if (!patch) return;
+                  setBackendSolverLoading(true);
+                  setBackendSolverError(null);
+                  simulateZone2D(activeSlug, zone.zone_id, {
+                    rainfall_mm_hr: rainfallMmHr,
+                    duration_sec: 3600,
+                    antecedent_moisture: 0,
+                    grid_size: patch.grid_size,
+                    boundary_mode: "open",
+                    drain_clog_pct: drainClogPct,
+                    bioswale_cells: Array.from(bioswaleSetRef.current),
+                    pump_cells: Array.from(pumpSetRef.current),
+                    snapshot_interval_sec: 900,
+                  })
+                    .then((res) => {
+                      setBackendSnapshots(res.snapshots ?? []);
+                      setSnapshotIdx(0);
+                    })
+                    .catch((err: Error) => setBackendSolverError(err.message))
+                    .finally(() => setBackendSolverLoading(false));
+                }}
+                disabled={backendSolverLoading || !patch}
+                className="mb-2 w-full rounded-lg bg-cyan-600/20 py-1.5 text-[11px] font-semibold text-cyan-200 ring-1 ring-cyan-500/40 hover:bg-cyan-600/30 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {backendSolverLoading ? "Running…" : "Run Backend Solver"}
+              </button>
+              {backendSolverError && (
+                <p className="mb-2 text-rose-400">{backendSolverError}</p>
+              )}
+              {backendSnapshots.length > 0 && (
+                <>
+                  <div className="mb-1.5 flex items-center justify-between text-slate-300">
+                    <span>T+{Math.round((backendSnapshots[snapshotIdx]?.t_sec ?? 0) / 60)} min</span>
+                    <span className="font-mono text-cyan-300">{(backendSnapshots[snapshotIdx]?.peak_depth_cm ?? 0).toFixed(1)} cm peak</span>
+                  </div>
+                  <input
+                    type="range" min={0} max={backendSnapshots.length - 1} step={1} value={snapshotIdx}
+                    onChange={(e) => setSnapshotIdx(Number(e.target.value))}
+                    className="mb-2 w-full cursor-pointer"
+                  />
+                  {(() => {
+                    const snap = backendSnapshots[snapshotIdx];
+                    const infil = snap.infiltrated_kl ?? 0;
+                    const drain = snap.drained_kl ?? 0;
+                    const pond = snap.ponded_kl ?? 0;
+                    const total = infil + drain + pond || 1;
+                    const pct = (v: number) => `${Math.round(100 * v / total)}%`;
+                    return (
+                      <div>
+                        <div className="flex h-3 w-full overflow-hidden rounded-full">
+                          <div style={{ width: pct(infil) }} className="bg-sky-500" />
+                          <div style={{ width: pct(drain) }} className="bg-teal-500" />
+                          <div style={{ width: pct(pond) }} className="bg-amber-500" />
+                        </div>
+                        <div className="mt-1 flex justify-between font-mono text-[9px] text-slate-400">
+                          <span className="text-sky-400">{infil.toFixed(1)} KL infil</span>
+                          <span className="text-teal-400">{drain.toFixed(1)} KL drain</span>
+                          <span className="text-amber-400">{pond.toFixed(1)} KL pond</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </>
+              )}
             </div>
 
             <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 text-[10px] text-slate-400">

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BarChart3, BookOpen, Crosshair, Keyboard, Map as MapIcon, Table2 } from "lucide-react";
+import { motion } from "motion/react";
 import { useOidcSession } from "@/lib/oidc-context";
 import { useCatchment } from "@/lib/catchment-context";
 
@@ -105,13 +106,18 @@ function WorkspaceNavInner() {
               }}
               title={`${item.label} (${item.key})`}
               className={`relative flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium transition ${
-                active
-                  ? "text-white after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:bg-[#5BB4F8]"
-                  : "text-[#8BA0B8] hover:text-white"
+                active ? "text-white" : "text-[#8BA0B8] hover:text-white"
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#5BB4F8]" : "text-[#647B94]"}`} />
-              <span className="hidden whitespace-nowrap md:inline">{item.label}</span>
+              {active && (
+                <motion.span
+                  layoutId="studio-tab-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  className="absolute inset-x-1 bottom-1.5 top-1.5 rounded-md border border-[#5BB4F8]/45 bg-[#17263A]"
+                />
+              )}
+              <Icon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? "text-[#5BB4F8]" : "text-[#647B94]"}`} />
+              <span className="relative z-10 hidden whitespace-nowrap md:inline">{item.label}</span>
             </Link>
           );
         })}

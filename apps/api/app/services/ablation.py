@@ -39,13 +39,13 @@ def compute_ablation_report(data_dir: Path, slug: str) -> AblationReport:
             ablated_lift_10_pct=ab_lift, delta_lift_10_pct=round(ab_lift - base_lift, 2),
         ))
 
-    med_lat = sorted(c["lat"] for c in cells)[len(cells) // 2] if cells else 28.562
-    med_lng = sorted(c["lng"] for c in cells)[len(cells) // 2] if cells else 77.232
+    med_lat = sorted(c["lat"] for c in cells)[len(cells) // 2] if cells else 0.0
+    med_lng = sorted(c["lng"] for c in cells)[len(cells) // 2] if cells else 0.0
     quads = [
-        ("North-West (Safdarjung / Lodhi)", lambda c: c["lat"] >= med_lat and c["lng"] < med_lng),
-        ("North-East (Lajpat / Nizamuddin)", lambda c: c["lat"] >= med_lat and c["lng"] >= med_lng),
-        ("South-West (Hauz Khas / Malviya)", lambda c: c["lat"] < med_lat and c["lng"] < med_lng),
-        ("South-East (GK / Kalkaji / Ashram)", lambda c: c["lat"] < med_lat and c["lng"] >= med_lng),
+        ("North-West Quadrant", lambda c: c["lat"] >= med_lat and c["lng"] < med_lng),
+        ("North-East Quadrant", lambda c: c["lat"] >= med_lat and c["lng"] >= med_lng),
+        ("South-West Quadrant", lambda c: c["lat"] < med_lat and c["lng"] < med_lng),
+        ("South-East Quadrant", lambda c: c["lat"] < med_lat and c["lng"] >= med_lng),
     ]
     blocks = []
     for q_name, pred in quads:
@@ -58,5 +58,5 @@ def compute_ablation_report(data_dir: Path, slug: str) -> AblationReport:
     return AblationReport(
         catchment_slug=slug, baseline_roc_auc=base_roc, baseline_pr_auc=base_pr, baseline_lift_10_pct=base_lift,
         incident_count=len(pts), total_cells=len(cells), ablations=rows, spatial_blocks=blocks,
-        notes=f"Leave-one-factor-out sensitivity and 4-quadrant spatial block check across {len(cells)} H3 Res-9 cells and {len(pts)} South Delhi waterlogging records.",
+        notes=f"Leave-one-factor-out sensitivity and 4-quadrant spatial block check across {len(cells)} H3 Res-9 cells and {len(pts)} {slug} waterlogging records.",
     )

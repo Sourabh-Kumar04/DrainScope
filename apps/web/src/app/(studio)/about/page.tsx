@@ -453,7 +453,7 @@ export default function AboutDataPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#223042] pb-4">
             <div>
               <h2 className="text-sm font-semibold text-white">Weight Calibration</h2>
-              <p className="mt-0.5 text-xs text-slate-400">Evaluate custom factor weights against recorded South Delhi incidents.</p>
+              <p className="mt-0.5 text-xs text-slate-400">Evaluate custom factor weights against recorded catchment incidents.</p>
             </div>
             <div className="flex flex-wrap gap-2 font-mono text-[11px]">
               {calPresets.map((preset, idx) => (
@@ -529,7 +529,7 @@ export default function AboutDataPage() {
         <div className="mt-6 space-y-4">
           <div className="rounded-xl border border-[#223042] bg-[#101722] p-5">
           <h2 className="text-sm font-semibold text-white">Log Field Incident</h2>
-          <p className="mt-0.5 text-xs text-slate-400">Bounds: 28.515–28.595°N, 77.175–77.275°E.</p>
+          <p className="mt-0.5 text-xs text-slate-400">{activeCatchment?.bbox_wgs84 ? `Bounds: ${activeCatchment.bbox_wgs84[1].toFixed(3)}–${activeCatchment.bbox_wgs84[3].toFixed(3)}°N, ${activeCatchment.bbox_wgs84[0].toFixed(3)}–${activeCatchment.bbox_wgs84[2].toFixed(3)}°E.` : "Active catchment bounds."}</p>
 
           <div className="mt-4 grid gap-2.5 text-xs sm:grid-cols-5">
             <input type="text" value={repLocation} onChange={(e) => setRepLocation(e.target.value)} placeholder="Location / junction" className="rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8] sm:col-span-2" />

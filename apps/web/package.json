@@ -16,6 +16,7 @@
     "lucide-react": "^0.460.0",
     "mapillary-js": "^4.1.2",
     "maplibre-gl": "^4.7.1",
+    "motion": "^15.0.2",
     "next": "^15.2.0",
     "oidc-client-ts": "^3.5.0",
     "react": "19.0.0",

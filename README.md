@@ -15,11 +15,12 @@ DrainScope combines two complementary layers using 100% open geospatial data and
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ 1. OFFLINE BATCH PIPELINE (Local GPU / Kaggle T4 — packages/gis-pipeline)  │
-│  • barapullah_pipeline.py   : 30m DEM + 10m WorldCover + OSM -> Parquet/GJ │
+│  • run_pipeline.py          : 30m DEM + 10m WorldCover + OSM -> Parquet/GJ │
 │  • extract_flow_paths.py    : WhiteboxTools D8 -> 420 overland streamlines │
 │  • extract_road_flow.py     : Overpass OSM + DEM -> 650 downhill road flows│
 │  • extract_micro_drains.py  : Mapillary + Grounding-DINO + Depth-Anything  │
 │                               -> geo-tagged street inlets + bbox proof     │
+│  • 2D diffusive-wave Manning solver · /inspect click-anywhere · Gemini→NVIDIA NIM fail-loud brief chain│
 └────────────────────────────────────┬───────────────────────────────────────┘
                                      │ Static Parquet & GeoJSON artifacts
                                      ▼
@@ -120,7 +121,7 @@ cd packages/gis-pipeline
 export UV_LINK_MODE=copy
 
 # Core DEM + WorldCover + OSM catchment scores & organic zones
-uv run python scripts/barapullah_pipeline.py --config configs/barapullah.json
+uv run python scripts/run_pipeline.py --config configs/barapullah.json
 
 # 420 DEM D8 overland flow streamlines
 uv run python scripts/extract_flow_paths.py --config configs/barapullah.json
@@ -131,6 +132,18 @@ uv run python scripts/extract_road_flow.py --config configs/barapullah.json
 # Offline GPU scan for street-level micro-drains & clogs (uses apps/web/.env.local token)
 HF_HUB_DISABLE_IMPLICIT_TOKEN=1 uv run python scripts/extract_micro_drains.py \
   --config configs/barapullah.json --corridor all --max-images 80
+
+# Soil & SAR flood mask (HiHydroSoil Ksat + NASA OPERA DSWx-S1 SAR manifest)
+uv run python scripts/fetch_soil_and_sar.py --config configs/delhi-ncr.json
+
+# Rainfall IDF curves + GPM IMERG hyetographs (best-effort network)
+uv run python scripts/fetch_rainfall_idf.py --config configs/delhi-ncr.json
+
+# NCR historical waterlogging incidents (requires curated input CSV)
+uv run python scripts/build_ncr_incidents.py --input <your_incidents.csv> --config configs/delhi-ncr.json
+
+# Drainage jurisdiction authority layers
+uv run python scripts/build_authority_layers.py --config configs/delhi-ncr.json
 ```
 
 ### 3. Start Backend API (Terminal 1)
@@ -165,6 +178,10 @@ Open **`http://localhost:3000/map`** (or `/` for the landing page).
 | **OpenFreeMap** | 3D OSM building extrusions | Open / Free Vector Tiles |
 | **Mapillary API** | Street-level imagery for micro-drain detection & 360° viewer | CC BY-SA 4.0 (via Mapillary Graph API) |
 | **Grounding-DINO-Tiny & Depth-Anything-V2-Small** | Offline zero-shot drain detection & monocular depth | Apache 2.0 |
+| **HiHydroSoil v2.0** | Saturated hydraulic conductivity ($K_{sat}$) prior | ISRIC, non-commercial research |
+| **NASA HYSOGs250m** | USDA Hydrologic Soil Groups A–D | NASA Open Data |
+| **NASA OPERA DSWx-S1** | SAR surface-water gain flood mask (optional overlay) | NASA Open Data |
+| **NASA GPM IMERG v07** | 30-min storm hyetographs for historical events (best-effort) | NASA Open Data |
 
 ---
 

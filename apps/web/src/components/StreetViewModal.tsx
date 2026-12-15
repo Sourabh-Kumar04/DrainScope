@@ -5,6 +5,7 @@ import { Viewer } from "mapillary-js";
 import "mapillary-js/dist/mapillary.css";
 import { CloudRain, Columns2, Compass, ExternalLink, Eye, KeyRound, Loader2, MapPin, Pause, Play, Sparkles, Trees, X } from "lucide-react";
 import { fetchStreetDepthFlood } from "@/lib/api";
+import { useCatchment } from "@/lib/catchment-context";
 import type { StreetDepthResponse, ZoneProperties } from "@/lib/types";
 
 interface StreetViewModalProps {
@@ -28,7 +29,7 @@ function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number)
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-async function findNearestMapillaryImage(lat: number, lng: number, token: string, signal: AbortSignal) {
+async function findNearestMapillaryImage(lat: number, lng: number, token: string, signal: AbortSignal, catchmentSlug: string) {
   const fetchWithTimeout = async (url: string, ms: number) => {
     const inner = new AbortController();
     const onAbort = () => inner.abort();
@@ -77,10 +78,10 @@ async function findNearestMapillaryImage(lat: number, lng: number, token: string
     if (err instanceof Error && err.message.includes("401/403")) throw err;
   }
 
-  // Fallback to nearest pre-verified Barapullah street corridor image
+  // Fallback to nearest pre-verified catchment street corridor image
   try {
     const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-    const res = await fetch(`${apiBase}/v1/catchments/barapullah/micro-drains`, { signal });
+    const res = await fetch(`${apiBase}/v1/catchments/${encodeURIComponent(catchmentSlug)}/micro-drains`, { signal });
     if (res.ok) {
       const fc = (await res.json()) as {
         features?: Array<{
@@ -270,6 +271,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 }
 
 export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClose }: StreetViewModalProps) {
+  const { slug } = useCatchment();
   const viewerMountRef = useRef<HTMLDivElement | null>(null);
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const token = (process.env.NEXT_PUBLIC_MAPILLARY_TOKEN || "").trim();
@@ -308,7 +310,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
     if (!token) return;
     const ctrl = new AbortController();
     setStatus("loading"); setErrorMsg(null); setDepthAssets(null);
-    findNearestMapillaryImage(zone.centroid_lat, zone.centroid_lng, token, ctrl.signal)
+    findNearestMapillaryImage(zone.centroid_lat, zone.centroid_lng, token, ctrl.signal, slug)
       .then((found) => {
         if (ctrl.signal.aborted) return;
         if (!found) return setStatus("empty");
@@ -505,7 +507,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           {token && (status === "loading" || depthLoading) && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2.5 bg-[#080B10]/85 backdrop-blur-sm">
               <Loader2 className="h-7 w-7 animate-spin text-[#22C5E5]" />
-              <p className="font-mono text-xs text-slate-200">{status === "loading" ? "Finding nearest South Delhi street photo…" : "Estimating 3D road depth & ground plane (Depth-Anything-V2)…"}</p>
+              <p className="font-mono text-xs text-slate-200">{status === "loading" ? "Finding nearest street photo…" : "Estimating 3D road depth & ground plane (Depth-Anything-V2)…"}</p>
             </div>
           )}
 

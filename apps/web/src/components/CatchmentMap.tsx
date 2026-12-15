@@ -1,5 +1,7 @@
 "use client";
 
+import { useCatchment } from "@/lib/catchment-context";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -41,6 +43,8 @@ interface CatchmentMapProps {
   selectedZone: ZoneProperties | null;
   rightPanelOpen?: boolean;
   flyTarget: LandmarkTarget | null;
+  inspectPoint?: { lng: number; lat: number } | null;
+  onInspectLocation?: (lng: number, lat: number) => void;
   onSelectZone: (zone: ZoneProperties) => void;
   onSelectMicroDrain?: (drain: MicroDrainProperties) => void;
 }
@@ -116,13 +120,16 @@ function hexFillColor(v: number, opacity: number): [number, number, number, numb
 }
 
 export default function CatchmentMap(props: CatchmentMapProps) {
+  const { activeCatchment } = useCatchment();
   const {
     boundary = null, defaultCenter, defaultBbox,
     zones, hexes, drains, parks, underpasses, incidents, microDrains, flowPaths,
     metric, displayMode, h3DataLoading = false, h3DataError = null,
     basemap, is3D, showFlow, stormMinute, contourOpacity,
     showDrains, showParks, showIncidents, showUnderpasses = false, showMicroDrains,
-    selectedZone, rightPanelOpen = false, flyTarget, onSelectZone, onSelectMicroDrain,
+    selectedZone, rightPanelOpen = false, flyTarget,
+    inspectPoint = null, onInspectLocation,
+    onSelectZone, onSelectMicroDrain,
   } = props;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -137,11 +144,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
 
   const liveRef = useRef({
     boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
-    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain,
+    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation,
   });
   liveRef.current = {
     boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
-    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain,
+    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation,
   };
 
   const microDrainsById = useMemo(() => {
@@ -213,6 +220,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-micro-drains", (cur.microDrains ?? EMPTY_FC) as FeatureCollection],
       ["ds-sel-lines", EMPTY_FC],
       ["ds-sel-pts", EMPTY_FC],
+      ["ds-inspect-pts", EMPTY_FC],
     ];
     for (const [id, data] of geoSources) {
       const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
@@ -300,6 +308,14 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     });
     addSafe({ id: "ds-sel-lines-layer", type: "line", source: "ds-sel-lines", paint: { "line-color": ["get", "color"], "line-width": 2.5, "line-dasharray": [2, 1.5] } });
     addSafe({ id: "ds-sel-pts-layer", type: "circle", source: "ds-sel-pts", paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": "#080b10" } });
+    addSafe({
+      id: "ds-inspect-pts-glow", type: "circle", source: "ds-inspect-pts",
+      paint: { "circle-radius": 14, "circle-color": "#5BB4F8", "circle-opacity": 0.18, "circle-blur": 1.2 },
+    });
+    addSafe({
+      id: "ds-inspect-pts-layer", type: "circle", source: "ds-inspect-pts",
+      paint: { "circle-radius": 6, "circle-color": "#F8FAFC", "circle-stroke-width": 2.5, "circle-stroke-color": "#5BB4F8" },
+    });
   };
 
   useEffect(() => {
@@ -385,6 +401,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
 
     map.on("click", (e) => {
       setHoverInfo(null);
+      // Click-anywhere inspection: every map click (feature or bare terrain) opens
+      // the location inspector drawer for the picked WGS84 coordinate.
+      liveRef.current.onInspectLocation?.(e.lngLat.lng, e.lngLat.lat);
       const hit = queryPriority(e.point, 16);
       if (!hit) return closePopup();
       const p = (hit.feature.properties ?? {}) as Record<string, unknown>;
@@ -561,7 +580,21 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const { lines, points } = buildSelectionOverlay(selectedZone, stormMinute <= 0 ? 1.0 : stormProgress);
     (map.getSource("ds-sel-lines") as GeoJSONSource | undefined)?.setData(showFlow ? lines : (EMPTY_FC as FeatureCollection<LineString>));
     (map.getSource("ds-sel-pts") as GeoJSONSource | undefined)?.setData(points);
-  }, [styleVersion, selectedZone, stormProgress, stormMinute, showFlow]);
+    if (!map.getSource("ds-inspect-pts")) {
+      try { installNative3DLayers(map); } catch {}
+    }
+    const inspectFc: FeatureCollection<Point> = inspectPoint
+      ? {
+          type: "FeatureCollection",
+          features: [{
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [inspectPoint.lng, inspectPoint.lat] },
+            properties: {},
+          }],
+        }
+      : (EMPTY_FC as FeatureCollection<Point>);
+    (map.getSource("ds-inspect-pts") as GeoJSONSource | undefined)?.setData(inspectFc);
+  }, [styleVersion, selectedZone, stormProgress, stormMinute, showFlow, inspectPoint]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -588,10 +621,10 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         if (pt) { minLng = Math.min(minLng, pt[0]); maxLng = Math.max(maxLng, pt[0]); minLat = Math.min(minLat, pt[1]); maxLat = Math.max(maxLat, pt[1]); }
       }
       map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.5, pitch: liveRef.current.is3D ? 40 : 0, duration: 750 });
-    } else if (!selectedZoneId && !flyTarget) {
-      map.flyTo({ center: [77.232, 28.562], zoom: 13.5, pitch: liveRef.current.is3D ? 40 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 800 });
+    } else if (!selectedZoneId && !flyTarget && activeCatchment?.center_wgs84) {
+      map.flyTo({ center: activeCatchment.center_wgs84, zoom: activeCatchment.default_zoom ?? 13.5, pitch: liveRef.current.is3D ? 40 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 800 });
     }
-  }, [selectedZoneId, flyTarget]);
+  }, [selectedZoneId, flyTarget, activeCatchment]);
 
   useEffect(() => {
     if (mapRef.current && flyTarget) {
@@ -622,7 +655,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const deckLayers = useMemo<Layer[]>(() => {
     if (displayMode !== "h3" || hexes.length === 0 || !deckRuntime) return [];
     return [new deckRuntime.H3HexagonLayer<HexFeature>({
-      id: "barapullah-h3-unsmoothed-layer", data: hexes, extruded: is3D, elevationScale: is3D ? 45 * stormProgress : 0,
+      id: "catchment-h3-unsmoothed-layer", data: hexes, extruded: is3D, elevationScale: is3D ? 45 * stormProgress : 0,
       getElevation: (d) => d[metric], filled: true, stroked: true, lineWidthMinPixels: 0.75,
       getHexagon: (d) => d.h3_id, getFillColor: (d) => hexFillColor(d[metric], contourOpacity), getLineColor: [255, 255, 255, 24],
       updateTriggers: { getFillColor: [metric, contourOpacity], getElevation: [metric, is3D, stormProgress] },

@@ -32,13 +32,11 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-# Confirmed South Delhi Barapullah waterlogging corridors [min_lon, min_lat, max_lon, max_lat]
-CORRIDOR_PRESETS: dict[str, tuple[str, list[float]]] = {
-    "moolchand": ("Moolchand - Lajpat Nagar", [77.2280, 28.5590, 77.2430, 28.5700]),
-    "chirag_delhi": ("Chirag Delhi - Nehru Place", [77.2220, 28.5360, 77.2540, 28.5520]),
-    "defence_colony": ("Defence Colony - Andrews Ganj", [77.2240, 28.5630, 77.2390, 28.5760]),
-    "aiims": ("AIIMS - South Extension", [77.2060, 28.5640, 77.2240, 28.5730]),
-}
+def load_corridor_presets(cfg: dict[str, Any]) -> dict[str, tuple[str, list[float]]]:
+    raw = cfg.get("corridor_presets") or {}
+    if raw:
+        return {k: (str(v["label"]), [float(x) for x in v["bbox"]]) for k, v in raw.items()}
+    return {"basin": (str(cfg.get("display_name", cfg.get("slug", "catchment"))), [float(x) for x in cfg["bbox_wgs84"]])}
 
 DETECTION_PROMPT = (
     "storm drain grate. drainage grate. roadside gutter. "
@@ -365,14 +363,13 @@ def write_review_template(path: Path, fieldnames: tuple[str, ...], rows: list[di
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Scan South Delhi Mapillary imagery for micro-drains & clogs.")
+    parser = argparse.ArgumentParser(description="Scan Mapillary street imagery for micro-drains & clogs.")
     parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
     parser.add_argument(
         "--corridor",
         type=str,
         default="all",
-        choices=["all", *CORRIDOR_PRESETS.keys()],
-        help="South Delhi corridor preset to scan (default: all 4 hotspots).",
+        help="Corridor preset from catchment config (default: all).",
     )
     parser.add_argument("--bbox", type=str, default=None, help="Optional custom bbox: min_lon,min_lat,max_lon,max_lat")
     parser.add_argument("--max-images", type=int, default=80, help="Total Mapillary frames to process (default: 80)")
@@ -396,9 +393,13 @@ def main() -> None:
             raise SystemExit("--bbox must be 4 comma-separated floats: min_lon,min_lat,max_lon,max_lat")
         corridors = [("Custom Corridor", parts)]
     elif args.corridor == "all":
-        corridors = list(CORRIDOR_PRESETS.values())
+        presets = load_corridor_presets(cfg)
+        corridors = list(presets.values())
     else:
-        corridors = [CORRIDOR_PRESETS[args.corridor]]
+        presets = load_corridor_presets(cfg)
+        if args.corridor not in presets:
+            raise SystemExit(f"Unknown corridor '{args.corridor}'. Available: {sorted(presets.keys())}")
+        corridors = [presets[args.corridor]]
 
     per_corridor = max(10, args.max_images // len(corridors))
     queue: list[tuple[str, dict[str, Any]]] = []

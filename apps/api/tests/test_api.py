@@ -489,3 +489,178 @@ def test_terrain_patch_unknown_zone_404(test_client):
     client, _ = test_client
     r = client.get("/v1/catchments/barapullah/zones/Z-NOPE/terrain-patch")
     assert r.status_code == 404
+
+
+def test_simulate_2d_endpoint_mass_balance_and_snapshots(test_client, monkeypatch):
+    import numpy as np
+
+    from app.schemas import TerrainPatchResponse
+    from app.services.simulation import CatchmentEngine
+
+    client, _ = test_client
+    n = 24
+    ys, xs = np.mgrid[0:n, 0:n]
+    elev = 210.0 + 0.3 * np.hypot(xs - (n - 1) / 2.0, ys - (n - 1) / 2.0)
+    patch = TerrainPatchResponse(
+        catchment_slug="barapullah",
+        zone_id="Z-001",
+        grid_size=n,
+        cell_size_m=20.0,
+        center_lat=28.561,
+        center_lng=77.231,
+        min_elev_m=round(float(elev.min()), 2),
+        max_elev_m=round(float(elev.max()), 2),
+        elevations=[round(float(v), 3) for v in elev.ravel()],
+        impervious_mask=[0.75] * (n * n),
+        drain_cells=[],
+        underpass_cells=[],
+        sink_max_m=1.1,
+        impervious_pct=86.0,
+        est_ponding_cm=25,
+        nearest_drain_name="Barapullah Drain",
+        dem_source="synthetic test patch",
+        soil_source="Catchment config K_sat prior (12.0 mm/hr)",
+        soil_group="Unmapped (config prior)",
+        ksat_mm_hr=[12.0] * (n * n),
+        manning_n=[0.05] * (n * n),
+    )
+    monkeypatch.setattr(
+        CatchmentEngine,
+        "get_terrain_patch",
+        lambda self, slug, zone_id, grid_size=48: patch,
+    )
+    payload = {
+        "rainfall_mm_hr": 70.0,
+        "duration_sec": 900.0,
+        "grid_size": n,
+        "boundary_mode": "closed",
+        "snapshot_interval_sec": 450.0,
+    }
+    r = client.post("/v1/catchments/barapullah/zones/Z-001/simulate-2d", json=payload)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["grid_size"] == n
+    assert body["rainfall_input_kl"] > 0.0
+    assert body["infiltrated_kl"] > 0.0
+    assert body["mass_balance_error_pct"] < 1.0
+    assert len(body["final_depth_cm"]) == n * n
+    assert len(body["snapshots"]) == 2
+    assert body["snapshots"][0]["t_sec"] < body["snapshots"][1]["t_sec"]
+
+    clogged = dict(payload, drain_clog_pct=90.0)
+    r_clogged = client.post(
+        "/v1/catchments/barapullah/zones/Z-001/simulate-2d", json=clogged
+    )
+    assert r_clogged.status_code == 200
+    assert r_clogged.json()["peak_depth_cm"] >= body["peak_depth_cm"]
+
+
+def test_viewport_bbox_and_limit_filters_overlays(test_client):
+    client, tmp_path = test_client
+    parks_extra = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"park_name": "Deer Park", "park_area_sqm": 50000.0},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[77.22, 28.55], [77.225, 28.55], [77.225, 28.555], [77.22, 28.555], [77.22, 28.55]]],
+                },
+            },
+            {
+                "type": "Feature",
+                "properties": {"park_name": "Distant Park", "park_area_sqm": 90000.0},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[76.90, 28.20], [76.91, 28.20], [76.91, 28.21], [76.90, 28.21], [76.90, 28.20]]],
+                },
+            },
+        ],
+    }
+    (tmp_path / "barapullah_parks.geojson").write_text(json.dumps(parks_extra), encoding="utf-8")
+
+    near_bbox = "77.20,28.54,77.26,28.59"
+    r_parks = client.get(f"/v1/catchments/barapullah/parks?bbox={near_bbox}")
+    assert r_parks.status_code == 200
+    assert {f["properties"]["park_name"] for f in r_parks.json()["features"]} == {"Deer Park"}
+
+    far_bbox = "76.85,28.15,76.95,28.25"
+    r_far = client.get(f"/v1/catchments/barapullah/parks?bbox={far_bbox}")
+    assert r_far.status_code == 200
+    assert {f["properties"]["park_name"] for f in r_far.json()["features"]} == {"Distant Park"}
+
+    r_bad = client.get("/v1/catchments/barapullah/parks?bbox=not,a,bbox")
+    assert r_bad.status_code == 400
+
+    centers_fc = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"h3_id": "893da100003ffff"},
+                "geometry": {"type": "Point", "coordinates": [77.23, 28.56]},
+            },
+            {
+                "type": "Feature",
+                "properties": {"h3_id": "893da100007ffff"},
+                "geometry": {"type": "Point", "coordinates": [76.90, 28.20]},
+            },
+        ],
+    }
+    (tmp_path / "barapullah_h3_scores.geojson").write_text(json.dumps(centers_fc), encoding="utf-8")
+
+    r_hexes = client.get(
+        f"/v1/catchments/barapullah/hexes?bbox={near_bbox}&limit=1"
+    )
+    assert r_hexes.status_code == 200
+    filtered_hexes = r_hexes.json()["hexes"]
+    assert len(filtered_hexes) == 1
+    assert filtered_hexes[0]["h3_id"] == "893da100003ffff"
+    assert filtered_hexes[0]["lng"] == 77.23
+    assert filtered_hexes[0]["lat"] == 28.56
+
+    r_zones_bbox = client.post(
+        f"/v1/catchments/barapullah/zones/simulate?bbox={near_bbox}",
+        json={"rainfall_mm_hr": 60.0},
+    )
+    assert r_zones_bbox.status_code == 200
+    assert r_zones_bbox.json()["summary"]["total_hexes"] > 0
+
+
+def test_basin_registry_endpoint_lists_configured_basins(test_client):
+    client, _ = test_client
+    r = client.get("/v1/workspaces/basins/registry")
+    assert r.status_code == 200
+    entries = r.json()
+    assert entries and entries[0]["slug"] == "barapullah"
+    assert entries[0]["status"] in {"active_pilot", "schema_ready"}
+    assert entries[0]["city"]
+    assert entries[0]["dem_source"]
+
+
+def test_catchment_meta_exposes_config_physics(test_client):
+    client, _ = test_client
+    r = client.get("/v1/catchments")
+    assert r.status_code == 200
+    meta = r.json()[0]
+    assert set(meta["wsi_weights"]) >= {"twi", "trap", "runoff", "drain_deficit", "storm"}
+    assert set(meta["risk_tier_thresholds"]) >= {"critical", "high", "moderate"}
+    assert isinstance(meta["hydrology"], dict)
+    assert isinstance(meta["sandbox"], dict)
+    assert isinstance(meta["ui"], dict)
+
+
+def test_terrain_patch_returns_physics_parity_arrays(test_client):
+    client, _ = test_client
+    r = client.get("/v1/catchments/barapullah/zones/Z-001/terrain-patch")
+    assert r.status_code == 200
+    body = r.json()
+    n = body["grid_size"]
+    assert len(body["ksat_mm_hr"]) == n * n
+    assert len(body["manning_n"]) == n * n
+    assert body["soil_source"]
+    assert all(v > 0.0 for v in body["ksat_mm_hr"])
+    assert all(0.0 < v <= 0.35 for v in body["manning_n"])
+    assert body["drain_capacity_mm_hr"] > 0.0
+    assert body["storm_duration_sec"] >= 60.0

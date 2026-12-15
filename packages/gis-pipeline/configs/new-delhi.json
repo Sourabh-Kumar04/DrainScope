@@ -10,6 +10,9 @@
   "validation_incidents_filename": "delhi_waterlogging_incidents.csv",
   "buffer_deg": 0.015,
   "crs_utm": "EPSG:32643",
+  "authority": {
+    "fallback_name": "PWD Delhi — Arterial Road"
+  },
   "h3_resolution": 9,
   "burn_depth_m": 2.0,
   "storm_base_scalar": 0.63,
@@ -202,7 +205,14 @@
     "bioswale_depth_m": 0.45,
     "pump_rate_lps": 450.0,
     "drain_carve_m": 0.35,
-    "underpass_carve_m": 0.95
+    "underpass_carve_m": 0.95,
+    "pump_footprint_cells": 9.0,
+    "drain_capacity_mm_hr": 45.0,
+    "suction_head_m": 0.11,
+    "effective_porosity": 0.36,
+    "min_theta_deficit": 0.04,
+    "manning_n_pervious": 0.075,
+    "manning_n_impervious": 0.025
   },
   "ui": {
     "incident_driver_tags": [
@@ -231,5 +241,14 @@
         "w_underpass": 0.35
       }
     ]
+  },
+  "brief": {
+    "nearby_incident_radius_m": 2000.0,
+    "nearby_incident_limit": 8
+  },
+  "viewport": {
+    "detail_min_zoom": 12.0,
+    "max_zones_per_viewport": 500,
+    "max_hexes_per_viewport": 2500
   }
 }

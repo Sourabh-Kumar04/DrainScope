@@ -1,6 +1,7 @@
 # Multi-tenant workspace scenario persistence (SQLite or PostgreSQL).
 
 import datetime
+import json
 import os
 import re
 import sqlite3
@@ -22,7 +23,7 @@ from app.schemas import (
 )
 
 _WS_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
-_SCHEMA_VERSION = 6
+_SCHEMA_VERSION = 7
 
 
 class _DatabaseConnection:
@@ -257,11 +258,79 @@ class ScenarioStore:
                     "INSERT INTO schema_migrations(version, applied_at_utc) VALUES (?, ?)",
                     (6, datetime.datetime.now(datetime.UTC).isoformat()),
                 )
+            if current_version < 7:
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS web_research_cache ("
+                    "catchment_slug TEXT NOT NULL, hotspot_id TEXT NOT NULL, query_hash TEXT NOT NULL, "
+                    "provider TEXT NOT NULL, payload TEXT NOT NULL, created_at_utc TEXT NOT NULL, "
+                    "expires_at_utc TEXT NOT NULL, PRIMARY KEY (catchment_slug, hotspot_id, query_hash));"
+                )
+                conn.execute(
+                    "INSERT INTO schema_migrations(version, applied_at_utc) VALUES (?, ?)",
+                    (7, datetime.datetime.now(datetime.UTC).isoformat()),
+                )
             if current_version > _SCHEMA_VERSION:
                 raise RuntimeError(
                     f"Workspace database schema version {current_version} is newer than supported "
                     f"version {_SCHEMA_VERSION}."
                 )
+
+    def get_web_research(
+        self, catchment_slug: str, hotspot_id: str, query_hash: str
+    ) -> dict | None:
+        """Return a cached grounded research payload for a hotspot, if still fresh."""
+        now = datetime.datetime.now(datetime.UTC).isoformat()
+        with self._operation_lock(), self._connect() as conn:
+            row = conn.execute(
+                "SELECT provider, payload FROM web_research_cache "
+                "WHERE catchment_slug = ? AND hotspot_id = ? AND query_hash = ? "
+                "AND expires_at_utc > ?",
+                (catchment_slug, hotspot_id, query_hash, now),
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            payload = json.loads(row["payload"])
+        except json.JSONDecodeError:
+            return None
+        payload["provider"] = str(row["provider"] or payload.get("provider") or "cached")
+        payload["cached"] = True
+        return payload
+
+    def put_web_research(
+        self,
+        catchment_slug: str,
+        hotspot_id: str,
+        query_hash: str,
+        provider: str,
+        payload: dict,
+        ttl_hours: int | None = None,
+    ) -> None:
+        ttl = int(
+            ttl_hours
+            if ttl_hours is not None
+            else get_settings().web_research_cache_ttl_hours
+        )
+        now = datetime.datetime.now(datetime.UTC)
+        expires = now + datetime.timedelta(hours=max(0, ttl))
+        with self._operation_lock(), self._connect() as conn:
+            conn.execute(
+                "INSERT INTO web_research_cache "
+                "(catchment_slug, hotspot_id, query_hash, provider, payload, created_at_utc, expires_at_utc) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(catchment_slug, hotspot_id, query_hash) DO UPDATE SET "
+                "provider = excluded.provider, payload = excluded.payload, "
+                "created_at_utc = excluded.created_at_utc, expires_at_utc = excluded.expires_at_utc",
+                (
+                    catchment_slug,
+                    hotspot_id,
+                    query_hash,
+                    provider,
+                    json.dumps(payload),
+                    now.isoformat(),
+                    expires.isoformat(),
+                ),
+            )
 
     def list_scenarios(
         self, workspace_id: str, catchment_slug: str | None = None

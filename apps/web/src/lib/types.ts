@@ -77,6 +77,7 @@ export interface CatchmentMeta {
   display_name: string;
   region_label: string;
   area_km2: number;
+  default_zoom?: number;
   center_wgs84: [number, number];
   bbox_wgs84: [number, number, number, number];
   boundary_type: "polygon" | "bbox";
@@ -96,6 +97,7 @@ export interface CatchmentMeta {
     default_rainfall_mm_hr?: number;
     rainfall_presets_mm_hr?: number[];
   };
+  ips_weights?: Record<string, number>;
   sandbox?: {
     grid_size?: number;
     cell_size_m?: number;
@@ -104,6 +106,16 @@ export interface CatchmentMeta {
     k_bioswale_mm_hr?: number;
     bioswale_depth_m?: number;
     pump_rate_lps?: number;
+    pump_footprint_cells?: number;
+    drain_capacity_mm_hr?: number;
+    drain_carve_m?: number;
+    underpass_carve_m?: number;
+    suction_head_m?: number;
+    effective_porosity?: number;
+    min_theta_deficit?: number;
+    manning_n_pervious?: number;
+    manning_n_impervious?: number;
+    manning_n_min?: number;
   };
   ui?: {
     incident_driver_tags?: string[];
@@ -312,7 +324,130 @@ export interface TerrainPatchResponse {
   est_ponding_cm: number;
   nearest_drain_name: string;
   dem_source: string;
+  soil_source?: string;
+  soil_group?: string;
+  ksat_mm_hr?: number[];
+  manning_n?: number[];
+  drain_capacity_mm_hr?: number;
+  bioswale_depth_m?: number;
+  bioswale_ksat_mm_hr?: number;
+  pump_rate_lps?: number;
+  storm_duration_sec?: number;
 }
+
+export interface Simulate2DRequest {
+  rainfall_mm_hr: number;
+  hyetograph_mm_hr?: number[] | null;
+  duration_sec: number;
+  antecedent_moisture: number;
+  drain_clog_pct: number;
+  pump_rate_lps?: number | null;
+  bioswale_cells: number[];
+  pump_cells: number[];
+  boundary_mode: "open" | "closed";
+  grid_size: number;
+  snapshot_interval_sec?: number | null;
+}
+
+export interface Hydro2DSnapshot {
+  t_sec: number;
+  rainfall_mm_hr: number;
+  peak_depth_cm: number;
+  ponded_kl: number;
+  infiltrated_kl: number;
+  drained_kl: number;
+}
+
+export interface Simulate2DResponse {
+  catchment_slug: string;
+  zone_id: string;
+  grid_size: number;
+  cell_size_m: number;
+  dem_source: string;
+  soil_source: string;
+  peak_depth_cm: number;
+  mean_depth_cm: number;
+  rainfall_input_kl: number;
+  infiltrated_kl: number;
+  drained_kl: number;
+  pumped_kl: number;
+  outflow_kl: number;
+  ponded_kl: number;
+  mass_balance_error_pct: number;
+  steps_executed: number;
+  final_depth_cm: number[];
+  max_depth_cm: number[];
+  snapshots: Hydro2DSnapshot[];
+}
+
+export interface InspectIncidentRecord {
+  name: string;
+  source: string;
+  distance_m: number;
+  observed_at_utc?: string | null;
+  observed_depth_cm?: number | null;
+  image_url?: string | null;
+  image_credit?: string | null;
+  sar_flood_mask_overlap?: boolean;
+}
+
+export interface InspectAuthority {
+  name: string;
+  badge: "Verified Registry" | "Inferred from OSM Class";
+  basis: string;
+}
+
+export interface InspectProjection {
+  projection_years: ProjectionYear;
+  risk_tier: RiskTier;
+  est_ponding_cm: number;
+  high_risk_area_change_pct?: number | null;
+}
+
+export interface InspectSolution {
+  kind: "engineering" | "nbs" | "maintenance";
+  title: string;
+  detail: string;
+  rationale: string;
+}
+
+export interface LocationInspectionResponse {
+  catchment_slug: string;
+  lat: number;
+  lng: number;
+  in_catchment: boolean;
+  boundary_note: string;
+  matched_zone_id?: string | null;
+  matched_hotspot_id?: string | null;
+  h3_id?: string | null;
+  elevation_m?: number | null;
+  slope_pct?: number | null;
+  impervious_pct?: number | null;
+  soil_group?: string | null;
+  ksat_mm_hr?: number | null;
+  risk_tier?: RiskTier | null;
+  est_ponding_cm?: number | null;
+  rain_to_flood_mm?: number | null;
+  screening_score_100?: number | null;
+  diagnosis_headline?: string | null;
+  drivers: DriverContribution[];
+  projections: InspectProjection[];
+  nearby_incidents: InspectIncidentRecord[];
+  sar_mask_available: boolean;
+  responsible_authority?: InspectAuthority | null;
+  recommended_solutions: InspectSolution[];
+  assessment_note: string;
+}
+
+export interface LocationInspectParams {
+  lat: number;
+  lng: number;
+  rainfall_mm_hr?: number;
+  projection_years?: ProjectionYear;
+  nbs_pct?: number;
+  park_detention?: boolean;
+}
+
 
 
 export interface StreetDepthResponse {
@@ -322,6 +457,67 @@ export interface StreetDepthResponse {
   model_used: string;
   image_b64: string;
   ground_mask_b64: string;
+}
+
+export type BriefSynthesisProvider =
+  | "gemini_grounded"
+  | "nvidia_serpapi_grounded"
+  | "nvidia_grounded"
+  | "cached";
+
+export interface BriefCitationRecord {
+  supports: string;
+  source_name: string;
+  url?: string | null;
+  note?: string | null;
+  source_file?: string | null;
+  source_sha256?: string | null;
+  product_year?: number | null;
+  retrieved_at_utc?: string | null;
+  source_timestamp_utc?: string | null;
+}
+
+export interface ZoneBriefRequest {
+  rainfall_mm_hr: number;
+  projection_years: ProjectionYear;
+  nbs_impervious_reduction_pct: number;
+  park_detention_enabled: boolean;
+}
+
+export interface ZoneBriefResponse {
+  catchment_slug: string;
+  zone_id: string;
+  hotspot_id: string | null;
+  risk_tier: string;
+  headline: string;
+  executive_summary: string;
+  scenario_label: string;
+  est_ponding_cm: number;
+  runoff_volume_kl: number;
+  rain_to_flood_mm: number;
+  impervious_pct: number;
+  nearest_drain_name: string;
+  nearest_drain_m: number;
+  park_name: string;
+  park_capacity_kl: number;
+  field_checklist: string[];
+  nearby_incidents: Array<{ name: string; source: string; distance_m: number }>;
+  historical_summary: string;
+  cause_assessment: string[];
+  documented_temporary_fixes: string;
+  responsible_authority: string;
+  prevention_actions: string[];
+  high_risk_area_ha: number | null;
+  baseline_high_risk_area_ha: number | null;
+  high_risk_area_change_pct: number | null;
+  gemini_web_research_text?: string | null;
+  gemini_search_suggestions_html?: string | null;
+  web_research_sources: BriefCitationRecord[];
+  citations: BriefCitationRecord[];
+  provenance_disclaimer: string;
+  synthesis_mode: BriefSynthesisProvider;
+  synthesis_provider?: BriefSynthesisProvider | null;
+  web_research_cached?: boolean;
 }
 
 
@@ -342,3 +538,6 @@ export interface MicroDrainProperties {
   sightings?: number;
   detector?: string;
 }
+
+/** Alias for Hydro2DSnapshot — used by FlowSandbox hyetograph playback */
+export type Simulate2DSnapshot = Hydro2DSnapshot;

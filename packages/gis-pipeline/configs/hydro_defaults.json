@@ -1,0 +1,117 @@
+{
+  "opera_collections": ["OPERA_L3_DSWX-S1_V1", "OPERA_L3_DSWX-HLS_V1"],
+  "cmr_granules_url": "https://cmr.earthdata.nasa.gov/search/granules.json",
+  "nominatim_url": "https://nominatim.openstreetmap.org/search",
+  "nominatim_delay_sec": 1.1,
+  "imerg": {
+    "dataset": "GPM_3IMERGHHL.07",
+    "base_url": "https://gpm1.gesdisc.eosdis.nasa.gov/opendap/GPM_L3/GPM_3IMERGHHL.07",
+    "file_pattern": "3B-HHR-L.MS.MRG.3IMERG.{date}-S{start_seconds}-E{end_seconds}.{index:04d}.V07B.nc4",
+    "variable": "precipitation",
+    "grid_resolution_deg": 0.1,
+    "half_hour_seconds": 1800
+  },
+  "idf_curves": {
+    "station": "IMD Safdarjung",
+    "source_url": "https://imdpune.gov.in/",
+    "durations_hours": [1],
+    "return_periods_mm_hr": {
+      "2yr": 35.0,
+      "5yr": 60.0,
+      "10yr": 100.0
+    }
+  },
+  "authority_fallback": {
+    "authority": "PWD Delhi — Arterial Road",
+    "basis": "Fallback rule: arterial road corridor in NCT Delhi maintained by Public Works Department (PWD) Delhi."
+  },
+  "authority_rules": [
+    {
+      "match": { "waterway": ["drain", "canal", "stream", "river", "nallah"] },
+      "authority": "I&FC Delhi — Drainage Division",
+      "basis": "OSM waterway drain/canal/nallah inside NCT Delhi; trunk drains are maintained by the Irrigation & Flood Control Department."
+    },
+    {
+      "match": {
+        "highway": ["motorway"],
+        "name": ["nh-", "national highway", "nh 48", "nh-48", "nh-19", "nh-24", "nh-16", "dwarka expressway"]
+      },
+      "authority": "NHAI — National Highway Authority of India",
+      "basis": "Motorway-class OSM way or NH-numbered corridor name; national highway carriageways and drains fall under NHAI."
+    },
+    {
+      "match": { "name": ["greater noida", "gnida"], "operator": ["gnida", "greater noida industrial development authority"] },
+      "authority": "GNIDA — Greater Noida Industrial Development Authority",
+      "basis": "Corridor named inside Greater Noida; GNIDA maintains Greater Noida master-plan roads and drains."
+    },
+    {
+      "match": { "name": ["noida"], "operator": ["noida authority", "noida"] },
+      "authority": "NOIDA — New Okhla Industrial Development Authority",
+      "basis": "Corridor named inside NOIDA sectors; NOIDA maintains authority roads and storm drains."
+    },
+    {
+      "match": { "name": ["gurugram", "gurgaon", "gmda"], "operator": ["gmda", "gurugram metropolitan development authority"] },
+      "authority": "GMDA — Gurugram Metropolitan Development Authority",
+      "basis": "Corridor named inside Gurugram; GMDA maintains arterial/sector roads and master stormwater drains."
+    },
+    {
+      "match": { "name": ["faridabad", "fmda"], "operator": ["fmda", "faridabad metropolitan development authority"] },
+      "authority": "FMDA — Faridabad Metropolitan Development Authority",
+      "basis": "Corridor named inside Faridabad; FMDA maintains Faridabad master-plan roads and drains."
+    },
+    {
+      "match": { "name": ["ghaziabad", "gnn", "hindon"], "operator": ["ghaziabad nagar nigam", "gnn"] },
+      "authority": "GNN — Ghaziabad Nagar Nigam",
+      "basis": "Corridor named inside Ghaziabad / Hindon corridor; Ghaziabad Nagar Nigam maintains city roads and drains."
+    },
+    {
+      "match": { "name": ["new delhi municipal council", "ndmc", "connaught place", "lutyens"], "operator": ["ndmc"] },
+      "authority": "NDMC — New Delhi Municipal Council",
+      "basis": "Corridor inside the NDMC (Lutyens' New Delhi) area; NDMC maintains its own roads and drains."
+    },
+    {
+      "match": { "name": ["dda", "delhi development authority"], "operator": ["dda", "delhi development authority"] },
+      "authority": "DDA — Delhi Development Authority",
+      "basis": "Operator/name references DDA; DDA maintains roads and drains inside its developed land-owning colonies."
+    },
+    {
+      "match": { "name": ["mcg", "municipal corporation gurugram"], "operator": ["mcg"] },
+      "authority": "MCG — Municipal Corporation Gurugram",
+      "basis": "Colony/internal Gurugram road references MCG; municipal ward roads and drains are maintained by MCG."
+    },
+    {
+      "match": { "highway": ["residential", "living_street", "unclassified", "service"] },
+      "authority": "MCD — Municipal Corporation of Delhi",
+      "basis": "Residential/internal street OSM class inside NCT Delhi; zonal municipal roads and street drains are maintained by MCD."
+    },
+    {
+      "match": {},
+      "authority": "PWD Delhi — Arterial Road",
+      "basis": "Fallback rule: arterial road corridor in NCT Delhi maintained by Public Works Department (PWD) Delhi."
+    }
+  ],
+  "hysogs_ksat_mm_hr": {
+    "1": 35.0,
+    "2": 14.0,
+    "3": 4.5,
+    "4": 1.5,
+    "11": 12.0,
+    "12": 6.5,
+    "13": 3.0,
+    "14": 1.5
+  },
+  "hysogs_labels": {
+    "1": "A",
+    "2": "B",
+    "3": "C",
+    "4": "D",
+    "11": "A/D",
+    "12": "B/D",
+    "13": "C/D",
+    "14": "D"
+  },
+  "default_sar_events": {
+    "yamuna_2023": { "start": "2023-07-08", "end": "2023-07-20" },
+    "delhi_2024_june": { "start": "2024-06-28", "end": "2024-06-29" }
+  }
+}
