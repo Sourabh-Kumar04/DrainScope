@@ -170,6 +170,7 @@
     "cell_size_m": 20.0,
     "storm_duration_sec": 3600,
     "k_sat_pervious_mm_hr": 12.0,
+    "soil_group": "B/C (config prior — HYSOGs250m not yet ingested for this catchment)",
     "k_bioswale_mm_hr": 150.0,
     "bioswale_depth_m": 0.45,
     "pump_rate_lps": 450.0,

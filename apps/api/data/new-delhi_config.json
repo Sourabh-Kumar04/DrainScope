@@ -198,6 +198,7 @@
     "cell_size_m": 20.0,
     "storm_duration_sec": 3600,
     "k_sat_pervious_mm_hr": 12.0,
+    "soil_group": "B/C (config prior — HYSOGs250m not yet ingested for this catchment)",
     "k_bioswale_mm_hr": 150.0,
     "bioswale_depth_m": 0.45,
     "pump_rate_lps": 450.0,
@@ -209,16 +210,7 @@
     "effective_porosity": 0.36,
     "min_theta_deficit": 0.04,
     "manning_n_pervious": 0.075,
-    "manning_n_impervious": 0.025
-  },
-  "ui": {
-    "incident_driver_tags": [
-      "Silted Roadside Grate",
-      "Underpass Sump Overflow",
-      "Main Drain Backwater",
-      "Road Dip Pooling"
-    ],
-    "default_incident_depth_cm": 35,
+    "manning_n_impervious": 0.025,
     "default_capex_inr_per_kl": 3200,
     "nbs_sensitivity_delta_pct": 10,
     "max_nbs_pct": 40,

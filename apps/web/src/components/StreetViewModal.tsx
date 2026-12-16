@@ -318,7 +318,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
       })
       .catch((err: Error) => { if (err.name !== "AbortError") { setErrorMsg(err.message); setStatus("error"); } });
     return () => ctrl.abort();
-  }, [zone.centroid_lat, zone.centroid_lng, token]);
+  }, [zone.centroid_lat, zone.centroid_lng, token, slug]);
 
   useEffect(() => {
     if (!token || !activeImageId) return;

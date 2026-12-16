@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { fetchMethodology, fetchValidation } from "@/lib/api";
 import type { MethodologyReport, ValidationReport } from "@/lib/types";
@@ -655,7 +656,7 @@ export default function AboutDataPage() {
                         <p className="text-slate-400">Observed: {report.observed_at_utc ? new Date(report.observed_at_utc).toLocaleString() : "time not recorded"}</p>
                         {report.image_url && <div className="mt-2 max-w-xs">
                           <a href={report.image_url} target="_blank" rel="noreferrer" className="text-[#7DD3FC] underline">Open flood photo</a>
-                          <img src={report.image_url} alt={`Flood evidence at ${report.location}`} referrerPolicy="no-referrer" loading="lazy" className="mt-1 max-h-40 w-full rounded border border-[#223042] object-cover" />
+                          <Image src={report.image_url} alt={`Flood evidence at ${report.location}`} referrerPolicy="no-referrer" width={320} height={160} className="mt-1 max-h-40 w-full rounded border border-[#223042] object-cover" unoptimized />
                           <p className="text-[10px] text-slate-500">Photo: {report.image_credit}</p>
                         </div>}
                         <p className="text-slate-400">Calibration consent: {report.consent_to_calibration ? "granted" : "not granted"}</p>

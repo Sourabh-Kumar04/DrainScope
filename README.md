@@ -134,9 +134,14 @@ HF_HUB_DISABLE_IMPLICIT_TOKEN=1 uv run python scripts/extract_micro_drains.py \
   --config configs/barapullah.json --corridor all --max-images 80
 
 # Soil & SAR flood mask (HiHydroSoil Ksat + NASA OPERA DSWx-S1 SAR manifest)
+# Requires free NASA Earthdata account: https://urs.earthdata.nasa.gov/
+# Set env vars: EARTHDATA_USERNAME and EARTHDATA_PASSWORD (or ~/.netrc entry)
+# Without credentials the script writes a config-prior soil_summary.json and exits gracefully.
 uv run python scripts/fetch_soil_and_sar.py --config configs/delhi-ncr.json
 
 # Rainfall IDF curves + GPM IMERG hyetographs (best-effort network)
+# NASA GPM IMERG requires the same free Earthdata credentials as above.
+# Without credentials the script writes only the cited IMD IDF table and exits 0.
 uv run python scripts/fetch_rainfall_idf.py --config configs/delhi-ncr.json
 
 # NCR historical waterlogging incidents (requires curated input CSV)

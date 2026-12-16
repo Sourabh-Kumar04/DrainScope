@@ -1324,7 +1324,7 @@ class CatchmentEngine:
         if not parquet_path.exists():
             raise FileNotFoundError(
                 f"Dataset '{parquet_path.name}' not found in '{self.data_dir}'. "
-                "Run `packages/gis-pipeline/scripts/barapullah_pipeline.py` to generate real telemetry."
+                f"Run `packages/gis-pipeline/scripts/run_pipeline.py --config configs/{slug}.json` to generate real telemetry."
             )
         signature = _file_signature([parquet_path])
         cached = self._cache.get(slug)
