@@ -70,7 +70,7 @@ def prepare_catchment_dem(src_path: Path, dst_path: Path, bbox_wgs84: tuple[floa
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     parser.add_argument("--max-paths", type=int, default=420)
     parser.add_argument("--simplify-m", type=float, default=15.0, help="Projected line simplification tolerance; default is half of the 30 m DEM cell size.")
     args = parser.parse_args()

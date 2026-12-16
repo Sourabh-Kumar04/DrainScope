@@ -208,6 +208,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
   const [backendSolverLoading, setBackendSolverLoading] = useState(false);
   const [backendSolverError, setBackendSolverError] = useState<string | null>(null);
   const [snapshotIdx, setSnapshotIdx] = useState(0);
+  const [editNonce, setEditNonce] = useState(0);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -453,6 +454,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
             imp[idx] = 0.05;
           }
         }
+        setEditNonce((n) => n + 1);
         syncTerrainMesh();
         surfaceNeedsRefresh = true;
         statsNeedRefresh = true;
@@ -464,6 +466,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
             pumpSetRef.current.add(rr * N + cc);
           }
         }
+        setEditNonce((n) => n + 1);
         const placementId = r * N + c;
         if (!pumpPlacementIds.has(placementId) && pumpCount < totalCells) {
           pumpPlacementIds.add(placementId);
@@ -722,7 +725,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
       if (!patch) return;
       setBackendSolverLoading(true);
       simulateZone2D(activeSlug, zone.zone_id, {
-        rainfall_mm_hr: rainfallMmHr, duration_sec: 3600, grid_size: patch.grid_size,
+        rainfall_mm_hr: rainfallMmHr, duration_sec: patch.storm_duration_sec ?? sbCfg?.storm_duration_sec ?? 3600, grid_size: patch.grid_size,
         boundary_mode: "open", drain_clog_pct: drainClogPct, antecedent_moisture: 0,
         bioswale_cells: Array.from(bioswaleSetRef.current),
         pump_cells: Array.from(pumpSetRef.current), snapshot_interval_sec: 900,
@@ -732,7 +735,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
         .finally(() => setBackendSolverLoading(false));
     }, 500);
     return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); };
-  }, [drainClogPct]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drainClogPct, rainfallMmHr, editNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-md">
@@ -895,7 +898,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   setBackendSolverError(null);
                   simulateZone2D(activeSlug, zone.zone_id, {
                     rainfall_mm_hr: rainfallMmHr,
-                    duration_sec: 3600,
+                    duration_sec: patch.storm_duration_sec ?? sbCfg?.storm_duration_sec ?? 3600,
                     antecedent_moisture: 0,
                     grid_size: patch.grid_size,
                     boundary_mode: "open",

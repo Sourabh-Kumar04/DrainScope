@@ -364,7 +364,7 @@ def write_review_template(path: Path, fieldnames: tuple[str, ...], rows: list[di
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Scan Mapillary street imagery for micro-drains & clogs.")
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     parser.add_argument(
         "--corridor",
         type=str,

@@ -45,6 +45,21 @@ async function handleJson<T>(res: Response): Promise<T> {
 }
 
 
+
+export interface ViewportQuery {
+  bbox?: [number, number, number, number];
+  limit?: number;
+}
+
+function buildViewportQueryString(vp?: ViewportQuery): string {
+  if (!vp) return "";
+  const q = new URLSearchParams();
+  if (vp.bbox) q.set("bbox", vp.bbox.map((v) => v.toFixed(5)).join(","));
+  if (vp.limit !== undefined) q.set("limit", String(vp.limit));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 const zonesCache = new Map<string, { at: number; data: OrganicZonesResponse }>();
 type ZonesInflightRequest = {
   controller: AbortController;
@@ -115,7 +130,8 @@ function subscribeToZonesRequest(
 export async function simulateOrganicZones(
   slug: string,
   params: SimulationParams,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  viewport?: ViewportQuery
 ): Promise<OrganicZonesResponse> {
   if (signal?.aborted) {
     throw new DOMException("The operation was aborted.", "AbortError");
@@ -124,7 +140,8 @@ export async function simulateOrganicZones(
   if (signal?.aborted) {
     throw new DOMException("The operation was aborted.", "AbortError");
   }
-  const key = `${workspaceId}:${zonesCacheKey(slug, params)}`;
+  const vpQs = buildViewportQueryString(viewport);
+  const key = `${workspaceId}:${zonesCacheKey(slug, params)}:${vpQs}`;
   const hit = zonesCache.get(key);
   if (hit && Date.now() - hit.at < ZONES_CACHE_TTL_MS) {
     zonesCache.delete(key);
@@ -138,7 +155,7 @@ export async function simulateOrganicZones(
   }
   const controller = new AbortController();
   const req = (async () => {
-    const res = await fetch(`${API_BASE}/v1/catchments/${slug}/zones/simulate`, {
+    const res = await fetch(`${API_BASE}/v1/catchments/${slug}/zones/simulate${vpQs}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
       body: JSON.stringify(params),
@@ -165,9 +182,10 @@ export async function simulateOrganicZones(
 export async function simulateH3Grid(
   slug: string,
   params: SimulationParams,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  viewport?: ViewportQuery
 ): Promise<CatchmentHexResponse> {
-  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/simulate`, {
+  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/simulate${buildViewportQueryString(viewport)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
     body: JSON.stringify(params),
@@ -193,10 +211,11 @@ export async function screenPortfolioSites(
 export async function fetchOverlay(
   slug: string,
   layer: "drains" | "parks" | "underpasses" | "incidents" | "micro-drains",
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  viewport?: ViewportQuery
 ): Promise<GenericFeatureCollection> {
   const headers = layer === "incidents" ? await getApiAuthHeaders() : undefined;
-  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/${layer}`, { signal, headers });
+  const res = await fetch(`${API_BASE}/v1/catchments/${slug}/${layer}${buildViewportQueryString(viewport)}`, { signal, headers });
   return handleJson<GenericFeatureCollection>(res);
 }
 

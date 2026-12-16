@@ -78,6 +78,7 @@ export interface CatchmentMeta {
   region_label: string;
   area_km2: number;
   default_zoom?: number;
+  viewport?: { detail_min_zoom?: number; max_zones_per_viewport?: number; max_hexes_per_viewport?: number };
   center_wgs84: [number, number];
   bbox_wgs84: [number, number, number, number];
   boundary_type: "polygon" | "bbox";

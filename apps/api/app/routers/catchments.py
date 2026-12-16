@@ -454,6 +454,20 @@ def get_micro_drains_overlay(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+
+@router.get("/{slug}/sar-flood-mask", response_model=GeoJSONFeatureCollection)
+def get_sar_flood_mask_overlay(
+    slug: str,
+    bbox: str | None = Query(default=None),
+    limit: int | None = Query(default=None, ge=1, le=5000),
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        return _apply_overlay_bbox(engine.get_sar_flood_mask_geojson(slug), bbox, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.get("/{slug}/flow-paths", response_model=FlowPathsResponse)
 def get_flow_paths(slug: str, engine: CatchmentEngine = Depends(get_engine)):
     try:

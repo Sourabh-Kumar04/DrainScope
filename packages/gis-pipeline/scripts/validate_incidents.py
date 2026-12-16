@@ -109,7 +109,7 @@ def load_incidents(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     parser.add_argument("--incidents", type=Path, required=True, help="CSV or GeoJSON of real waterlogging points")
     parser.add_argument("--source-name", type=str, default="Municipal / Traffic Police Incident Dataset")
     args = parser.parse_args()

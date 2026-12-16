@@ -30,13 +30,11 @@ export default function KpiStrip({ summary, loading, rainfallMmHr, catchmentSlug
 
   const deltaPct = Math.round(summary.mean_wsi_delta * 100);
   const meanWsiPct = Math.round(summary.mean_wsi * 100);
-  // Rainfall/catchment identity participates in the React key so counters replay
-  // whenever the scenario context changes, not only when the summary object swaps.
-  const scenarioKey = `${catchmentSlug ?? summary.catchment_slug}:${rainfallMmHr ?? summary.rainfall_mm_hr}`;
+  void rainfallMmHr;
+  void catchmentSlug;
 
   return (
     <div
-      key={scenarioKey}
       className={`absolute left-4 top-16 z-10 flex items-center divide-x divide-white/[0.08] rounded-xl border border-white/[0.09] bg-[#0B111B]/82 px-1 py-1.5 shadow-2xl backdrop-blur-xl transition-opacity ${loading ? "opacity-65" : "opacity-100"}`}
     >
       <div className="flex items-center gap-2 px-3">

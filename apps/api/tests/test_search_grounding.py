@@ -262,10 +262,10 @@ def test_brief_route_returns_503_when_providers_fail(tmp_path: Path, monkeypatch
     }
     (tmp_path / "barapullah_waterlogging_zones.geojson").write_text(json.dumps(zones), encoding="utf-8")
 
-    def failing_brief(self, slug, zone_id, req):
+    def failing_synth(*args, **kwargs):
         raise BriefUnavailableError("no providers configured")
 
-    monkeypatch.setattr(CatchmentEngine, "generate_zone_brief", failing_brief)
+    monkeypatch.setattr(gemini_brief, "synthesize_zone_brief", failing_synth)
     engine = CatchmentEngine(data_dir=tmp_path)
     app.dependency_overrides[get_engine] = lambda: engine
     try:

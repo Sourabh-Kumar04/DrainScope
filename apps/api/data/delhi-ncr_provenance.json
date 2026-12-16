@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "catchment_slug": "delhi-ncr",
+  "generated_at_utc": "2026-12-16T09:07:54.964379+00:00",
+  "config": {
+    "path": "configs/delhi-ncr.json",
+    "sha256": "bd12905933813382755cdeec9f913be8a7065c4774a8e3f237e154497eb046ae",
+    "declared_crs": "EPSG:32643",
+    "bbox_wgs84": [
+      76.84,
+      28.32,
+      77.58,
+      28.88
+    ],
+    "rasters": {
+      "dem_filename": "copernicus_delhi-ncr.tif",
+      "dem_license": "Copernicus GLO-30 DEM (Open Commercial License).",
+      "copernicus_s3_urls": [
+        "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E076_00_DEM/Copernicus_DSM_COG_10_N28_00_E076_00_DEM.tif",
+        "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E077_00_DEM/Copernicus_DSM_COG_10_N28_00_E077_00_DEM.tif"
+      ],
+      "worldcover_filename": "worldcover_delhi-ncr.tif",
+      "worldcover_product_year": 2021,
+      "worldcover_s3_url": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
+      "soil_hysogs_filename": "hysogs250m_delhi-ncr.tif",
+      "sar_flood_mask_filename": "opera_dswx_s1_delhi-ncr.geojson"
+    }
+  },
+  "input_rasters": [
+    {
+      "path": "data/work/delhi-ncr/dem_utm.tif",
+      "sha256": "c9c0161cb59343b8186d0fe66d2fb7ef6f25429ec040182078629fac20e58a70",
+      "crs": "EPSG:32643",
+      "bounds": [
+        677950.376,
+        3132312.869,
+        754480.376,
+        3199122.869
+      ],
+      "resolution": [
+        30.0,
+        30.0
+      ],
+      "width": 2551,
+      "height": 2227,
+      "nodata": -9999.0,
+      "valid_pixel_fraction": 0.963553,
+      "nominal_resolution_m": 30.0
+    },
+    {
+      "path": "data/work/delhi-ncr/worldcover_utm.tif",
+      "sha256": "0111395269709fd873e54b32a959e111e614caf9250e931b97557618323c4c41",
+      "crs": "EPSG:32643",
+      "bounds": [
+        677950.376,
+        3132332.869,
+        754480.376,
+        3199122.869
+      ],
+      "resolution": [
+        10.0,
+        10.0
+      ],
+      "width": 7653,
+      "height": 6679,
+      "nodata": 0.0,
+      "valid_pixel_fraction": 0.963835,
+      "nominal_resolution_m": 10.0
+    },
+    {
+      "path": "data/work/delhi-ncr/sink_depth.tif",
+      "sha256": "fdb974fe580b96f17bd01469beaac2ef7ed71c0dfb57f8d59ffc8b307e967872",
+      "crs": "EPSG:32643",
+      "bounds": [
+        677950.376,
+        3132312.869,
+        754480.376,
+        3199122.869
+      ],
+      "resolution": [
+        30.0,
+        30.0
+      ],
+      "width": 2551,
+      "height": 2227,
+      "nodata": -32768.0,
+      "valid_pixel_fraction": 0.349579,
+      "nominal_resolution_m": 30.0
+    },
+    {
+      "path": "data/work/delhi-ncr/twi.tif",
+      "sha256": "cf98e33f9069971b75663abf243d2a15ba21c9bd13f618ce1106439d4ff85074",
+      "crs": "EPSG:32643",
+      "bounds": [
+        677950.376,
+        3132312.869,
+        754480.376,
+        3199122.869
+      ],
+      "resolution": [
+        30.0,
+        30.0
+      ],
+      "width": 2551,
+      "height": 2227,
+      "nodata": -32768.0,
+      "valid_pixel_fraction": 0.963553,
+      "nominal_resolution_m": 30.0
+    }
+  ],
+  "source_rasters": [
+    {
+      "path": "data/raw/copernicus_delhi-ncr.tif",
+      "sha256": "2782d11442d93336914b90f3522088e714018a1a292524123763813169590159",
+      "crs": "EPSG:4326",
+      "bounds": [
+        76.825,
+        28.305,
+        77.595,
+        28.895
+      ],
+      "bounds_wgs84": [
+        76.825,
+        28.305,
+        77.595,
+        28.895
+      ],
+      "resolution": [
+        0.000278,
+        0.000278
+      ],
+      "width": 2772,
+      "height": 2124,
+      "nodata": null,
+      "sampled_valid_pixel_fraction": 1.0,
+      "retrieval": {
+        "source_url": [
+          "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E076_00_DEM/Copernicus_DSM_COG_10_N28_00_E076_00_DEM.tif",
+          "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E077_00_DEM/Copernicus_DSM_COG_10_N28_00_E077_00_DEM.tif"
+        ],
+        "retrieved_at_utc": "2026-12-16T06:45:03.333719+00:00",
+        "method": "rasterio COG window read"
+      },
+      "configured_source": null
+    },
+    {
+      "path": "data/raw/worldcover_delhi-ncr.tif",
+      "sha256": "cf24cd3d3b0954dedcc44900dad65df42c4c173b0f69726667b26f9e76054ea6",
+      "crs": "EPSG:4326",
+      "bounds": [
+        76.825,
+        28.305,
+        77.595,
+        28.895
+      ],
+      "bounds_wgs84": [
+        76.825,
+        28.305,
+        77.595,
+        28.895
+      ],
+      "resolution": [
+        8.3e-05,
+        8.3e-05
+      ],
+      "width": 9240,
+      "height": 7080,
+      "nodata": 0.0,
+      "sampled_valid_pixel_fraction": 1.0,
+      "retrieval": {
+        "source_url": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
+        "retrieved_at_utc": "2026-12-16T06:45:10.692462+00:00",
+        "method": "rasterio COG window read"
+      },
+      "configured_source": "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N27E075_Map.tif",
+      "product_year": 2021
+    }
+  ],
+  "osm_layer_sources": {},
+  "source_files": [
+    {
+      "path": "data/raw/delhi-ncr_waterlogging_incidents.csv",
+      "sha256": "743ae5ae45479b93835d0711a0bd90f733d671e37d909643aaabdd914ca259d9"
+    }
+  ],
+  "vector_outputs": [
+    {
+      "path": "data/out/delhi-ncr_waterlogging_zones.geojson",
+      "sha256": "1d7b60fba9399a73f9fcc89cb91985709eb6b599f4423256df38cba321b3a8a6",
+      "crs": "EPSG:4326",
+      "feature_count": 3140,
+      "geometry_types": [
+        "MultiPolygon",
+        "Polygon"
+      ]
+    },
+    {
+      "path": "data/out/delhi-ncr_h3_scores.geojson",
+      "sha256": "89b20b1ee89422217f57f958b975fe98cd8abd7a1834525322effe1f0c060c95",
+      "crs": "EPSG:4326",
+      "feature_count": 41154,
+      "geometry_types": [
+        "Polygon"
+      ]
+    },
+    {
+      "path": "data/out/delhi-ncr_drains.geojson",
+      "sha256": "700e5d8fd4d7cedcff60da4c3e1d19c9cfeeb7ba1fe5118efc0eb07ffcfd78b8",
+      "crs": "EPSG:4326",
+      "feature_count": 1713,
+      "geometry_types": [
+        "LineString",
+        "MultiLineString"
+      ]
+    },
+    {
+      "path": "data/out/delhi-ncr_parks.geojson",
+      "sha256": "d4a4c1f1645394c50872a20ccaa8e7bc72438de711bc4878bf879b93675f48c5",
+      "crs": "EPSG:4326",
+      "feature_count": 4971,
+      "geometry_types": [
+        "MultiPolygon",
+        "Polygon"
+      ]
+    },
+    {
+      "path": "data/out/delhi-ncr_underpasses.geojson",
+      "sha256": "09fd3638b5955f29e49e55f56ca9d2e842a74c88ecc0cba832449b047d06b00b",
+      "crs": "EPSG:4326",
+      "feature_count": 2193,
+      "geometry_types": [
+        "Point"
+      ]
+    },
+    {
+      "path": "data/out/delhi-ncr_flow_paths.geojson",
+      "sha256": "b9fe584f9c722e34626dce47f6d99c3a195d082689c46c04e2c75b28f1a4c519",
+      "crs": "EPSG:4326",
+      "feature_count": 420,
+      "geometry_types": [
+        "LineString"
+      ]
+    }
+  ],
+  "tabular_outputs": [
+    {
+      "path": "data/out/delhi-ncr_h3_scores.parquet",
+      "sha256": "6d97c24197e4f7711820fe5500d73f8c4be11989e1f8941754650d88c006d48d",
+      "crs": "EPSG:4326",
+      "feature_count": 41154
+    }
+  ],
+  "review_outputs": []
+}

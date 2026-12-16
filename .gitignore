@@ -26,3 +26,10 @@ apps/web/node_modules/
 **/__pycache__/
 *.pyc
 packages/gis-pipeline/data/raw/*.tif
+packages/gis-pipeline/cache/
+apps/api/raw/
+packages/gis-pipeline/data/work
+packages/gis-pipeline/data/work/**
+packages/gis-pipeline/data/out/delhi-ncr_*
+packages/gis-pipeline/data/raw/*.source.json
+packages/gis-pipeline/data/raw/ncr_cited_seed_incidents.csv

@@ -1,0 +1,204 @@
+{
+  "catchment": "delhi-ncr",
+  "generated_at_utc": "2026-12-16T09:08:21.569631+00:00",
+  "municipal_boundaries_supplied": false,
+  "municipal_boundary_polygon_count": 0,
+  "boundary_verified_feature_count": 0,
+  "output": {
+    "path": "../../apps/api/data/delhi-ncr_authority.geojson",
+    "sha256": "5fead6f34a33755cafd45157251073ae65ba00a997c2bec97a73f0e9e10ce9d7",
+    "feature_count": 3906
+  },
+  "input_files": [
+    {
+      "path": "../../apps/api/data/delhi-ncr_drains.geojson",
+      "sha256": "700e5d8fd4d7cedcff60da4c3e1d19c9cfeeb7ba1fe5118efc0eb07ffcfd78b8"
+    },
+    {
+      "path": "../../apps/api/data/delhi-ncr_underpasses.geojson",
+      "sha256": "09fd3638b5955f29e49e55f56ca9d2e842a74c88ecc0cba832449b047d06b00b"
+    }
+  ],
+  "rules": [
+    {
+      "match": {
+        "waterway": [
+          "drain",
+          "canal",
+          "stream",
+          "river",
+          "nallah"
+        ]
+      },
+      "authority": "I&FC Delhi \u2014 Drainage Division",
+      "basis": "OSM waterway drain/canal/nallah inside NCT Delhi; trunk drains are maintained by the Irrigation & Flood Control Department."
+    },
+    {
+      "match": {
+        "highway": [
+          "motorway"
+        ],
+        "name": [
+          "nh-",
+          "national highway",
+          "nh 48",
+          "nh-48",
+          "nh-19",
+          "nh-24",
+          "nh-16",
+          "dwarka expressway"
+        ]
+      },
+      "authority": "NHAI \u2014 National Highway Authority of India",
+      "basis": "Motorway-class OSM way or NH-numbered corridor name; national highway carriageways and drains fall under NHAI."
+    },
+    {
+      "match": {
+        "name": [
+          "greater noida",
+          "gnida"
+        ],
+        "operator": [
+          "gnida",
+          "greater noida industrial development authority"
+        ]
+      },
+      "authority": "GNIDA \u2014 Greater Noida Industrial Development Authority",
+      "basis": "Corridor named inside Greater Noida; GNIDA maintains Greater Noida master-plan roads and drains."
+    },
+    {
+      "match": {
+        "name": [
+          "noida"
+        ],
+        "operator": [
+          "noida authority",
+          "noida"
+        ]
+      },
+      "authority": "NOIDA \u2014 New Okhla Industrial Development Authority",
+      "basis": "Corridor named inside NOIDA sectors; NOIDA maintains authority roads and storm drains."
+    },
+    {
+      "match": {
+        "name": [
+          "gurugram",
+          "gurgaon",
+          "gmda"
+        ],
+        "operator": [
+          "gmda",
+          "gurugram metropolitan development authority"
+        ]
+      },
+      "authority": "GMDA \u2014 Gurugram Metropolitan Development Authority",
+      "basis": "Corridor named inside Gurugram; GMDA maintains arterial/sector roads and master stormwater drains."
+    },
+    {
+      "match": {
+        "name": [
+          "faridabad",
+          "fmda"
+        ],
+        "operator": [
+          "fmda",
+          "faridabad metropolitan development authority"
+        ]
+      },
+      "authority": "FMDA \u2014 Faridabad Metropolitan Development Authority",
+      "basis": "Corridor named inside Faridabad; FMDA maintains Faridabad master-plan roads and drains."
+    },
+    {
+      "match": {
+        "name": [
+          "ghaziabad",
+          "gnn",
+          "hindon"
+        ],
+        "operator": [
+          "ghaziabad nagar nigam",
+          "gnn"
+        ]
+      },
+      "authority": "GNN \u2014 Ghaziabad Nagar Nigam",
+      "basis": "Corridor named inside Ghaziabad / Hindon corridor; Ghaziabad Nagar Nigam maintains city roads and drains."
+    },
+    {
+      "match": {
+        "name": [
+          "new delhi municipal council",
+          "ndmc",
+          "connaught place",
+          "lutyens"
+        ],
+        "operator": [
+          "ndmc"
+        ]
+      },
+      "authority": "NDMC \u2014 New Delhi Municipal Council",
+      "basis": "Corridor inside the NDMC (Lutyens' New Delhi) area; NDMC maintains its own roads and drains."
+    },
+    {
+      "match": {
+        "name": [
+          "dda",
+          "delhi development authority"
+        ],
+        "operator": [
+          "dda",
+          "delhi development authority"
+        ]
+      },
+      "authority": "DDA \u2014 Delhi Development Authority",
+      "basis": "Operator/name references DDA; DDA maintains roads and drains inside its developed land-owning colonies."
+    },
+    {
+      "match": {
+        "name": [
+          "mcg",
+          "municipal corporation gurugram"
+        ],
+        "operator": [
+          "mcg"
+        ]
+      },
+      "authority": "MCG \u2014 Municipal Corporation Gurugram",
+      "basis": "Colony/internal Gurugram road references MCG; municipal ward roads and drains are maintained by MCG."
+    },
+    {
+      "match": {
+        "highway": [
+          "residential",
+          "living_street",
+          "unclassified",
+          "service"
+        ]
+      },
+      "authority": "MCD \u2014 Municipal Corporation of Delhi",
+      "basis": "Residential/internal street OSM class inside NCT Delhi; zonal municipal roads and street drains are maintained by MCD."
+    },
+    {
+      "match": {},
+      "authority": "PWD Delhi \u2014 Arterial Road",
+      "basis": "Fallback rule: arterial road corridor in NCT Delhi maintained by Public Works Department (PWD) Delhi."
+    }
+  ],
+  "rule_provenance": {
+    "source": "configs/hydro_defaults.json authority_rules",
+    "badge_semantics": {
+      "Verified Registry": "Authority derived from a supplied municipal boundary polygon.",
+      "Inferred from OSM Class": "Authority derived from OSM class/name/operator rule matching only."
+    },
+    "buffer_m": 150.0,
+    "crs_utm": "EPSG:32643",
+    "missing_input_layers": [
+      "delhi-ncr_road_flow.geojson"
+    ]
+  },
+  "authority_counts": {
+    "I&FC Delhi \u2014 Drainage Division": 1542,
+    "PWD Delhi \u2014 Arterial Road": 2361,
+    "GNN \u2014 Ghaziabad Nagar Nigam": 1,
+    "NHAI \u2014 National Highway Authority of India": 2
+  }
+}

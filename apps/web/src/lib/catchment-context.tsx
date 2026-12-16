@@ -43,7 +43,7 @@ export function CatchmentProvider({ children }: { children: React.ReactNode }) {
       const hit = catchments.find((c) => c.slug === requestedSlug);
       if (hit) return hit;
     }
-    return catchments[0];
+    return catchments.find((c) => c.slug === "delhi-ncr") ?? catchments[0];
   }, [catchments, requestedSlug]);
 
   const slug = activeCatchment?.slug || requestedSlug || "";

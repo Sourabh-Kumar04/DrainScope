@@ -965,6 +965,7 @@ class CatchmentEngine:
             hydrology=self._hydro_cfg(slug),
             sandbox=self._sandbox_cfg(slug),
             ui=cfg.get("ui") or {},
+            viewport=cfg.get("viewport") or {},
         )
 
     def get_boundary_geojson(self, slug: str) -> GeoJSONFeatureCollection:
@@ -2704,6 +2705,10 @@ class CatchmentEngine:
             ),
         )
 
+    def get_sar_flood_mask_geojson(self, slug: str) -> GeoJSONFeatureCollection:
+        slug = _validate_slug(slug)
+        return GeoJSONFeatureCollection(type="FeatureCollection", features=self._sar_mask_features(slug))
+
     def _sar_mask_features(self, slug: str) -> list[dict]:
         path = self.data_dir / f"{slug}_sar_flood_mask.geojson"
         if not path.is_file():
@@ -2894,8 +2899,8 @@ class CatchmentEngine:
                         risk_tier=proj_tier,
                         est_ponding_cm=proj_ponding,
                         high_risk_area_change_pct=(
-                            float(proj_ponding - base_ponding)
-                            if proj_ponding != base_ponding
+                            round(100.0 * (proj_ponding - base_ponding) / base_ponding, 1)
+                            if base_ponding > 0 and proj_ponding != base_ponding
                             else None
                         ),
                     )
@@ -3135,7 +3140,7 @@ class CatchmentEngine:
             scen_parts.append("Park Detention ON")
         scenario_label = " · ".join(scen_parts)
 
-        scen_parts = [f"{int(req.rainfall_mm_hr)} mm/hr"]
+        hotspot_id = str(target.get("hotspot_id") or f"{slug}:{zone_id}")
         telemetry = {
             "catchment_slug": slug,
             "zone_id": zone_id,

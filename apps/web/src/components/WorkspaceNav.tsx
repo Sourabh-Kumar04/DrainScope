@@ -76,18 +76,25 @@ function WorkspaceNavInner() {
         </Link>
 
         {catchments.length > 0 && (
-          <select
-            aria-label="Select catchment area"
-            value={slug}
-            onChange={(e) => setCatchmentSlug(e.target.value)}
-            className="rounded border border-[#223042] bg-[#101722] px-2 py-1 font-mono text-[11px] text-[#7DD3FC] outline-none transition hover:border-[#5BB4F8] focus:border-[#5BB4F8]"
-          >
-            {catchments.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.display_name} ({c.area_km2} km²)
-              </option>
-            ))}
-          </select>
+          slug === "delhi-ncr" || catchments.length === 1 ? (
+            <span className="rounded border border-[#223042] bg-[#101722] px-2.5 py-1 font-mono text-[11px] text-[#7DD3FC]">
+              {(catchments.find((c) => c.slug === slug) ?? catchments[0]).display_name} ·{" "}
+              {Math.round((catchments.find((c) => c.slug === slug) ?? catchments[0]).area_km2).toLocaleString()} km²
+            </span>
+          ) : (
+            <select
+              aria-label="Select catchment area"
+              value={slug}
+              onChange={(e) => setCatchmentSlug(e.target.value)}
+              className="rounded border border-[#223042] bg-[#101722] px-2 py-1 font-mono text-[11px] text-[#7DD3FC] outline-none transition hover:border-[#5BB4F8] focus:border-[#5BB4F8]"
+            >
+              {catchments.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.display_name} ({c.area_km2} km²)
+                </option>
+              ))}
+            </select>
+          )
         )}
       </div>
 

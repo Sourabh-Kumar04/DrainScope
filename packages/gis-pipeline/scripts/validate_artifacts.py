@@ -362,7 +362,7 @@ def validate_and_manifest(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     parser.add_argument("--out-dir", type=Path, default=Path("data/out"))
     parser.add_argument("--work-dir", type=Path)
     args = parser.parse_args()

@@ -295,7 +295,8 @@ export default function ZoneBriefModal({
               </div>
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Temporary Repairs & Responsibility</h3>
-
+                <p className="text-xs text-[#CBD5E1] print:text-slate-800"><strong>Repairs:</strong> {brief.documented_temporary_fixes}</p>
+                <p className="mt-1 text-xs text-[#CBD5E1] print:text-slate-800"><strong>Responsible authority:</strong> {brief.responsible_authority}</p>
               </div>
               <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Prevention Options</h3>

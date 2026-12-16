@@ -30,6 +30,7 @@ from rasterio.features import rasterize, shapes
 from rasterio.warp import Resampling, reproject
 from rasterstats import zonal_stats
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+from shapely import make_valid
 from shapely.geometry import GeometryCollection, Polygon, box, shape
 from shapely.ops import unary_union
 from validate_artifacts import validate_and_manifest
@@ -421,7 +422,7 @@ def build_h3_grid(bbox: tuple[float, float, float, float], h3_res: int, crs_utm:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     args = parser.parse_args()
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))

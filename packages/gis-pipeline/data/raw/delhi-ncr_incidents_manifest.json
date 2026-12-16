@@ -1,0 +1,19 @@
+{
+  "catchment": "delhi-ncr",
+  "row_count": 65,
+  "sha256": "743ae5ae45479b93835d0711a0bd90f733d671e37d909643aaabdd914ca259d9",
+  "generated_utc": "2026-12-16T08:46:20.043377+00:00",
+  "sources": [
+    "Delhi Monsoon Hotspot Lists",
+    "Delhi Monsoon Reports (2023-2026)",
+    "Delhi Traffic Police (2025)",
+    "Delhi Traffic Police (2026)",
+    "Delhi Traffic Police (2026) / IIT Delhi DMP",
+    "Delhi Traffic Police Monsoon Advisory",
+    "IIT Delhi DMP South Delhi Inventory",
+    "IIT Delhi Drainage Master Plan",
+    "MCD Central Zone Waterlogging Log",
+    "MCD South Zone Control Room",
+    "NDMC Monsoon Control Room"
+  ]
+}

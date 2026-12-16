@@ -149,8 +149,10 @@ export default function CatchmentWorkspace() {
   const [showUnderpasses, setShowUnderpasses] = useState<boolean>(false);
   const [showMicroDrains, setShowMicroDrains] = useState<boolean>(false);
   const [inspectTarget, setInspectTarget] = useState<{ lat: number; lng: number } | null>(null);
+  const [viewportBbox, setViewportBbox] = useState<[number, number, number, number] | null>(null);
   const [sarMaskAvailable, setSarMaskAvailable] = useState<boolean>(false);
   const [showSarMask, setShowSarMask] = useState<boolean>(false);
+  const [sarMask, setSarMask] = useState<GenericFeatureCollection | null>(null);
 
   const [boundary, setBoundary] = useState<GenericFeatureCollection | null>(null);
   const [zones, setZones] = useState<ZoneFeatureCollection | null>(null);
@@ -223,6 +225,22 @@ export default function CatchmentWorkspace() {
       (l) => l.label.toLowerCase().includes(q) || l.subtitle.toLowerCase().includes(q),
     );
   }, [activeCatchment, query]);
+
+  useEffect(() => {
+    if (!SLUG) return;
+    const controller = new AbortController();
+    fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(SLUG)}/sar-flood-mask`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((fc: GenericFeatureCollection | null) => {
+        if (controller.signal.aborted) return;
+        const has = Boolean(fc && fc.features && fc.features.length > 0);
+        setSarMask(has ? fc : null);
+        setSarMaskAvailable(has);
+        if (!has) setShowSarMask(false);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [SLUG]);
 
   const handleSarAvailability = useCallback((available: boolean) => {
     setSarMaskAvailable((prev) => (prev === available ? prev : available));
@@ -356,22 +374,36 @@ export default function CatchmentWorkspace() {
       } else {
         setSelectedZone((prev) =>
           prev
-            ? data.zones_geojson.features.find((f) => f.properties.zone_id === prev.zone_id)?.properties ?? null
+            ? data.zones_geojson.features.find((f) => f.properties.zone_id === prev.zone_id)?.properties ?? prev
             : null,
         );
       }
     };
 
+    const isCityScale = (activeCatchment?.area_km2 ?? 0) > 500;
+    const zoneViewport = isCityScale
+      ? {
+          bbox: viewportBbox ?? undefined,
+          limit: activeCatchment?.viewport?.max_zones_per_viewport ?? 500,
+        }
+      : undefined;
+    const hexViewport = isCityScale
+      ? {
+          bbox: viewportBbox ?? undefined,
+          limit: activeCatchment?.viewport?.max_hexes_per_viewport ?? 2500,
+        }
+      : undefined;
+
     const req =
       displayMode === "h3"
         ? Promise.all([
-            simulateH3Grid(SLUG, params, controller.signal),
-            simulateOrganicZones(SLUG, params, controller.signal),
+            simulateH3Grid(SLUG, params, controller.signal, hexViewport),
+            simulateOrganicZones(SLUG, params, controller.signal, zoneViewport),
           ]).then(([h3, zonesData]) => {
             setHexes(h3.hexes);
             applyZones(zonesData);
           })
-        : simulateOrganicZones(SLUG, params, controller.signal).then(applyZones);
+        : simulateOrganicZones(SLUG, params, controller.signal, zoneViewport).then(applyZones);
 
     req
       .catch((err: Error) => {
@@ -380,7 +412,11 @@ export default function CatchmentWorkspace() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
 
     return () => controller.abort();
-  }, [SLUG, displayMode, requestRain, requestProjectionYears, requestNbsPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId]);
+  }, [SLUG, displayMode, requestRain, requestProjectionYears, requestNbsPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId, viewportBbox, activeCatchment?.area_km2, activeCatchment?.viewport?.max_zones_per_viewport, activeCatchment?.viewport?.max_hexes_per_viewport]);
+
+  useEffect(() => {
+    setViewportBbox(null);
+  }, [SLUG]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -816,11 +852,14 @@ export default function CatchmentWorkspace() {
             showParks={showParks}
             showIncidents={showIncidents}
             showUnderpasses={showUnderpasses}
+            sarMask={sarMask}
+            showSarMask={showSarMask}
             showMicroDrains={showMicroDrains}
             selectedZone={selectedZone}
             rightPanelOpen={false}
             flyTarget={flyTarget}
             inspectPoint={inspectTarget ? { lng: inspectTarget.lng, lat: inspectTarget.lat } : null}
+            onViewportChange={(bbox) => { if ((activeCatchment?.area_km2 ?? 0) > 500) setViewportBbox(bbox); }}
             onInspectLocation={(lng, lat) => setInspectTarget({ lat, lng })}
             onSelectZone={(z) => {
               setFlyTarget(null);

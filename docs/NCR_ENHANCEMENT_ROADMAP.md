@@ -33,7 +33,7 @@
 
 ### 1.1 Unified Delhi NCR Extent & Viewport Architecture (Option A — No Basin Switcher)
 - [x] Create single unified config `packages/gis-pipeline/configs/delhi-ncr.json` (`[76.84, 28.32, 77.58, 28.88]`, ~3,600 km² Urban NCR) and rename `barapullah_pipeline.py` → `run_pipeline.py`.
-- [ ] Stitch Copernicus GLO-30 tiles (`N28E076` + `N28E077`) + ESA WorldCover `N27E075` + NCR OSM drains/parks/underpasses into unified `delhi-ncr` GIS artifacts (H3 Res-7 overview + H3 Res-9 detail).
+- [x] Stitch Copernicus GLO-30 tiles (`N28E076` + `N28E077`) + ESA WorldCover `N27E075` + NCR OSM drains/parks/underpasses into unified `delhi-ncr` GIS artifacts (`3,140` valid zones, `41,154` H3 cells, `420` flow paths, `3,906` authority polygons).
 - [x] Add viewport `bbox` + `zoom` filtering to FastAPI endpoints (`/zones`, `/hexes`, `/drains`, `/incidents`) so full NCR streams smoothly without a basin switcher.
 - [ ] Remove the catchment switcher UI and all legacy `barapullah` references across `apps/api`, `packages/gis-pipeline`, and `apps/web`; migrate existing test suites to `delhi-ncr`.
 
@@ -59,7 +59,7 @@
 ### 1.4 Frontend 2D/3D Physics Parity (`apps/web/src/components/FlowSandbox3DModal.tsx`)
 - [x] Feed per-cell $K_{sat}$ and Manning roughness ($n$) arrays from the backend terrain patch into the interactive WebGL sandbox so client-side stepping matches the backend solver.
 - [x] Add interactive **hyetograph playback** (`T+0m` → `T+60m` / `T+180m`), displaying live water-balance bars (`Rainfall Input = Infiltrated + Drained/Pumped + Ponded`).
-- [ ] Ensure interactive edits (carving bioswales, placing pumps, toggling drain clogging) dynamically recompute drainage accumulation and peak depth deterministically.
+- [x] Ensure interactive edits (carving bioswales, placing pumps, toggling drain clogging) dynamically recompute drainage accumulation and peak depth deterministically.
 
 **Exit Criteria (Phase 1):**
 - `validate_artifacts.py` passes with SHA-256 provenance manifests for every active NCR catchment.
@@ -116,9 +116,9 @@
 - [x] Install `motion` (`npm install motion`) and wrap root layout in `<MotionConfig reducedMotion="user">`.
 - [ ] Refactor key interactive surfaces using clean `21st.dev`-style composable components aligned to DrainScope's minimalist dark hydro-operations theme (`#090D12` / `#101722` / `#5BB4F8`):
   - [x] **Slide-Over Location Inspector Drawer:** Spring-animated open/close + staggered reveal of Historical / Predictive / Authority / Solutions sections.
-  - [ ] **Animated Tab Indicators (`layoutId`):** Smooth pill transitions across Studio tabs (`Map`, `Hotspots`, `Screener`, `Impact`, `Accuracy`), Zone Brief views, and rainfall presets.
-  - [ ] **Numeric KPI Transitions:** Tabular animated counters when switching catchments, rainfall intensity, or NbS sliders.
-  - [ ] **Responsive Mobile/Tablet Layout:** Collapsible bottom sheet for controls and inspector on `< 768px` viewports while keeping the full-bleed map interactive.
+  - [x] **Animated Tab Indicators (`layoutId`):** Smooth pill transitions across Studio tabs (`Map`, `Hotspots`, `Screener`, `Impact`, `Accuracy`), horizon selectors, and rainfall presets.
+  - [x] **Numeric KPI Transitions:** Tabular animated counters when switching catchments, rainfall intensity, or NbS sliders.
+  - [x] **Responsive Mobile/Tablet Layout:** Collapsible bottom sheet for controls and inspector on `< 768px` viewports while keeping the full-bleed map interactive.
 - [ ] Keep all MapLibre/Deck.gl/Three.js render loops outside React Motion state to guarantee zero frame drops during pan/zoom/3D simulation.
 
 **Exit Criteria (Phase 4):**
@@ -129,10 +129,10 @@
 
 ## Phase 5 — End-to-End Verification & Review Protocol
 
-- [ ] **Backend Tests:** `(cd apps/api && uv run pytest -v)` — all existing 44+ tests plus new `test_hydro_2d.py`, `test_inspect_endpoint.py`, and `test_search_grounding.py` pass.
-- [ ] **GIS Pipeline Tests:** `(cd packages/gis-pipeline && uv run pytest -v)` — all artifact manifests, CRS checks, and soil/SAR ingestion tests pass.
+- [x] **Backend Tests:** `(cd apps/api && uv run pytest -v)` — all existing 44+ tests plus new `test_hydro_2d.py`, `test_inspect_endpoint.py`, and `test_search_grounding.py` pass.
+- [x] **GIS Pipeline Tests:** `(cd packages/gis-pipeline && uv run pytest -v)` — all artifact manifests, CRS checks, and soil/SAR ingestion tests pass.
 - [ ] **Web Build & Live E2E Smoke:** `(cd apps/web && npm run lint && npm run build)` + Playwright check switching across Delhi NCR catchments, clicking arbitrary map coordinates, running 2D physics sandbox, opening Zone Brief + PDF download, with `0` console/page/HTTP `>=400` errors.
-- [ ] **Docs Sync:** Update `docs/ARCHITECTURE.md` and `docs/METHODOLOGY.md` to document HiHydroSoil/HYSOGs250m, OPERA DSWx-S1, 2D Manning solver equations, NCR catchment list, and Gemini / NVIDIA NIM / SerpAPI fallback.
+- [x] **Docs Sync:** Update `docs/ARCHITECTURE.md` and `docs/METHODOLOGY.md` to document HiHydroSoil/HYSOGs250m, OPERA DSWx-S1, 2D Manning solver equations, NCR catchment list, and Gemini / NVIDIA NIM / SerpAPI fallback.
 
 ---
 

@@ -1,0 +1,21 @@
+{
+  "catchment_slug": "delhi-ncr",
+  "validated": false,
+  "status_label": "Exploratory In-Sample Fit \u00b7 AUC 0.76 \u00b7 Top-10% Lift 3.4x",
+  "evaluation_scope": "exploratory_bbox_fit",
+  "evaluation_boundary": "Configured WGS84 bounding box",
+  "validation_design": "In-sample ranking; no spatial or temporal holdout",
+  "source_name": "Municipal / Traffic Police Incident Dataset",
+  "source_file": "delhi-ncr_waterlogging_incidents.csv",
+  "source_sha256": "743ae5ae45479b93835d0711a0bd90f733d671e37d909643aaabdd914ca259d9",
+  "incident_points_in_aoi": 65,
+  "positive_cells": 61,
+  "total_cells": 41154,
+  "roc_auc": 0.758,
+  "pr_auc": 0.004,
+  "lift_top_10_pct": 3.44,
+  "lift_top_20_pct": 2.3,
+  "hit_rate_top_20_pct": 45.9,
+  "evaluated_at_utc": "2026-12-16T09:08:07.330620+00:00",
+  "notes": "Exploratory fit only: incident labels and susceptibility scores are evaluated on the same H3 cells, and incidents are clipped to the configured wgs84 bounding box. H3 cells are restricted by representative point when a polygon boundary is configured. These metrics do not establish out-of-sample predictive performance."
+}

@@ -39,12 +39,15 @@ interface CatchmentMapProps {
   showParks: boolean;
   showIncidents: boolean;
   showUnderpasses?: boolean;
+  sarMask?: GenericFeatureCollection | null;
+  showSarMask?: boolean;
   showMicroDrains: boolean;
   selectedZone: ZoneProperties | null;
   rightPanelOpen?: boolean;
   flyTarget: LandmarkTarget | null;
   inspectPoint?: { lng: number; lat: number } | null;
   onInspectLocation?: (lng: number, lat: number) => void;
+  onViewportChange?: (bbox: [number, number, number, number], zoom: number) => void;
   onSelectZone: (zone: ZoneProperties) => void;
   onSelectMicroDrain?: (drain: MicroDrainProperties) => void;
 }
@@ -126,9 +129,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     zones, hexes, drains, parks, underpasses, incidents, microDrains, flowPaths,
     metric, displayMode, h3DataLoading = false, h3DataError = null,
     basemap, is3D, showFlow, stormMinute, contourOpacity,
-    showDrains, showParks, showIncidents, showUnderpasses = false, showMicroDrains,
+    showDrains, showParks, showIncidents, showUnderpasses = false, showMicroDrains, sarMask = null, showSarMask = false,
     selectedZone, rightPanelOpen = false, flyTarget,
-    inspectPoint = null, onInspectLocation,
+    inspectPoint = null, onInspectLocation, onViewportChange,
     onSelectZone, onSelectMicroDrain,
   } = props;
 
@@ -143,12 +146,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const [deckLoadAttempt, setDeckLoadAttempt] = useState(0);
 
   const liveRef = useRef({
-    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
-    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation,
+    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
+    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation, onViewportChange,
   });
   liveRef.current = {
-    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, incidents, microDrains,
-    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation,
+    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
+    flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation, onViewportChange,
   };
 
   const microDrainsById = useMemo(() => {
@@ -218,6 +221,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ["ds-underpasses", (cur.underpasses ?? EMPTY_FC) as FeatureCollection],
       ["ds-incidents", (cur.incidents ?? EMPTY_FC) as FeatureCollection],
       ["ds-micro-drains", (cur.microDrains ?? EMPTY_FC) as FeatureCollection],
+      ["ds-sar-mask", (cur.sarMask ?? EMPTY_FC) as FeatureCollection],
       ["ds-sel-lines", EMPTY_FC],
       ["ds-sel-pts", EMPTY_FC],
       ["ds-inspect-pts", EMPTY_FC],
@@ -306,6 +310,8 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         "circle-stroke-width": 2, "circle-stroke-color": "#0E1116",
       },
     });
+    addSafe({ id: "ds-sar-mask-fill", type: "fill", source: "ds-sar-mask", layout: { visibility: cur.showSarMask ? "visible" : "none" }, paint: { "fill-color": "#6366F1", "fill-opacity": 0.28 } });
+    addSafe({ id: "ds-sar-mask-line", type: "line", source: "ds-sar-mask", layout: { visibility: cur.showSarMask ? "visible" : "none" }, paint: { "line-color": "#818CF8", "line-width": 1.5, "line-dasharray": [3, 2] } });
     addSafe({ id: "ds-sel-lines-layer", type: "line", source: "ds-sel-lines", paint: { "line-color": ["get", "color"], "line-width": 2.5, "line-dasharray": [2, 1.5] } });
     addSafe({ id: "ds-sel-pts-layer", type: "circle", source: "ds-sel-pts", paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": "#080b10" } });
     addSafe({
@@ -398,6 +404,16 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         .setDOMContent(content)
         .addTo(map);
     };
+
+    let vpTimer: ReturnType<typeof setTimeout> | null = null;
+    map.on("moveend", () => {
+      if (vpTimer) clearTimeout(vpTimer);
+      vpTimer = setTimeout(() => {
+        const b = map.getBounds();
+        if (!b) return;
+        liveRef.current.onViewportChange?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], map.getZoom());
+      }, 280);
+    });
 
     map.on("click", (e) => {
       setHoverInfo(null);
@@ -594,7 +610,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         }
       : (EMPTY_FC as FeatureCollection<Point>);
     (map.getSource("ds-inspect-pts") as GeoJSONSource | undefined)?.setData(inspectFc);
-  }, [styleVersion, selectedZone, stormProgress, stormMinute, showFlow, inspectPoint]);
+    (map.getSource("ds-sar-mask") as GeoJSONSource | undefined)?.setData((sarMask ?? EMPTY_FC) as FeatureCollection);
+    for (const lid of ["ds-sar-mask-fill", "ds-sar-mask-line"]) {
+      if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", showSarMask ? "visible" : "none");
+    }
+  }, [styleVersion, selectedZone, stormProgress, stormMinute, showFlow, inspectPoint, sarMask, showSarMask]);
 
   useEffect(() => {
     const map = mapRef.current;

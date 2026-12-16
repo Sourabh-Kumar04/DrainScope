@@ -23,6 +23,7 @@ class CatchmentMeta(BaseModel):
     display_name: str = ""
     region_label: str = ""
     area_km2: float = 0.0
+    default_zoom: float | None = None
     center_wgs84: list[float] = Field(default_factory=lambda: [0.0, 0.0])
     bbox_wgs84: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0])
     boundary_type: Literal["polygon", "bbox"] = "bbox"
@@ -39,6 +40,7 @@ class CatchmentMeta(BaseModel):
     hydrology: dict[str, Any] = Field(default_factory=dict)
     sandbox: dict[str, Any] = Field(default_factory=dict)
     ui: dict[str, Any] = Field(default_factory=dict)
+    viewport: dict[str, Any] = Field(default_factory=dict)
 
 
 class HexFeature(BaseModel):

@@ -38,7 +38,7 @@ def fetch_osm_roads(bbox: list[float]) -> tuple[dict[str, Any], str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     parser.add_argument("--max-roads", type=int, default=650)
     args = parser.parse_args()
 

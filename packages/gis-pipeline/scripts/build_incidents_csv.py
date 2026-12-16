@@ -25,7 +25,7 @@ def geocode_in_bbox(queries: list[str], bbox: list[float]) -> tuple[float, float
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("configs/barapullah.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/delhi-ncr.json"))
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
 
