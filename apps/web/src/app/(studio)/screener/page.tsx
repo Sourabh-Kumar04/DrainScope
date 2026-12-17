@@ -10,6 +10,8 @@ import { downloadFile, toCsv } from "@/lib/export";
 import type { PortfolioScreenResponse, RiskTier, ScreenSiteInput } from "@/lib/types";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Slider } from "@/components/ui/Slider";
+import { SpotlightCard } from "@/components/ui/MotionPrimitives";
+import Portfolio3DChart from "@/components/Portfolio3DChart";
 
 const MAX_CSV_CHARACTERS = 50_000;
 
@@ -266,7 +268,7 @@ function SiteScreenerPage() {
       {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-[#223042] bg-[#101722] p-5 lg:col-span-2">
+        <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 backdrop-blur-xl lg:col-span-2">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-xs font-semibold text-white">
               <Crosshair className="h-3.5 w-3.5 text-[#5BB4F8]" />
@@ -339,9 +341,9 @@ function SiteScreenerPage() {
               </ul>
             </div>
           )}
-        </div>
+        </SpotlightCard>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#223042] bg-[#101722] p-5">
+        <SpotlightCard tilt3d className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 backdrop-blur-xl">
           <div className="space-y-4">
             <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">Scenario Parameters</h2>
 
@@ -382,31 +384,33 @@ function SiteScreenerPage() {
             <Play className="h-3.5 w-3.5 fill-current" />
             {loading ? "Screening…" : "Run Portfolio Screen"}
           </button>
-        </div>
+        </SpotlightCard>
       </div>
 
       {result && (
         <div className="mt-6 space-y-5">
-          <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] font-mono sm:grid-cols-4 sm:divide-y-0">
-            <div className="p-4">
+          <dl className="grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
+            <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
               <dt className="font-sans text-[11px] text-slate-400">Mean Score</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-[#5BB4F8]">{result.mean_score_100} / 100</dd>
-            </div>
-            <div className="p-4">
+            </SpotlightCard>
+            <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
               <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-rose-400">{result.critical_count}</dd>
-            </div>
-            <div className="p-4">
+            </SpotlightCard>
+            <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
               <dt className="font-sans text-[11px] text-slate-400">High</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{result.high_count}</dd>
-            </div>
-            <div className="p-4">
+            </SpotlightCard>
+            <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
               <dt className="font-sans text-[11px] text-slate-400">In AOI</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{result.in_catchment_count} / {result.total_sites}</dd>
-            </div>
+            </SpotlightCard>
           </dl>
 
-          <div className="overflow-x-auto rounded-xl border border-[#223042] bg-[#101722]">
+          <Portfolio3DChart sites={result.sites} />
+
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B12]/90 shadow-2xl backdrop-blur-xl">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
                 <tr>

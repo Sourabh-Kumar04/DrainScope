@@ -9,7 +9,7 @@ import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/typ
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useCatchment } from "@/lib/catchment-context";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { AnimatedNumber } from "@/components/ui/MotionPrimitives";
+import { AnimatedNumber, SpotlightCard } from "@/components/ui/MotionPrimitives";
 
 interface ParkRoiRow {
   parkName: string;
@@ -180,8 +180,8 @@ function AnalyticsRoiPage() {
         </button>
       </div>
 
-      {/* 3 Scenario Comparison Columns */}
-      <div className="mt-6 grid divide-y divide-slate-800/80 rounded-2xl border border-slate-800/90 bg-[#0B111A] md:grid-cols-3 md:divide-x md:divide-y-0">
+      {/* 3 Scenario Comparison Columns with 3D Isometric Volumetric Cubes */}
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
         {[
           {
             step: "01",
@@ -190,6 +190,7 @@ function AnalyticsRoiPage() {
             data: baseSummary,
             delta: null as string | null,
             deltaTone: "",
+            accent: "#38bdf8",
           },
           {
             step: "02",
@@ -198,6 +199,7 @@ function AnalyticsRoiPage() {
             data: stressSummary,
             delta: !loading && stressCritDelta !== 0 ? `${stressCritDelta > 0 ? "+" : ""}${stressCritDelta} Critical` : null,
             deltaTone: stressCritDelta > 0 ? "text-rose-400" : "text-emerald-400",
+            accent: "#f43f5e",
           },
           {
             step: "03",
@@ -206,43 +208,54 @@ function AnalyticsRoiPage() {
             data: nbsSummary,
             delta: !loading && (nbsCritDelta !== 0 || nbsRiskDelta !== 0) ? `${nbsCritDelta} Crit · ${nbsRiskDelta > 0 ? "+" : ""}${nbsRiskDelta}%` : null,
             deltaTone: nbsCritDelta <= 0 ? "text-emerald-400" : "text-rose-400",
+            accent: "#10b981",
           },
-        ].map((c) => (
-          <div key={c.step} className="p-5">
-            <div className="flex items-baseline justify-between gap-2">
-              <div>
-                <span className="font-mono text-[10px] text-slate-500">{c.step} · </span>
-                <span className="text-xs font-semibold text-white">{c.title}</span>
-                <p className="mt-0.5 text-[11px] text-slate-400">{c.sub}</p>
+        ].map((c) => {
+          const maxCrit = Math.max(1, stressSummary?.critical_count ?? 1, baseSummary?.critical_count ?? 1);
+          const colH = Math.round(14 + ((c.data?.critical_count ?? 0) / maxCrit) * 44);
+          return (
+            <SpotlightCard key={c.step} tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 backdrop-blur-xl">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="font-mono text-[10px] text-slate-500">{c.step} · </span>
+                  <span className="text-xs font-semibold text-white">{c.title}</span>
+                  <p className="mt-0.5 text-[11px] text-slate-400">{c.sub}</p>
+                  {c.delta && <p className={`mt-1.5 font-mono text-[11px] font-semibold ${c.deltaTone}`}>{c.delta}</p>}
+                </div>
+                <svg viewBox="0 0 64 72" className="h-14 w-12 shrink-0" aria-hidden="true">
+                  <polygon points="8,60 32,70 56,60 32,50" fill="#0F172A" stroke="#1E293B" strokeWidth="1" />
+                  <polygon points={`14,${56 - colH} 32,${49 - colH} 50,${56 - colH} 32,${63 - colH}`} fill={c.accent} fillOpacity="0.85" />
+                  <polygon points={`14,${56 - colH} 32,${63 - colH} 32,63 14,56`} fill={c.accent} fillOpacity="0.48" />
+                  <polygon points={`32,${63 - colH} 50,${56 - colH} 50,56 32,63`} fill={c.accent} fillOpacity="0.28" />
+                </svg>
               </div>
-              {c.delta && <span className={`font-mono text-[11px] font-semibold ${c.deltaTone}`}>{c.delta}</span>}
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-800/70 pt-3.5 font-mono">
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Critical</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-400">
-                  {c.data ? <AnimatedNumber value={c.data.critical_count} /> : "—"}
-                </p>
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3.5 font-mono">
+                <div>
+                  <p className="font-sans text-[10px] text-slate-400">Critical</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-400">
+                    {c.data ? <AnimatedNumber value={c.data.critical_count} /> : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-sans text-[10px] text-slate-400">High</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-300">
+                    {c.data ? <AnimatedNumber value={c.data.high_count} /> : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-sky-400">
+                    {c.data ? <AnimatedNumber value={Math.round(c.data.mean_wsi * 100)} suffix="%" /> : "—"}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">High</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-300">
-                  {c.data ? <AnimatedNumber value={c.data.high_count} /> : "—"}
-                </p>
-              </div>
-              <div>
-                <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-sky-400">
-                  {c.data ? <AnimatedNumber value={Math.round(c.data.mean_wsi * 100)} suffix="%" /> : "—"}
-                </p>
-              </div>
-            </div>
-          </div>
-        ))}
+            </SpotlightCard>
+          );
+        })}
       </div>
 
       {!error && !loading && sensitivityCritical.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#223042] bg-[#101722] px-4 py-2.5 font-mono text-[11px]">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#070B12]/90 px-4 py-2.5 font-mono text-[11px] backdrop-blur-xl">
           <span className="text-slate-400">NbS Range ({sensitivityNbsLow}–{sensitivityNbsHigh}%)</span>
           <span className="text-white">
             {Math.min(...sensitivityCritical)}–{Math.max(...sensitivityCritical)} Critical · {Math.round(Math.min(...sensitivityMeanWsi) * 100)}–{Math.round(Math.max(...sensitivityMeanWsi) * 100)}% Mean WSI
@@ -251,7 +264,7 @@ function AnalyticsRoiPage() {
       )}
 
       {/* Park Detention Table */}
-      <div className="mt-6 rounded-xl border border-[#223042] bg-[#101722] p-5">
+      <div className="mt-6 rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 shadow-2xl backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#223042] pb-4">
           <div>
             <h2 className="text-sm font-semibold text-white">Adjacent Park Detention Candidates (&le;350m)</h2>

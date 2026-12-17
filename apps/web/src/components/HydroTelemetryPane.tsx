@@ -216,8 +216,6 @@ export default function HydroTelemetryPane({
   );
   const livePondCm = Math.round((activeZone?.est_ponding_cm ?? 0) * displayProgress);
   const waterFrac = Math.min(1, Math.max(0.08, livePondCm / 55));
-  const waterY = 82 - waterFrac * 24;
-  const dipDepthY = activeZone?.underpass_trap ? 86 : cleanSinkM > 0.2 ? 82 : 76;
 
   return (
     <aside className="flex h-auto flex-col gap-3 overflow-visible pr-0.5 lg:h-full lg:overflow-y-auto">
@@ -353,31 +351,52 @@ export default function HydroTelemetryPane({
 
         {activeZone ? (
           <>
-            <svg viewBox="0 0 440 108" className="mt-2 h-[88px] w-full" role="img" aria-label="Zone elevation and ponding cross section">
+            <svg viewBox="0 0 440 124" className="mt-2 h-[96px] w-full" role="img" aria-label="3D isometric terrain and water ponding cutaway">
               <defs>
-                <linearGradient id="ground-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#1E293B" stopOpacity="0.85" />
-                  <stop offset="100%" stopColor="#090F1A" stopOpacity="0.98" />
+                <linearGradient id="iso-top" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#1E293B" stopOpacity="0.92" />
+                  <stop offset="100%" stopColor="#0F172A" stopOpacity="0.98" />
                 </linearGradient>
-                <linearGradient id="water-fill" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="iso-left" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0F172A" />
+                  <stop offset="100%" stopColor="#050811" />
+                </linearGradient>
+                <linearGradient id="iso-right" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#172336" />
+                  <stop offset="100%" stopColor="#070C15" />
+                </linearGradient>
+                <linearGradient id="water-top" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.72" />
+                  <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.48" />
+                </linearGradient>
+                <linearGradient id="water-side" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.58" />
-                  <stop offset="100%" stopColor="#0284C7" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="#0369A1" stopOpacity="0.28" />
                 </linearGradient>
               </defs>
-              {[22, 46, 70, 94].map((y) => (
-                <line key={y} x1="34" y1={y} x2="426" y2={y} stroke="#1B2736" strokeWidth="1" />
-              ))}
-              <text x="4" y="25" fill="#647B94" fontSize="8" fontFamily="var(--font-mono)">+3m</text>
-              <text x="4" y="49" fill="#647B94" fontSize="8" fontFamily="var(--font-mono)">+1m</text>
-              <text x="4" y="73" fill="#647B94" fontSize="8" fontFamily="var(--font-mono)">0m</text>
-              <text x="4" y="96" fill="#647B94" fontSize="8" fontFamily="var(--font-mono)">DIP</text>
-              <path d={`M112,${waterY.toFixed(1)} L332,${waterY.toFixed(1)} L318,${dipDepthY} L140,${dipDepthY} Z`} fill="url(#water-fill)" />
-              <line x1="114" y1={waterY} x2="330" y2={waterY} stroke="#7DD3FC" strokeWidth="1.5" />
-              <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42 L426,102 L34,102 Z`} fill="url(#ground-fill)" />
-              <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42`} fill="none" stroke="#64748B" strokeWidth="1.6" />
-              <line x1="138" y1="96" x2="356" y2="96" stroke="#5BB4F8" strokeWidth="1" strokeDasharray="3 3" />
-              <rect x="136" y={Math.max(8, waterY - 20)} width="196" height="15" rx="3" fill="#0B1017" fillOpacity="0.9" stroke="#223042" strokeWidth="0.8" />
-              <text x="234" y={Math.max(18.5, waterY - 9.5)} textAnchor="middle" fill="#E6EDF5" fontSize="8.5" fontFamily="var(--font-mono)">
+              {/* Isometric DEM Block Base */}
+              <polygon points="48,54 220,16 392,54 220,92" fill="url(#iso-top)" stroke="#334155" strokeWidth="1" />
+              <polygon points="48,54 220,92 220,118 48,80" fill="url(#iso-left)" stroke="#1E293B" strokeWidth="1" />
+              <polygon points="220,92 392,54 392,80 220,118" fill="url(#iso-right)" stroke="#1E293B" strokeWidth="1" />
+              {/* Recessed Basin Floor */}
+              <polygon points="122,56 220,34 318,56 220,78" fill="#070D17" stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="0.9" />
+              {/* Dynamic 3D Extruded Water Volume */}
+              {(() => {
+                const lift = Math.max(4, Math.min(26, waterFrac * 26));
+                const topCenterY = (56 - lift).toFixed(1);
+                const topNorthY = (34 - lift).toFixed(1);
+                const topSouthY = (78 - lift).toFixed(1);
+                return (
+                  <g>
+                    <polygon points={`122,${topCenterY} 220,${topNorthY} 318,${topCenterY} 220,${topSouthY}`} fill="url(#water-top)" stroke="#7DD3FC" strokeWidth="1.2" />
+                    <polygon points={`122,${topCenterY} 220,${topSouthY} 220,78 122,56`} fill="url(#water-side)" />
+                    <polygon points={`220,${topSouthY} 318,${topCenterY} 318,56 220,78`} fill="#0284C7" fillOpacity="0.34" />
+                  </g>
+                );
+              })()}
+              <text x="54" y="106" fill="#647B94" fontSize="8" fontFamily="var(--font-mono)">DEM DIP −{cleanSinkM.toFixed(1)}m</text>
+              <rect x="242" y="4" width="186" height="16" rx="4" fill="#06090F" fillOpacity="0.92" stroke="#38BDF8" strokeOpacity="0.35" strokeWidth="0.8" />
+              <text x="335" y="14.5" textAnchor="middle" fill="#E0F2FE" fontSize="8.5" fontFamily="var(--font-mono)">
                 Ponding ~{livePondCm} cm · {activeZone.impervious_pct}% paved
               </text>
             </svg>

@@ -12,6 +12,7 @@ import { useOidcSession } from "@/lib/oidc-context";
 import { useCatchment } from "@/lib/catchment-context";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Slider } from "@/components/ui/Slider";
+import { SpotlightCard } from "@/components/ui/MotionPrimitives";
 
 type AboutTab = "accuracy" | "calibrate" | "report" | "sources";
 
@@ -385,18 +386,18 @@ export default function AboutDataPage() {
       </div>
 
       {validation?.roc_auc != null && (
-        <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] border-b border-[#223042] font-mono sm:grid-cols-5 sm:divide-y-0">
+        <dl className="mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-5">
           {[
             [validation.validated ? "Holdout AUC" : "In-Sample AUC", calResult ? `${calResult.calibrated_roc_auc.toFixed(3)}*` : String(validation.roc_auc), "text-[#5BB4F8]"],
             ["Top-10% Lift", `${calResult ? calResult.calibrated_lift_10_pct.toFixed(2) : validation.lift_top_10_pct}×`, "text-emerald-400"],
             ["Top-20% Hit Rate", `${calResult ? calResult.hit_rate_top_20_pct : validation.hit_rate_top_20_pct}%`, "text-white"],
             ["Incident Points", String(validation.incident_points_in_aoi), "text-amber-300"],
             ["Total Cells", validation.total_cells.toLocaleString(), "text-slate-300"],
-          ].map(([lbl, val, cls], idx) => (
-            <div key={lbl} className={`py-4 ${idx === 0 ? "pr-4" : idx === 4 ? "pl-4" : "px-4"}`}>
+          ].map(([lbl, val, cls]) => (
+            <SpotlightCard key={lbl} tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
               <dt className="font-sans text-[11px] text-slate-400">{lbl}</dt>
               <dd className={`mt-1 text-xl font-semibold tabular-nums ${cls}`}>{val}</dd>
-            </div>
+            </SpotlightCard>
           ))}
         </dl>
       )}
@@ -416,7 +417,7 @@ export default function AboutDataPage() {
 
       {tab === "accuracy" && ablation && (
         <div className="mt-6 space-y-6">
-          <div className="rounded-xl border border-[#223042] bg-[#101722] p-5">
+          <SpotlightCard className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 backdrop-blur-xl">
             <h2 className="text-sm font-semibold text-white">Factor Ablation</h2>
             <p className="mt-0.5 text-xs text-slate-400">Change in ROC-AUC and top-10% lift when removing each input signal.</p>
             <div className="mt-4 divide-y divide-white/[0.07]">
@@ -429,11 +430,11 @@ export default function AboutDataPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </SpotlightCard>
 
-          <div className="grid divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <div className="grid gap-3 sm:grid-cols-2">
             {ablation.spatial_blocks.map((blk) => (
-              <div key={blk.quadrant} className="p-4 text-xs">
+              <SpotlightCard key={blk.quadrant} tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 text-xs backdrop-blur-xl">
                 <div className="flex items-center justify-between">
                   <p className="font-semibold text-white">{blk.quadrant}</p>
                   <span className="font-mono text-[11px] text-emerald-400">{blk.lift_top_10_pct.toFixed(2)}× lift</span>
@@ -441,7 +442,10 @@ export default function AboutDataPage() {
                 <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-400">
                   {blk.cell_count.toLocaleString()} cells · {blk.positive_cells} {blk.positive_cells === 1 ? "positive" : "positives"} · AUC <span className="text-sky-400">{blk.roc_auc.toFixed(3)}</span>
                 </p>
-              </div>
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400" style={{ width: `${Math.min(100, Math.round(blk.roc_auc * 100))}%` }} />
+                </div>
+              </SpotlightCard>
             ))}
           </div>
         </div>

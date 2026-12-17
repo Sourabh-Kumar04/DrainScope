@@ -11,11 +11,11 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
   const isMapWorkspace = pathname === "/map" || pathname.startsWith("/map/");
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0B1017] text-[#E6EDF5]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#04070D] text-[#E6EDF5]">
       <WorkspaceNav />
       <div
         ref={scrollRef}
-        className={`relative flex-1 ${isMapWorkspace ? "overflow-hidden" : "overflow-y-auto scroll-smooth"}`}
+        className={`relative flex-1 ${isMapWorkspace ? "overflow-hidden" : "bg-stage-3d overflow-y-auto scroll-smooth"}`}
       >
         {children}
         {!isMapWorkspace && <ScrollToTop containerRef={scrollRef} />}

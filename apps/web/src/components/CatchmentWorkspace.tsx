@@ -568,7 +568,7 @@ export default function CatchmentWorkspace() {
           <CatchmentMap
             boundary={boundary}
             defaultCenter={activeCatchment?.center_wgs84}
-            defaultZoom={Math.max(12.0, activeCatchment?.default_zoom ?? 12.0)}
+            defaultZoom={Math.max(13.4, activeCatchment?.default_zoom ?? 13.4)}
             defaultBbox={activeCatchment?.bbox_wgs84}
             zones={zones}
             hexes={hexes}
@@ -733,16 +733,38 @@ export default function CatchmentWorkspace() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIs3D((v) => !v)}
-              aria-pressed={is3D}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
-                is3D ? "border-sky-400/50 bg-sky-500/20 text-sky-300" : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-white"
-              }`}
-            >
-              <Box className="h-3 w-3" /> {is3D ? "3D" : "2D"}
-            </button>
+            <div role="group" aria-label="3D surface mode" className="inline-flex items-center rounded-lg border border-white/[0.08] bg-white/[0.03] p-0.5 font-mono text-[10px]">
+              <button
+                type="button"
+                onClick={() => { setIs3D(true); setDisplayMode("contours"); }}
+                aria-pressed={is3D && displayMode === "contours"}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold transition ${
+                  is3D && displayMode === "contours" ? "bg-sky-500/25 text-sky-300" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Box className="h-3 w-3" /> 3D Basins
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIs3D(true); setDisplayMode("h3"); setSelectedZone(null); }}
+                aria-pressed={is3D && displayMode === "h3"}
+                className={`rounded-md px-2 py-0.5 font-semibold transition ${
+                  is3D && displayMode === "h3" ? "bg-sky-500/25 text-sky-300" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                3D H3
+              </button>
+              <button
+                type="button"
+                onClick={() => setIs3D(false)}
+                aria-pressed={!is3D}
+                className={`rounded-md px-2 py-0.5 font-semibold transition ${
+                  !is3D ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                2D
+              </button>
+            </div>
 
             <button
               type="button"

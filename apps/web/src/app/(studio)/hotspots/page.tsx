@@ -10,7 +10,7 @@ import type { CatchmentSummary, ProjectionYear, RiskTier, ZoneFeatureCollection,
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useCatchment } from "@/lib/catchment-context";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { AnimatedNumber } from "@/components/ui/MotionPrimitives";
+import { AnimatedNumber, SpotlightCard } from "@/components/ui/MotionPrimitives";
 
 type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm" | "nearest_drain_m" | "park_offset_pct";
 
@@ -203,33 +203,33 @@ function HotspotsRegisterPage() {
       </div>
       {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
-      {/* Hairline KPI Strip */}
-      <dl className="grid grid-cols-2 divide-x divide-y divide-slate-800/80 border-b border-slate-800/80 font-mono sm:grid-cols-4 sm:divide-y-0">
-        <div className="py-4 pr-4">
+      {/* 3D KPI Cards Strip */}
+      <dl className="mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
+        <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
           <dt className="font-sans text-[11px] text-slate-400">Distinct Hotspots</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-white">
             {loading ? "—" : <AnimatedNumber value={kpis.hotspots} />}
           </dd>
           <dd className="text-[10px] text-slate-500">{loading ? "" : `${kpis.total.toLocaleString()} severity zones`}</dd>
-        </div>
-        <div className="py-4 px-4">
+        </SpotlightCard>
+        <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-rose-400">
             {loading ? "—" : <AnimatedNumber value={kpis.critical} />}
           </dd>
-        </div>
-        <div className="py-4 px-4">
+        </SpotlightCard>
+        <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
           <dt className="font-sans text-[11px] text-slate-400">High</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">
             {loading ? "—" : <AnimatedNumber value={kpis.high} />}
           </dd>
-        </div>
-        <div className="py-4 pl-4">
+        </SpotlightCard>
+        <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
           <dt className="font-sans text-[11px] text-slate-400">Underpass Traps</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-200">
             {loading ? "—" : <AnimatedNumber value={kpis.underpasses} />}
           </dd>
-        </div>
+        </SpotlightCard>
       </dl>
 
       {/* Filter & Scenario Bar */}
@@ -284,7 +284,7 @@ function HotspotsRegisterPage() {
       </div>
 
       {/* Table */}
-      <div className="mt-5 overflow-x-auto rounded-xl border border-[#223042] bg-[#101722]">
+      <div className="mt-5 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B12]/90 shadow-2xl backdrop-blur-xl">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
             <tr>
@@ -357,7 +357,15 @@ function HotspotsRegisterPage() {
                   </td>
                   <td className="px-3 py-3 font-mono font-semibold tabular-nums text-white">{Math.round(z.ips_score * 100)}</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-slate-200">{Math.round(z.wsi_score * 100)}</td>
-                  <td className="px-3 py-3 font-mono tabular-nums text-rose-300">~{z.est_ponding_cm} cm</td>
+                  <td className="px-3 py-3 font-mono tabular-nums text-rose-300">
+                    <div>~{z.est_ponding_cm} cm</div>
+                    <div className="mt-1 h-1 w-14 overflow-hidden rounded-full bg-white/[0.07]">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-sky-400 to-rose-400"
+                        style={{ width: `${Math.min(100, Math.max(12, Math.round((z.est_ponding_cm / 50) * 100)))}%` }}
+                      />
+                    </div>
+                  </td>
                   <td className="px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
                   <td className="px-3 py-3">
                     <p className="text-slate-200">{z.nearest_drain_name}</p>

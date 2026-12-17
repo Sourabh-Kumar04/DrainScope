@@ -141,7 +141,8 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const basemapInitRef = useRef<BasemapMode>(basemap);
   const hasCenteredRef = useRef(false);
   const [styleVersion, setStyleVersion] = useState(0);
-  const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; zone: ZoneProperties } | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; zone: ZoneProperties; elevM?: number | null } | null>(null);
+  const [cursorElevM, setCursorElevM] = useState<number | null>(null);
   const [deckRuntime, setDeckRuntime] = useState<DeckRuntime | null>(null);
   const [deckLoadError, setDeckLoadError] = useState<string | null>(null);
   const [deckLoadAttempt, setDeckLoadAttempt] = useState(0);
@@ -184,14 +185,16 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   }, []);
 
   const installNative3DLayers = (map: maplibregl.Map) => {
-    const firstSymbolId = (map.getStyle()?.layers ?? []).find((l) => l.type === "symbol")?.id;
+    const layers = map.getStyle()?.layers ?? [];
+    const firstSymbolId = layers.find((l) => l.type === "symbol")?.id;
+    const waterLayerId = layers.find((l) => l.id === "water" || l.id === "waterway" || l.id.startsWith("water"))?.id;
     const cur = liveRef.current;
 
-    try { map.setLight({ anchor: "viewport", color: "#e2e8f0", intensity: 0.55, position: [1.5, 195, 38] }); } catch {}
+    try { map.setLight({ anchor: "viewport", color: "#f0f9ff", intensity: 0.95, position: [1.35, 215, 32] }); } catch {}
     try {
       (map as unknown as { setSky?: (s: Record<string, unknown>) => void }).setSky?.({
-        "sky-color": "#090f1a", "sky-horizon-blend": 0.45, "horizon-color": "#111c2d",
-        "horizon-fog-blend": 0.65, "fog-color": "#0b1220", "fog-ground-blend": 0.35,
+        "sky-color": "#060d18", "sky-horizon-blend": 0.42, "horizon-color": "#11223b",
+        "horizon-fog-blend": 0.65, "fog-color": "#09111f", "fog-ground-blend": 0.35,
       });
     } catch {}
 
@@ -208,8 +211,14 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       if (!map.getLayer("terrain-hillshade")) {
         map.addLayer({
           id: "terrain-hillshade", type: "hillshade", source: "aws-terrarium-hillshade",
-          paint: { "hillshade-exaggeration": 0.32, "hillshade-shadow-color": "#020617", "hillshade-highlight-color": "#38bdf8", "hillshade-accent-color": "#0f172a" },
-        }, firstSymbolId);
+          paint: {
+            "hillshade-exaggeration": 1.0,
+            "hillshade-illumination-anchor": "viewport",
+            "hillshade-shadow-color": "#02050a",
+            "hillshade-highlight-color": "#38bdf8",
+            "hillshade-accent-color": "#1e3a5f",
+          },
+        }, waterLayerId ?? firstSymbolId);
       }
     } catch {}
 
@@ -250,9 +259,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       id: "ds-zones-extrusion", type: "fill-extrusion", source: "ds-zones",
       paint: {
         "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e"],
-        "fill-extrusion-height": ["*", ["coalesce", ["get", "est_ponding_cm"], 18], 1.25],
+        "fill-extrusion-height": ["+", 48, ["*", ["coalesce", ["get", "est_ponding_cm"], 18], 7.5]],
         "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 0.65,
+        "fill-extrusion-opacity": 0.86,
         "fill-extrusion-vertical-gradient": true,
       },
     }, firstSymbolId);
@@ -276,14 +285,29 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     });
 
     try {
-      if (!map.getSource("openfreemap")) map.addSource("openfreemap", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
+      const hasProtomaps = Boolean(map.getSource("protomaps"));
+      if (!hasProtomaps && !map.getSource("openfreemap")) {
+        map.addSource("openfreemap", { type: "vector", url: "https://tiles.openfreemap.org/planet" });
+      }
       addSafe({
-        id: "drainscope-3d-buildings", source: "openfreemap", "source-layer": "building", type: "fill-extrusion", minzoom: 11,
+        id: "drainscope-3d-buildings",
+        source: hasProtomaps ? "protomaps" : "openfreemap",
+        "source-layer": hasProtomaps ? "buildings" : "building",
+        type: "fill-extrusion",
+        minzoom: 12.2,
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 10], 0, "#151f2e", 18, "#1e293b", 40, "#334155", 70, "#475569"],
-          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
-          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.45, "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-color": [
+            "interpolate", ["linear"],
+            ["coalesce", ["get", "height"], ["get", "render_height"], 14],
+            0, "#1c2b45",
+            16, "#294066",
+            36, "#3b5b8c",
+            70, "#60a5fa",
+          ],
+          "fill-extrusion-height": ["*", ["coalesce", ["get", "height"], ["get", "render_height"], 14], 2.4],
+          "fill-extrusion-base": ["coalesce", ["get", "min_height"], ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.82,
+          "fill-extrusion-vertical-gradient": true,
         },
       }, firstSymbolId);
     } catch {}
@@ -341,10 +365,10 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       container: containerRef.current,
       style: resolveBasemapStyle(basemapInitRef.current),
       center: liveRef.current.defaultCenter ?? [77.2248, 28.625],
-      zoom: liveRef.current.defaultZoom ?? 12.0,
+      zoom: liveRef.current.defaultZoom ?? 13.4,
       maxZoom: 17,
-      pitch: liveRef.current.is3D ? 52 : 0,
-      bearing: liveRef.current.is3D ? -24 : 0,
+      pitch: liveRef.current.is3D ? 64 : 0,
+      bearing: liveRef.current.is3D ? -28 : 0,
       maxPitch: 75,
       antialias: true,
       attributionControl: { compact: true, customAttribution: "Elevation: AWS Terrarium tiles" },
@@ -478,11 +502,17 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     });
 
     map.on("mousemove", (e) => {
+      let elevM: number | null = null;
+      try {
+        const q = map.queryTerrainElevation(e.lngLat);
+        if (typeof q === "number" && Number.isFinite(q)) elevM = Math.round(q);
+      } catch {}
+      setCursorElevM(elevM);
       const hit = queryPriority(e.point, 10);
       map.getCanvas().style.cursor = hit ? "pointer" : "";
       if ((hit?.layerId === "ds-zones-fill" || hit?.layerId === "ds-zones-extrusion") && typeof hit.feature.properties?.zone_id === "string") {
         const full = zonesByIdRef.current.get(hit.feature.properties.zone_id);
-        if (full) return setHoverInfo({ x: e.point.x, y: e.point.y, zone: full });
+        if (full) return setHoverInfo({ x: e.point.x, y: e.point.y, zone: full, elevM });
       }
       setHoverInfo(null);
     });
@@ -523,12 +553,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     try {
       if (map.getSource("aws-terrarium-terrain")) {
         const has = Boolean(map.getTerrain());
-        if (use3DTerrain && !has) map.setTerrain({ source: "aws-terrarium-terrain", exaggeration: 2.5 });
+        if (use3DTerrain && !has) map.setTerrain({ source: "aws-terrarium-terrain", exaggeration: 22.0 });
         else if (!use3DTerrain && has) map.setTerrain(null);
       }
     } catch { map.setTerrain(null); }
-    const targetPitch = is3D ? 52 : 0;
-    if (Math.abs(map.getPitch() - targetPitch) > 1) map.easeTo({ pitch: targetPitch, bearing: is3D ? -24 : 0, duration: 650 });
+    const targetPitch = is3D ? 64 : 0;
+    if (Math.abs(map.getPitch() - targetPitch) > 1) map.easeTo({ pitch: targetPitch, bearing: is3D ? -28 : 0, duration: 650 });
   }, [styleVersion, is3D, displayMode]);
 
   useEffect(() => {
@@ -540,6 +570,8 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const showContours = displayMode === "contours";
     const visMap: Record<string, boolean> = {
       "terrain-hillshade": is3D && showContours && basemap === "dark",
+      "building": !is3D,
+      "building-top": !is3D,
       "drainscope-3d-buildings": is3D,
       "ds-zones-fill": showContours && !is3D,
       "ds-zones-extrusion": showContours && is3D,
@@ -580,9 +612,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e",
       ]);
       map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-height", [
-        "*", ["coalesce", ["get", "est_ponding_cm"], 18], displayProgress, 1.25,
+        "+", 48, ["*", ["coalesce", ["get", "est_ponding_cm"], 18], displayProgress, 7.5],
       ]);
-      map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-opacity", Math.max(0.42, Math.min(0.76, contourOpacity * 0.72)));
+      map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-opacity", Math.max(0.68, Math.min(0.92, contourOpacity * 0.9)));
     }
     if (map.getLayer("ds-zones-fill")) {
       map.setFilter("ds-zones-fill", stormFilter);
@@ -671,7 +703,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       for (const pt of [z.nearest_drain_coord, z.nearest_park_m <= 450 ? z.nearest_park_coord : null]) {
         if (pt) { minLng = Math.min(minLng, pt[0]); maxLng = Math.max(maxLng, pt[0]); minLat = Math.min(minLat, pt[1]); maxLat = Math.max(maxLat, pt[1]); }
       }
-      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.8, pitch: liveRef.current.is3D ? 52 : 0, duration: 750 });
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.8, pitch: liveRef.current.is3D ? 64 : 0, duration: 750 });
     } else if (!selectedZoneId && !flyTarget && !hasCenteredRef.current && activeCatchment?.center_wgs84) {
       hasCenteredRef.current = true;
     }
@@ -679,7 +711,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
 
   useEffect(() => {
     if (mapRef.current && flyTarget) {
-      mapRef.current.flyTo({ center: [flyTarget.lng, flyTarget.lat], zoom: flyTarget.zoom, pitch: liveRef.current.is3D ? 52 : 0, bearing: liveRef.current.is3D ? -24 : 0, duration: 850 });
+      mapRef.current.flyTo({ center: [flyTarget.lng, flyTarget.lat], zoom: flyTarget.zoom, pitch: liveRef.current.is3D ? 64 : 0, bearing: liveRef.current.is3D ? -28 : 0, duration: 850 });
     }
   }, [flyTarget]);
 
@@ -706,9 +738,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const deckLayers = useMemo<Layer[]>(() => {
     if (displayMode !== "h3" || hexes.length === 0 || !deckRuntime) return [];
     return [new deckRuntime.H3HexagonLayer<HexFeature>({
-      id: "catchment-h3-unsmoothed-layer", data: hexes, extruded: is3D, elevationScale: is3D ? 45 * stormProgress : 0,
-      getElevation: (d) => d[metric], filled: true, stroked: true, lineWidthMinPixels: 0.75,
-      getHexagon: (d) => d.h3_id, getFillColor: (d) => hexFillColor(d[metric], contourOpacity), getLineColor: [255, 255, 255, 24],
+      id: "catchment-h3-unsmoothed-layer", data: hexes, extruded: is3D, elevationScale: is3D ? 1250 * stormProgress : 0,
+      getElevation: (d) => Math.max(0.08, d[metric]), filled: true, stroked: true, lineWidthMinPixels: 1.0,
+      getHexagon: (d) => d.h3_id, getFillColor: (d) => hexFillColor(d[metric], Math.max(0.82, contourOpacity)), getLineColor: [125, 211, 252, 95],
       updateTriggers: { getFillColor: [metric, contourOpacity], getElevation: [metric, is3D, stormProgress] },
     })];
   }, [displayMode, hexes, deckRuntime, is3D, metric, contourOpacity, stormProgress]);
@@ -737,6 +769,14 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       <div ref={containerRef} className="h-full w-full" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#06090F]/75 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06090F]/65 to-transparent" />
+      {is3D && (
+        <div className="pointer-events-none absolute bottom-[78px] left-3.5 z-20 hidden items-center gap-2 rounded-xl border border-sky-400/20 bg-[#06090F]/85 px-2.5 py-1 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+          <span className="text-sky-300">TERRAIN 22×</span>
+          <span className="text-slate-500">·</span>
+          <span>{cursorElevM !== null ? `${cursorElevM} m ASL` : displayMode === "h3" ? "3D H3 COLUMNS" : "3D BUILDINGS + DEM"}</span>
+        </div>
+      )}
       {displayMode === "h3" && hexes.length === 0 && h3DataLoading && !h3DataError && (
         <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-[#223042] bg-[#101722]/95 px-3 py-2 font-mono text-[10px] text-slate-200 shadow-lg">
           Loading H3 grid data…
@@ -771,7 +811,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           </div>
           <p className="mt-0.5 text-[11px] text-slate-300">{hoverInfo.zone.diagnosis_headline}</p>
           <p className="mt-1 font-mono text-[10px] tabular-nums text-slate-400">
-            1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute > 0 && stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · {hoverInfo.zone.rain_to_flood_mm >= 150 ? "High-WSI onset >150 mm/hr" : `Floods at ≥${hoverInfo.zone.rain_to_flood_mm} mm/hr`}
+            1-hr Peak ~{hoverInfo.zone.est_ponding_cm} cm{stormMinute > 0 && stormMinute < 60 ? ` (T+${Math.round(stormMinute)}m: ~${Math.round(hoverInfo.zone.est_ponding_cm * stormProgress)} cm)` : ""} · {hoverInfo.zone.rain_to_flood_mm >= 150 ? "High-WSI onset >150 mm/hr" : `Floods at ≥${hoverInfo.zone.rain_to_flood_mm} mm/hr`}{typeof hoverInfo.elevM === "number" ? ` · DEM ${hoverInfo.elevM}m` : ""}
           </p>
         </div>
       )}

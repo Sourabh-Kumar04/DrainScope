@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useMotionTemplate, useMotionValue, type HTMLMotionProps } from "motion/react";
+import { motion, useMotionTemplate, useMotionValue, useSpring, type HTMLMotionProps } from "motion/react";
 import { cn } from "@/lib/cn";
 
 export function AnimatedNumber({
@@ -60,32 +60,53 @@ export function AnimatedNumber({
 interface SpotlightCardProps extends HTMLMotionProps<"div"> {
   spotlightColor?: string;
   hoverLift?: boolean;
+  tilt3d?: boolean;
   children: React.ReactNode;
 }
 
 export function SpotlightCard({
   spotlightColor = "rgba(56, 189, 248, 0.16)",
   hoverLift = false,
+  tilt3d = false,
   className,
   children,
   onMouseMove,
+  onMouseLeave,
   ...props
 }: SpotlightCardProps) {
   const mouseX = useMotionValue(-1000);
   const mouseY = useMotionValue(-1000);
+  const rawRx = useMotionValue(0);
+  const rawRy = useMotionValue(0);
+  const rotateX = useSpring(rawRx, { stiffness: 260, damping: 24 });
+  const rotateY = useSpring(rawRy, { stiffness: 260, damping: 24 });
   const spotlight = useMotionTemplate`radial-gradient(320px circle at ${mouseX}px ${mouseY}px, ${spotlightColor}, transparent 72%)`;
 
   return (
     <motion.div
       whileHover={hoverLift ? { y: -3, transition: { type: "spring", stiffness: 380, damping: 28 } } : undefined}
+      style={tilt3d ? { transformPerspective: 900, rotateX, rotateY } : undefined}
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
-        mouseX.set(e.clientX - rect.left);
-        mouseY.set(e.clientY - rect.top);
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        mouseX.set(px);
+        mouseY.set(py);
+        if (tilt3d && rect.width > 0 && rect.height > 0) {
+          rawRy.set(((px / rect.width) - 0.5) * 6.5);
+          rawRx.set(-((py / rect.height) - 0.5) * 6.5);
+        }
         onMouseMove?.(e);
       }}
+      onMouseLeave={(e) => {
+        if (tilt3d) {
+          rawRx.set(0);
+          rawRy.set(0);
+        }
+        onMouseLeave?.(e);
+      }}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070C14]/85 backdrop-blur-xl transition-colors hover:border-sky-400/30",
+        "group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070C14]/88 shadow-[0_14px_38px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-colors hover:border-sky-400/35",
         className,
       )}
       {...props}
