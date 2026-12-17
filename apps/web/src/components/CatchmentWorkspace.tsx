@@ -613,7 +613,7 @@ export default function CatchmentWorkspace() {
           />
 
           {/* Top-Left Floating Map Telemetry HUD */}
-          <div className="pointer-events-none absolute left-3.5 top-3.5 z-20 flex flex-col items-start gap-2">
+          <div className="pointer-events-none absolute left-3 top-14 z-20 flex flex-col items-start gap-2 sm:left-3.5 sm:top-3.5">
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               <div className="rounded-xl border border-white/[0.08] bg-[#06090F]/85 px-3 py-1.5 font-mono text-[10px] shadow-xl backdrop-blur-xl">
                 {selectedZone ? (
