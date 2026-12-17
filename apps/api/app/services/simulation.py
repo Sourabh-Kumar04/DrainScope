@@ -414,15 +414,18 @@ _TERRARIUM_TILE_CACHE: dict[tuple[int, int, int], np.ndarray] = {}
 _TERRARIUM_MISS_CACHE: dict[tuple[int, int, int], float] = {}
 
 
-def _fetch_terrarium_tile(z: int, x: int, y: int) -> np.ndarray | None:
+def _fetch_terrarium_tile(
+    z: int, x: int, y: int, *, timeout: float = 5.0, use_miss_cache: bool = False
+) -> np.ndarray | None:
     import time
 
     key = (z, x, y)
     if key in _TERRARIUM_TILE_CACHE:
         return _TERRARIUM_TILE_CACHE[key]
-    missed_at = _TERRARIUM_MISS_CACHE.get(key)
-    if missed_at is not None and (time.monotonic() - missed_at) < 60.0:
-        return None
+    if use_miss_cache:
+        missed_at = _TERRARIUM_MISS_CACHE.get(key)
+        if missed_at is not None and (time.monotonic() - missed_at) < 30.0:
+            return None
     try:
         import io
         import urllib.request
@@ -431,21 +434,32 @@ def _fetch_terrarium_tile(z: int, x: int, y: int) -> np.ndarray | None:
 
         url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
         req = urllib.request.Request(url, headers={"User-Agent": "DrainScope/1.0"})
-        with urllib.request.urlopen(req, timeout=1.5) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read()
         rgb = np.asarray(Image.open(io.BytesIO(raw)).convert("RGB"), dtype=np.float64)
         elev = (rgb[:, :, 0] * 256.0 + rgb[:, :, 1] + rgb[:, :, 2] / 256.0) - 32768.0
         if len(_TERRARIUM_TILE_CACHE) >= 64:
             _TERRARIUM_TILE_CACHE.pop(next(iter(_TERRARIUM_TILE_CACHE)), None)
         _TERRARIUM_TILE_CACHE[key] = elev
+        _TERRARIUM_MISS_CACHE.pop(key, None)
         return elev
     except Exception:  # noqa: BLE001 - tile/network/decoder failures use the offline terrain fallback.
-        _TERRARIUM_MISS_CACHE[key] = time.monotonic()
+        if use_miss_cache:
+            _TERRARIUM_MISS_CACHE[key] = time.monotonic()
         return None
 
 
 def _sample_aws_terrarium_dem(
-    min_lng: float, min_lat: float, max_lng: float, max_lat: float, n: int, z: int = 14
+    min_lng: float,
+    min_lat: float,
+    max_lng: float,
+    max_lat: float,
+    n: int,
+    z: int = 14,
+    *,
+    min_relief: float = 0.05,
+    timeout: float = 5.0,
+    use_miss_cache: bool = False,
 ) -> np.ndarray | None:
     scale = (2**z) * 256.0
     lats = np.linspace(max_lat, min_lat, n)
@@ -474,7 +488,9 @@ def _sample_aws_terrarium_dem(
     )
     for ty in range(ty_min, ty_max + 1):
         for tx in range(tx_min, tx_max + 1):
-            tile = _fetch_terrarium_tile(z, tx, ty)
+            tile = _fetch_terrarium_tile(
+                z, tx, ty, timeout=timeout, use_miss_cache=use_miss_cache
+            )
             if tile is None:
                 return None
             r0, c0 = (ty - ty_min) * 256, (tx - tx_min) * 256
@@ -495,7 +511,9 @@ def _sample_aws_terrarium_dem(
         v10 * (1.0 - fx) + v11 * fx
     ) * fy
     return (
-        grid if np.isfinite(grid).all() and (grid.max() - grid.min()) > 0.05 else None
+        grid
+        if np.isfinite(grid).all() and (grid.max() - grid.min()) >= min_relief
+        else None
     )
 
 
@@ -2908,7 +2926,15 @@ class CatchmentEngine:
             d_lat = 30.0 / 111132.0
             d_lng = 30.0 / (111320.0 * max(0.2, math.cos(math.radians(lat))))
             window_vals = _sample_aws_terrarium_dem(
-                lng - d_lng, lat - d_lat, lng + d_lng, lat + d_lat, 3, z=14
+                lng - d_lng,
+                lat - d_lat,
+                lng + d_lng,
+                lat + d_lat,
+                3,
+                z=14,
+                min_relief=0.0,
+                timeout=2.5,
+                use_miss_cache=True,
             )
 
         if window_vals is None or window_vals.size != 9:

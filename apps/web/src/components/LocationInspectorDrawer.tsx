@@ -19,7 +19,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { fetchLocationInspection } from "@/lib/api";
 import type {
   LocationInspectionResponse,
@@ -49,20 +49,10 @@ const TIER_CLASS: Record<RiskTier, string> = {
 };
 
 const SOLUTION_META = {
-  engineering: { icon: Wrench, label: "Engineering", cls: "border-[#5BB4F8]/45 bg-[#5BB4F8]/10 text-[#7DD3FC]" },
+  engineering: { icon: Wrench, label: "Engineering", cls: "border-sky-500/45 bg-sky-500/10 text-sky-300" },
   nbs: { icon: Sprout, label: "Nature-based", cls: "border-emerald-400/45 bg-emerald-500/10 text-emerald-200" },
   maintenance: { icon: Factory, label: "Maintenance", cls: "border-amber-400/45 bg-amber-500/10 text-amber-200" },
 } as const;
-
-const sectionVariants = {
-  hidden: { opacity: 0, y: 14 },
-  visible: { opacity: 1, y: 0 },
-};
-
-const containerVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.06 } },
-};
 
 function formatOptional(value: number | null | undefined, suffix: string, digits = 1): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
@@ -151,15 +141,13 @@ export default function LocationInspectorDrawer({
   }, [catchmentSlug, target.lat, target.lng, rainfallMmHr, projectionYears, nbsPct, parkDetention, onSarAvailability]);
 
   return (
-    <AnimatePresence>
     <motion.aside
       role="dialog"
       aria-label="Location inspection drawer"
-      initial={isMobile ? { y: "100%" } : { x: 400, opacity: 0 }}
-      animate={isMobile ? { y: 0 } : { x: 0, opacity: 1 }}
-      exit={isMobile ? { y: "100%" } : { x: 400, opacity: 0 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[#223042] bg-[#0F1622]/97 shadow-2xl backdrop-blur-xl max-md:inset-x-0 max-md:top-auto max-md:max-h-[82vh] max-md:rounded-t-2xl max-md:border-l-0 max-md:border-t"
+      initial={isMobile ? { y: "100%", opacity: 0.9 } : { x: 360, opacity: 0.9 }}
+      animate={isMobile ? { y: 0, opacity: 1 } : { x: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 360, damping: 34 }}
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-800/90 bg-[#070B12]/98 text-slate-100 shadow-2xl shadow-black/80 backdrop-blur-xl max-md:inset-x-0 max-md:top-auto max-md:max-h-[82vh] max-md:rounded-t-2xl max-md:border-l-0 max-md:border-t"
     >
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#223042] px-4 py-3">
         <div className="min-w-0">
@@ -204,8 +192,8 @@ export default function LocationInspectorDrawer({
         )}
 
         {!loading && inspection && (
-          <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
-            <motion.section variants={sectionVariants} aria-label="Location and zone match" className="rounded-lg border border-[#223042] bg-[#101722] p-3">
+          <div className="space-y-3.5">
+            <section aria-label="Location and zone match" className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3.5">
               <h3 className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
                 <Layers className="h-3 w-3 text-[#5BB4F8]" /> Location &amp; Zone Match
               </h3>
@@ -253,9 +241,9 @@ export default function LocationInspectorDrawer({
                   )}
                 </div>
               )}
-            </motion.section>
+            </section>
 
-            <motion.section variants={sectionVariants} aria-label="Historical records" className="rounded-lg border border-[#223042] bg-[#101722] p-3">
+            <section aria-label="Historical records" className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3.5">
               <h3 className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
                 <Landmark className="h-3 w-3 text-amber-300" /> Historical Records
               </h3>
@@ -291,9 +279,9 @@ export default function LocationInspectorDrawer({
                   })}
                 </ul>
               )}
-            </motion.section>
+            </section>
 
-            <motion.section variants={sectionVariants} aria-label="Predictions" className="rounded-lg border border-[#223042] bg-[#101722] p-3">
+            <section aria-label="Predictions" className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3.5">
               <h3 className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
                 <Droplets className="h-3 w-3 text-[#22D3EE]" /> Predictions
               </h3>
@@ -356,10 +344,10 @@ export default function LocationInspectorDrawer({
               ) : (
                 <p className="text-[11px] text-[#7D92AA]">No in-catchment screening prediction for this point.</p>
               )}
-            </motion.section>
+            </section>
 
             {inspection.responsible_authority && (
-              <motion.section variants={sectionVariants} aria-label="Responsible authority" className="rounded-lg border border-[#223042] bg-[#101722] p-3">
+              <section aria-label="Responsible authority" className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3.5">
                 <h3 className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
                   <ShieldAlert className="h-3 w-3 text-[#5BB4F8]" /> Responsible Authority
                 </h3>
@@ -378,11 +366,11 @@ export default function LocationInspectorDrawer({
                   </span>
                 </div>
                 <p className="mt-1 text-[10px] leading-relaxed text-[#7D92AA]">{inspection.responsible_authority.basis}</p>
-              </motion.section>
+              </section>
             )}
 
             {inspection.recommended_solutions.length > 0 && (
-              <motion.section variants={sectionVariants} aria-label="Recommended solutions" className="rounded-lg border border-[#223042] bg-[#101722] p-3">
+              <section aria-label="Recommended solutions" className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3.5">
                 <h3 className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
                   <TriangleAlert className="h-3 w-3 text-amber-300" /> Recommended Solutions
                 </h3>
@@ -404,18 +392,17 @@ export default function LocationInspectorDrawer({
                     );
                   })}
                 </ul>
-              </motion.section>
+              </section>
             )}
 
             {inspection.assessment_note && (
-              <motion.p variants={sectionVariants} className="rounded-lg border border-[#223042] bg-[#0B1017] p-3 text-[10px] leading-relaxed text-[#7D92AA]">
+              <p className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3 text-[10px] leading-relaxed text-slate-400">
                 {inspection.assessment_note}
-              </motion.p>
+              </p>
             )}
-          </motion.div>
+          </div>
         )}
       </div>
     </motion.aside>
-    </AnimatePresence>
   );
 }

@@ -391,7 +391,7 @@ export default function AboutDataPage() {
             ["Top-10% Lift", `${calResult ? calResult.calibrated_lift_10_pct.toFixed(2) : validation.lift_top_10_pct}×`, "text-emerald-400"],
             ["Top-20% Hit Rate", `${calResult ? calResult.hit_rate_top_20_pct : validation.hit_rate_top_20_pct}%`, "text-white"],
             ["Incident Points", String(validation.incident_points_in_aoi), "text-amber-300"],
-            ["Total Cells", String(validation.total_cells), "text-slate-300"],
+            ["Total Cells", validation.total_cells.toLocaleString(), "text-slate-300"],
           ].map(([lbl, val, cls], idx) => (
             <div key={lbl} className={`py-4 ${idx === 0 ? "pr-4" : idx === 4 ? "pl-4" : "px-4"}`}>
               <dt className="font-sans text-[11px] text-slate-400">{lbl}</dt>
@@ -439,7 +439,7 @@ export default function AboutDataPage() {
                   <span className="font-mono text-[11px] text-emerald-400">{blk.lift_top_10_pct.toFixed(2)}× lift</span>
                 </div>
                 <p className="mt-1 font-mono text-[11px] tabular-nums text-slate-400">
-                  {blk.cell_count} cells · {blk.positive_cells} positives · AUC <span className="text-[#5BB4F8]">{blk.roc_auc.toFixed(3)}</span>
+                  {blk.cell_count.toLocaleString()} cells · {blk.positive_cells} {blk.positive_cells === 1 ? "positive" : "positives"} · AUC <span className="text-sky-400">{blk.roc_auc.toFixed(3)}</span>
                 </p>
               </div>
             ))}

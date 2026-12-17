@@ -48,7 +48,10 @@ export function AnimatedNumber({
   return (
     <span className={cn("tabular-nums", className)}>
       {prefix}
-      {display.toFixed(decimals)}
+      {display.toLocaleString(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      })}
       {suffix}
     </span>
   );

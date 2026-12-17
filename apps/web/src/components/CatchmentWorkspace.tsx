@@ -814,16 +814,16 @@ export default function CatchmentWorkspace() {
                 <div className="mb-1 flex items-center justify-between gap-2 rounded bg-[#0B1017] px-2 py-1">
                   <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
                     {ZONE_RAMP_SWATCH.node}
-                    <span className="truncate">Zone severity (Low → Critical)</span>
+                    <span className="truncate">Severity (Low → Critical)</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[9px] text-slate-500">screening ramp</span>
+                  <span className="shrink-0 font-mono text-[9px] text-slate-500">ramp</span>
                 </div>
                 <div className="mb-1 flex items-center justify-between gap-2 rounded bg-[#0B1017] px-2 py-1">
                   <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
                     {DRAIN_DEFICIT_SWATCH.node}
-                    <span className="truncate">Drain-deficit corridors (&gt;150 m trunk gap)</span>
+                    <span className="truncate">Drain-deficit (&gt;150 m gap)</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[9px] text-slate-500">driver cue</span>
+                  <span className="shrink-0 font-mono text-[9px] text-slate-500">driver</span>
                 </div>
                 {supportingLayers.map((item) => {
                   const statusText =
@@ -925,21 +925,36 @@ export default function CatchmentWorkspace() {
             }}
           />
 
-          <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2">
-            <div className="rounded border border-[#223042] bg-[#0B1017]/88 px-2.5 py-1.5 font-mono text-[10px] backdrop-blur-md">
+          <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2">
+            <div className="rounded-lg border border-slate-800/90 bg-[#070B12]/90 px-2.5 py-1.5 font-mono text-[10px] shadow-xl backdrop-blur-md">
               {selectedZone ? (
                 <span className="text-white">
-                  ACTIVE: <strong className="text-[#5BB4F8]">{selectedZone.zone_id}</strong> · {selectedZone.centroid_lat.toFixed(4)}°N, {selectedZone.centroid_lng.toFixed(4)}°E
+                  ACTIVE: <strong className="text-sky-400">{selectedZone.zone_id}</strong> · {selectedZone.centroid_lat.toFixed(4)}°N, {selectedZone.centroid_lng.toFixed(4)}°E
                 </span>
               ) : (
                 <span className="text-slate-300">
-                  {(activeCatchment?.display_name || SLUG).toUpperCase()} · <strong className="text-white">{summary?.total_hexes ?? activeCatchment?.hex_count ?? "—"} CELLS</strong> · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "—"}
+                  {(activeCatchment?.display_name || SLUG).toUpperCase()} ·{" "}
+                  <strong className="text-white">
+                    {summary
+                      ? `${summary.total_hexes.toLocaleString()} ZONES`
+                      : `${(activeCatchment?.hex_count ?? 41154).toLocaleString()} H3 CELLS`}
+                  </strong>{" "}
+                  · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "—"}
                 </span>
               )}
             </div>
+
+            <div className="hidden sm:block">
+              <KpiStrip
+                summary={summary}
+                loading={loading}
+                rainfallMmHr={rainfallMmHr}
+                catchmentSlug={SLUG}
+              />
+            </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-10 left-3 z-20 rounded-lg border border-slate-800/90 bg-[#070B12]/90 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
+          <div className="pointer-events-none absolute bottom-14 left-2.5 z-20 rounded-lg border border-slate-800/90 bg-[#070B12]/90 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md sm:bottom-10 sm:left-3">
             <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-400">Est. Ponding</p>
             <div className="flex items-center gap-2.5">
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#10b981]" />6–16cm</span>
@@ -952,13 +967,6 @@ export default function CatchmentWorkspace() {
           {selectedMicroDrain && (
             <MicroDrainEvidenceCard drain={selectedMicroDrain} onClose={() => setSelectedMicroDrain(null)} />
           )}
-
-          <KpiStrip
-            summary={summary}
-            loading={loading}
-            rainfallMmHr={rainfallMmHr}
-            catchmentSlug={SLUG}
-          />
         </div>
 
         <div className="overflow-visible lg:col-span-5 lg:min-h-0 lg:overflow-hidden">

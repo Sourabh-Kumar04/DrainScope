@@ -237,13 +237,13 @@ function HotspotsRegisterPage() {
 
       {/* Filter & Scenario Bar */}
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-[260px] flex-1">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by hotspot or zone ID, diagnosis, drain, or park…"
+            placeholder="Search zone, hotspot, drain, or park…"
             className="w-full rounded-lg border border-slate-800 bg-[#0B111A] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-400"
           />
         </div>

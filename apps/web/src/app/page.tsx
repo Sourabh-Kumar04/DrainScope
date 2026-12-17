@@ -130,9 +130,9 @@ export default function LandingPage() {
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           {/* Left Hero Column */}
           <FadeIn className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 font-mono text-[11px] text-sky-300">
-              <Sparkles className="h-3 w-3 text-sky-400" />
-              <span>Unified National Capital Region Hydro-Operations</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 font-mono text-[10px] text-sky-300 sm:text-[11px]">
+              <Sparkles className="h-3 w-3 shrink-0 text-sky-400" />
+              <span>Unified Delhi NCR Hydro-Operations</span>
             </div>
 
             <h1 className="mt-4 bg-gradient-to-b from-white via-slate-100 to-slate-400 bg-clip-text text-4xl font-bold leading-[1.06] tracking-tight text-transparent sm:text-5xl">
@@ -146,24 +146,24 @@ export default function LandingPage() {
               30m terrain attribution, D8 ponding physics, and municipal drain jurisdiction.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
               <Link
                 href="/map"
-                className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 font-mono text-xs font-bold text-slate-950 shadow-lg shadow-sky-500/20 transition hover:bg-sky-300"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 font-mono text-xs font-bold text-slate-950 shadow-lg shadow-sky-500/20 transition hover:bg-sky-300 sm:w-auto"
               >
                 Open Split-Screen Studio <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
                 href="/screener"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/80 px-5 py-2.5 font-mono text-xs font-medium text-slate-200 transition hover:border-sky-500/60 hover:text-white"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-2.5 font-mono text-xs font-medium text-slate-200 transition hover:border-sky-500/60 hover:text-white sm:flex-initial sm:px-5"
               >
-                Batch 100-Site Screener
+                Site Screener
               </Link>
               <Link
                 href="/hotspots"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 px-4 py-2.5 font-mono text-xs text-slate-400 transition hover:border-slate-700 hover:text-slate-100"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-800 px-4 py-2.5 font-mono text-xs text-slate-300 transition hover:border-slate-700 hover:text-white sm:flex-initial"
               >
-                Hotspots Register
+                Hotspots
               </Link>
             </div>
 
