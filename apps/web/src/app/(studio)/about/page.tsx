@@ -372,12 +372,12 @@ export default function AboutDataPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 text-[#E6EDF5]">
-      {dataError && <p role="alert" className="mb-4 rounded-md border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">Validation data could not be loaded: {dataError}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#223042] pb-6">
+    <div className="mx-auto max-w-6xl px-6 py-10 text-[#E6EDF5] sm:px-10">
+      {dataError && <p role="alert" className="mb-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">Validation data could not be loaded: {dataError}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-6">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">Validation &amp; Provenance</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Model Accuracy &amp; Data Sources</h1>
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">Validation &amp; Provenance</p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Model Accuracy &amp; Data Sources</h1>
         </div>
         <Link href="/map" className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-300 transition hover:text-white">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Map

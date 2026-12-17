@@ -220,13 +220,13 @@ export default function HydroTelemetryPane({
   const dipDepthY = activeZone?.underpass_trap ? 86 : cleanSinkM > 0.2 ? 82 : 76;
 
   return (
-    <aside className="flex h-auto flex-col gap-2.5 overflow-visible pr-0.5 lg:h-full lg:overflow-y-auto">
-      <section className="shrink-0 rounded-lg border border-[#223042] bg-[#101722] p-3">
-        <div className="flex items-center justify-between border-b border-[#1D2A3B] pb-2">
-          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
-            Hydrological Discharge &amp; Precipitation
+    <aside className="flex h-auto flex-col gap-3 overflow-visible pr-0.5 lg:h-full lg:overflow-y-auto">
+      <section className="shrink-0 rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-3.5 backdrop-blur-xl">
+        <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300">
+            Runoff &amp; Hyetograph
           </h2>
-          <span className="font-mono text-[10px] text-[#5BB4F8]">
+          <span className="font-mono text-[10px] text-sky-400">
             {activeZone ? `${activeZone.zone_id} · ${rainfallMmHr} mm/hr` : `${rainfallMmHr} mm/hr`}
           </span>
         </div>
@@ -311,11 +311,11 @@ export default function HydroTelemetryPane({
         </svg>
       </section>
 
-      <section className="shrink-0 rounded-lg border border-[#223042] bg-[#101722] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1D2A3B] pb-2">
+      <section className="shrink-0 rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-3.5 backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
           <div className="flex items-center gap-2">
-            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
-              Terrain Water-Surface Profile
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300">
+              Zone Profile
             </h2>
             {activeZone && (
               <span className={`font-mono text-[10px] font-semibold ${TIER_CLASS[activeZone.risk_tier]}`}>
@@ -329,21 +329,21 @@ export default function HydroTelemetryPane({
               <button
                 type="button"
                 onClick={onOpenStreetView}
-                className="inline-flex items-center gap-1 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200 transition hover:border-[#5BB4F8] hover:text-[#5BB4F8]"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-slate-200 transition hover:border-sky-400/50 hover:text-sky-300"
               >
                 <Eye className="h-3 w-3" /> Street
               </button>
               <button
                 type="button"
                 onClick={onOpen3DSandbox}
-                className="inline-flex items-center gap-1 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200 transition hover:border-[#5BB4F8] hover:text-[#5BB4F8]"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-slate-200 transition hover:border-sky-400/50 hover:text-sky-300"
               >
                 <Box className="h-3 w-3" /> 3D Flow
               </button>
               <button
                 type="button"
                 onClick={onOpenZoneBrief}
-                className="inline-flex items-center gap-1 rounded border border-[#5BB4F8]/45 bg-[#5BB4F8]/10 px-2 py-1 text-[#7DD3FC] transition hover:bg-[#5BB4F8]/20"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-sky-200 transition hover:bg-sky-500/25"
               >
                 <FileText className="h-3 w-3" /> Brief
               </button>
@@ -353,10 +353,7 @@ export default function HydroTelemetryPane({
 
         {activeZone ? (
           <>
-            <p className="mt-1.5 truncate text-[11px] text-[#9EB1C7]" title={activeZone.diagnosis_headline}>
-              {activeZone.diagnosis_headline}
-            </p>
-            <svg viewBox="0 0 440 108" className="mt-1.5 h-[96px] w-full" role="img" aria-label="Zone elevation and ponding cross section">
+            <svg viewBox="0 0 440 108" className="mt-2 h-[88px] w-full" role="img" aria-label="Zone elevation and ponding cross section">
               <defs>
                 <linearGradient id="ground-fill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#3B3328" stopOpacity="0.65" />
@@ -384,57 +381,53 @@ export default function HydroTelemetryPane({
                 Ponding ~{livePondCm} cm · {activeZone.impervious_pct}% paved
               </text>
             </svg>
-            <p className="mt-1 truncate font-mono text-[9px] text-[#7D92AA]">
-              Outfall: {activeZone.nearest_drain_name} ({activeZone.nearest_drain_m} m) · DEM Dip {cleanSinkM.toFixed(2)} m
-            </p>
-            <div className="mt-2 grid grid-cols-4 divide-x divide-[#1D2A3B] border-t border-[#1D2A3B] pt-2 font-mono text-[10px]">
+            <div className="mt-2 grid grid-cols-4 divide-x divide-white/[0.07] border-t border-white/[0.07] pt-2.5 font-mono text-[10px]">
               <div className="pr-2">
-                <p className="font-sans text-[9px] text-[#7D92AA]">WSI Onset</p>
-                <p className="font-semibold text-[#5BB4F8]">
-                  {activeZone.rain_to_flood_mm >= 150 ? ">150 mm/h" : `≥${activeZone.rain_to_flood_mm} mm/h`}
+                <p className="font-sans text-[9px] text-slate-400">Onset</p>
+                <p className="font-semibold text-sky-400">
+                  {activeZone.rain_to_flood_mm >= 150 ? ">150" : `≥${activeZone.rain_to_flood_mm}`} mm
                 </p>
               </div>
               <div className="px-2">
-                <p className="font-sans text-[9px] text-[#7D92AA]">Area</p>
+                <p className="font-sans text-[9px] text-slate-400">Area</p>
                 <p className="font-semibold text-white">{activeZone.area_ha} ha</p>
               </div>
               <div className="px-2">
-                <p className="font-sans text-[9px] text-[#7D92AA]">Drain</p>
+                <p className="font-sans text-[9px] text-slate-400">Drain</p>
                 <p className="truncate font-semibold text-slate-200">{activeZone.nearest_drain_m} m</p>
               </div>
               <div className="pl-2">
-                <p className="font-sans text-[9px] text-[#7D92AA]">Park Relief</p>
-                <p className="truncate font-semibold text-[#34D399]">{activeZone.park_offset_pct > 0 && activeZone.park_offset_pct < 1 ? "<1%" : `~${activeZone.park_offset_pct}%`}</p>
+                <p className="font-sans text-[9px] text-slate-400">Dip</p>
+                <p className="truncate font-semibold text-emerald-400">{cleanSinkM.toFixed(1)} m</p>
               </div>
             </div>
           </>
         ) : (
-          <p className="py-6 text-center font-mono text-xs text-slate-500">Loading catchment terrain profile…</p>
+          <p className="py-6 text-center font-mono text-xs text-slate-500">Loading terrain profile…</p>
         )}
       </section>
 
-      <section className="flex min-h-[320px] flex-col overflow-hidden rounded-lg border border-[#223042] bg-[#101722] lg:min-h-[210px] lg:flex-1">
-        <div className="flex items-center justify-between border-b border-[#1D2A3B] px-3 py-2">
-          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
-            Hotspot Register &amp; Infrastructure Dispatch
+      <section className="flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070B12]/90 backdrop-blur-xl lg:min-h-[210px] lg:flex-1">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2.5">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300">
+            Hotspot Queue
           </h2>
-          <span className="font-mono text-[10px] text-[#7D92AA]">
-            {summary ? `${summary.critical_count} Crit · ${summary.high_count} High${loading ? " · SYNCING" : ""}` : "Ranking…"}
+          <span className="font-mono text-[10px] text-slate-400">
+            {summary ? `${summary.critical_count} Crit · ${summary.high_count} High` : "Ranking…"}
           </span>
         </div>
 
-        <div className="max-h-[320px] flex-1 overflow-y-auto lg:max-h-none">
+        <div className={`max-h-[300px] flex-1 overflow-y-auto transition-opacity lg:max-h-none ${loading ? "opacity-65" : "opacity-100"}`}>
           <table className="w-full text-left text-[11px]">
-            <thead className="sticky top-0 border-b border-[#1D2A3B] bg-[#0D131D] font-mono text-[9px] uppercase tracking-wider text-[#7D92AA]">
+            <thead className="sticky top-0 border-b border-white/[0.07] bg-[#06090F] font-mono text-[9px] uppercase tracking-wider text-slate-400">
               <tr>
-                <th className="px-3 py-1.5">Zone</th>
-                <th className="px-2 py-1.5">Tier</th>
-                <th className="px-2 py-1.5">Depth</th>
-                <th className="px-2 py-1.5">Onset</th>
-                <th className="px-3 py-1.5 text-right">Nearest Outfall</th>
+                <th className="px-3.5 py-2">Zone</th>
+                <th className="px-2.5 py-2">Tier</th>
+                <th className="px-2.5 py-2">Depth</th>
+                <th className="px-3.5 py-2 text-right">Onset</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1A2535] font-mono">
+            <tbody className="divide-y divide-white/[0.05] font-mono">
               {topZones.slice(0, 12).map((z) => {
                 const selected = activeZone?.zone_id === z.zone_id;
                 return (
@@ -442,16 +435,13 @@ export default function HydroTelemetryPane({
                     key={z.zone_id}
                     onClick={() => onSelectZone(z)}
                     className={`cursor-pointer transition ${
-                      selected ? "bg-[#17263A] text-white" : "text-slate-300 hover:bg-[#141E2C]"
+                      selected ? "bg-sky-500/15 text-white" : "text-slate-300 hover:bg-white/[0.03]"
                     }`}
                   >
-                    <td className="px-3 py-1.5 font-semibold text-white">{z.zone_id}</td>
-                    <td className={`px-2 py-1.5 font-semibold ${TIER_CLASS[z.risk_tier]}`}>{z.risk_tier}</td>
-                    <td className="px-2 py-1.5 tabular-nums text-rose-300">~{z.est_ponding_cm} cm</td>
-                    <td className="px-2 py-1.5 tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm}mm</td>
-                    <td className="max-w-[140px] truncate px-3 py-1.5 text-right font-sans text-[10px] text-slate-400">
-                      {z.nearest_drain_name} ({z.nearest_drain_m}m)
-                    </td>
+                    <td className="px-3.5 py-2 font-semibold text-white">{z.zone_id}</td>
+                    <td className={`px-2.5 py-2 font-semibold ${TIER_CLASS[z.risk_tier]}`}>{z.risk_tier}</td>
+                    <td className="px-2.5 py-2 tabular-nums text-rose-300">~{z.est_ponding_cm} cm</td>
+                    <td className="px-3.5 py-2 text-right tabular-nums text-sky-400">&ge;{z.rain_to_flood_mm}mm</td>
                   </tr>
                 );
               })}

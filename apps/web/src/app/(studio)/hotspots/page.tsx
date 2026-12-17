@@ -173,16 +173,13 @@ function HotspotsRegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#223042] pb-6">
+    <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-6">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">
             {`${activeCatchment?.display_name ?? slug} Register`}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Waterlogging Hotspots</h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Ranked 30m screening pockets (±30m tolerance), filterable by risk tier, road dips, and storm scenario.
-          </p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Waterlogging Hotspots</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">

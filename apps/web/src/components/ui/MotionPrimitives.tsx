@@ -59,11 +59,13 @@ export function AnimatedNumber({
 
 interface SpotlightCardProps extends HTMLMotionProps<"div"> {
   spotlightColor?: string;
+  hoverLift?: boolean;
   children: React.ReactNode;
 }
 
 export function SpotlightCard({
-  spotlightColor = "rgba(56, 189, 248, 0.14)",
+  spotlightColor = "rgba(56, 189, 248, 0.16)",
+  hoverLift = false,
   className,
   children,
   onMouseMove,
@@ -71,10 +73,11 @@ export function SpotlightCard({
 }: SpotlightCardProps) {
   const mouseX = useMotionValue(-1000);
   const mouseY = useMotionValue(-1000);
-  const spotlight = useMotionTemplate`radial-gradient(280px circle at ${mouseX}px ${mouseY}px, ${spotlightColor}, transparent 75%)`;
+  const spotlight = useMotionTemplate`radial-gradient(320px circle at ${mouseX}px ${mouseY}px, ${spotlightColor}, transparent 72%)`;
 
   return (
     <motion.div
+      whileHover={hoverLift ? { y: -3, transition: { type: "spring", stiffness: 380, damping: 28 } } : undefined}
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         mouseX.set(e.clientX - rect.left);
@@ -82,7 +85,7 @@ export function SpotlightCard({
         onMouseMove?.(e);
       }}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-slate-800/80 bg-[#0B111A]/90 backdrop-blur-md transition-colors hover:border-slate-700/80",
+        "group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070C14]/85 backdrop-blur-xl transition-colors hover:border-sky-400/30",
         className,
       )}
       {...props}
@@ -91,6 +94,10 @@ export function SpotlightCard({
         aria-hidden="true"
         className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{ background: spotlight }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/30 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
       />
       <div className="relative z-10 h-full">{children}</div>
     </motion.div>
@@ -120,7 +127,7 @@ export function PulseDot({
 
 export function FadeIn({
   delay = 0,
-  y = 10,
+  y = 12,
   className,
   children,
 }: {
@@ -133,7 +140,7 @@ export function FadeIn({
     <motion.div
       initial={{ opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.4, delay, ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}

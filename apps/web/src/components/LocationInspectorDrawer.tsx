@@ -204,12 +204,9 @@ export default function LocationInspectorDrawer({
               <StatRow label="Slope" value={formatOptional(inspection.slope_pct, "%")} />
               <StatRow label="Impervious cover" value={formatOptional(inspection.impervious_pct, "%")} />
               <StatRow
-                label="Soil group / Ksat"
-                value={inspection.soil_group ? `${inspection.soil_group} · ${formatOptional(inspection.ksat_mm_hr, " mm/hr", 2)}` : "—"}
+                label="Soil / Ksat"
+                value={inspection.soil_group ? `${formatOptional(inspection.ksat_mm_hr, " mm/hr", 1)}` : "—"}
               />
-              {inspection.boundary_note && (
-                <p className="mt-2 text-[11px] leading-relaxed text-[#9EB1C7]">{inspection.boundary_note}</p>
-              )}
               {inspection.matched_zone_id && (onOpen3DFluidSim || onOpenStreet3D || onOpenBrief) && (
                 <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-800/80 pt-2.5">
                   {onOpen3DFluidSim && (
@@ -365,7 +362,6 @@ export default function LocationInspectorDrawer({
                     {inspection.responsible_authority.badge}
                   </span>
                 </div>
-                <p className="mt-1 text-[10px] leading-relaxed text-[#7D92AA]">{inspection.responsible_authority.basis}</p>
               </section>
             )}
 
@@ -379,26 +375,19 @@ export default function LocationInspectorDrawer({
                     const meta = SOLUTION_META[solution.kind];
                     const Icon = meta.icon;
                     return (
-                      <li key={solution.title} className="rounded border border-[#1D2A3B] bg-[#0B1017] px-2.5 py-2">
+                      <li key={solution.title} className="rounded-lg border border-white/[0.06] bg-[#06090F] px-2.5 py-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${meta.cls}`}>
                             <Icon className="h-2.5 w-2.5" /> {meta.label}
                           </span>
                           <span className="text-[11px] font-semibold text-white">{solution.title}</span>
                         </div>
-                        <p className="mt-1 text-[10px] leading-relaxed text-[#9EB1C7]">{solution.detail}</p>
-                        <p className="mt-0.5 font-mono text-[9px] text-[#7D92AA]">{solution.rationale}</p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-slate-400">{solution.detail}</p>
                       </li>
                     );
                   })}
                 </ul>
               </section>
-            )}
-
-            {inspection.assessment_note && (
-              <p className="rounded-xl border border-slate-800/90 bg-[#0B111A] p-3 text-[10px] leading-relaxed text-slate-400">
-                {inspection.assessment_note}
-              </p>
             )}
           </div>
         )}

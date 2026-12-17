@@ -4,12 +4,10 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowLeft,
   Box,
   Check,
   ChevronDown,
-  CloudRain,
   Eye,
   Info,
   Layers,
@@ -564,324 +562,13 @@ export default function CatchmentWorkspace() {
   ];
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto bg-[#0B1017] lg:overflow-hidden">
-      <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#223042] bg-[#0F1622] px-4 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 text-slate-200">
-            <MapPin className="h-3 w-3 text-[#34D399]" />
-            {activeCatchment ? `${activeCatchment.display_name.toUpperCase()} · ${activeCatchment.area_km2} km²` : SLUG.toUpperCase()}</span>
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#5BB4F8]/35 bg-[#122031] px-2 py-1 text-[#7DD3FC]">
-            <CloudRain className="h-3 w-3" />
-            RAIN: {rainfallMmHr} MM/HR
-          </span>
-          <span className="hidden items-center gap-1.5 rounded border border-[#F59E0B]/35 bg-[#231B12] px-2 py-1 text-amber-300 xl:inline-flex">
-            STAGE: {stormMinute <= 0 ? "1-HR PEAK" : `T+${Math.round(stormMinute)} MIN`}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#E5484D]/40 bg-[#251318] px-2 py-1 text-rose-300">
-            <AlertTriangle className="h-3 w-3" />
-            {summary ? `${summary.critical_count} CRITICAL ZONES${loading ? " · SYNCING" : ""}` : "SYNCING…"}
-          </span>
-          {selectedZoneId && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedZone(null);
-                setZoneOnlyFix(false);
-                setFlyTarget(null);
-              }}
-              className="inline-flex items-center gap-1 rounded border border-[#223042] bg-[#162030] px-2 py-1 text-slate-200 transition hover:border-[#5BB4F8] hover:text-white"
-            >
-              <ArrowLeft className="h-3 w-3" /> Reset Basin
-            </button>
-          )}
-        </div>
-
-        <div className="relative flex items-center gap-1.5">
-          <div className="relative hidden w-56 md:block">
-            <div className="flex items-center gap-1.5 rounded border border-[#223042] bg-[#0B1017] px-2.5 py-1 text-xs focus-within:border-[#5BB4F8]">
-              <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-              <input
-                ref={searchRef}
-                type="text"
-                aria-label="Jump to zone or landmark"
-                value={query}
-                onFocus={() => { setJumpOpen(true); setLayersOpen(false); }}
-                onChange={(e) => { setQuery(e.target.value); setJumpOpen(true); }}
-                placeholder="Jump to zone or landmark…"
-                className="w-full bg-transparent text-[11px] text-white placeholder-slate-500 outline-none"
-              />
-              <kbd className="rounded border border-[#223042] px-1 font-mono text-[9px] text-slate-500">/</kbd>
-              <button type="button" onClick={() => setJumpOpen((v) => !v)} aria-label="Toggle jump list" className="text-slate-400 hover:text-white">
-                <ChevronDown className="h-3 w-3" />
-              </button>
-            </div>
-
-            {jumpOpen && (
-              <div className="absolute left-0 top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-[#223042] bg-[#101722] p-2 shadow-2xl">
-                <div className="mb-1 flex items-center justify-between px-2 py-0.5 font-mono text-[9px] uppercase text-slate-400">
-                  <span>Priority Zones</span>
-                  <button type="button" onClick={() => setJumpOpen(false)} className="hover:text-white">Close</button>
-                </div>
-                {filteredZones.map((z) => (
-                  <button
-                    key={z.zone_id}
-                    type="button"
-                    onClick={() => {
-                      setDisplayMode("contours");
-                      setFlyTarget(null);
-                      setSelectedZone(z);
-                      setJumpOpen(false);
-                      setQuery("");
-                    }}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-[#172233]"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <span className="font-mono font-semibold text-white">{z.zone_id}</span>
-                      <p className="font-mono text-[9px] text-[#7DD3FC]">{z.hotspot_id ?? "Group unavailable"}</p>
-                      <p className="truncate text-[10px] text-slate-400">{z.diagnosis_headline}</p>
-                    </div>
-                    <span className="font-mono text-[10px] text-[#5BB4F8]">{z.risk_tier}</span>
-                  </button>
-                ))}
-                {filteredLandmarks.length > 0 && (
-                  <>
-                    <div className="my-1.5 h-px bg-[#223042]" />
-                    <p className="mb-1 px-2 font-mono text-[9px] uppercase text-slate-400">Corridor Landmarks</p>
-                    {filteredLandmarks.map((lm) => (
-                      <button
-                        key={lm.label}
-                        type="button"
-                        onClick={() => {
-                          setSelectedZone(null);
-                          setZoneOnlyFix(false);
-                          setFlyTarget(lm);
-                          setJumpOpen(false);
-                          setQuery("");
-                        }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-[#172233]"
-                      >
-                        <MapPin className="h-3 w-3 shrink-0 text-[#5BB4F8]" />
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-white">{lm.label}</p>
-                          <p className="truncate text-[10px] text-slate-400">{lm.subtitle}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIs3D((v) => !v)}
-            aria-pressed={is3D}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-semibold transition ${
-              is3D ? "border-[#5BB4F8]/50 bg-[#17263A] text-[#5BB4F8]" : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
-            }`}
-          >
-            <Box className="h-3 w-3" /> {is3D ? "3D" : "2D"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { setLayersOpen((v) => !v); setJumpOpen(false); }}
-            aria-expanded={layersOpen}
-            aria-controls="catchment-layers-panel"
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] font-medium transition ${
-              layersOpen ? "border-[#5BB4F8] bg-[#17263A] text-[#5BB4F8]" : "border-[#223042] bg-[#0B1017] text-slate-200 hover:border-[#364C68]"
-            }`}
-          >
-            <Layers className="h-3 w-3" /> Layers
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!selectedZone && topZones.length > 0) setSelectedZone(topZones[0]);
-              setStreetViewOpen(true);
-            }}
-            className="hidden items-center gap-1 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 font-mono text-[10px] text-slate-200 transition hover:border-[#5BB4F8] hover:text-[#5BB4F8] sm:inline-flex"
-          >
-            <Eye className="h-3 w-3" /> Street
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!selectedZone && topZones.length > 0) setSelectedZone(topZones[0]);
-              setSandboxOpen(true);
-            }}
-            className="hidden items-center gap-1 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 font-mono text-[10px] text-slate-200 transition hover:border-[#5BB4F8] hover:text-[#5BB4F8] sm:inline-flex"
-          >
-            <Waves className="h-3 w-3" /> 3D Flow
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMethodologyOpen(true)}
-            title="Methodology & Validation"
-            className="rounded border border-[#223042] bg-[#0B1017] p-1 text-slate-400 hover:text-white"
-          >
-            <Info className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1 rounded border border-[#223042] bg-[#0B1017] px-2 py-1 font-mono text-[10px] text-slate-200 hover:border-[#5BB4F8]"
-          >
-            {copiedLink ? <Check className="h-3 w-3 text-[#34D399]" /> : <Share2 className="h-3 w-3" />}
-            <span className="hidden sm:inline">{copiedLink ? "Copied" : "Share"}</span>
-          </button>
-
-          {layersOpen && (
-            <div id="catchment-layers-panel" role="region" aria-label="Map layers and coverage" className="absolute right-0 top-9 z-50 max-h-[min(75vh,36rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-[#223042] bg-[#101722] p-3.5 text-xs shadow-2xl">
-              <div className="mb-2.5 flex items-center justify-between border-b border-[#223042] pb-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-                  Map Layers &amp; Surface
-                </span>
-                <button type="button" onClick={() => setLayersOpen(false)} className="text-[10px] text-slate-400 hover:text-white">
-                  Done
-                </button>
-              </div>
-              <div className="mb-3 grid grid-cols-2 gap-2">
-                <div>
-                  <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Metric</p>
-                  <SegmentedControl
-                    value={metric}
-                    onChange={setMetric}
-                    size="xs"
-                    layoutId="layers-metric-pill"
-                    ariaLabel="Map metric"
-                    className="grid w-full grid-cols-2"
-                    options={[
-                      { value: "ips_score", label: "Priority" },
-                      { value: "wsi_score", label: "Risk" },
-                    ]}
-                  />
-                </div>
-                <div>
-                  <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Basemap</p>
-                  <SegmentedControl
-                    value={basemap}
-                    onChange={setBasemap}
-                    size="xs"
-                    layoutId="layers-basemap-pill"
-                    ariaLabel="Basemap style"
-                    className="grid w-full grid-cols-2"
-                    options={[
-                      { value: "dark", label: "Vector" },
-                      { value: "satellite", label: "Satellite" },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="mb-3">
-                <div className="mb-1.5 flex items-center justify-between text-[10px]">
-                  <span className="text-slate-400">Surface Geometry</span>
-                  <SegmentedControl
-                    value={displayMode}
-                    onChange={(d) => {
-                      setDisplayMode(d);
-                      if (d === "h3") setSelectedZone(null);
-                    }}
-                    size="xs"
-                    layoutId="layers-surface-pill"
-                    ariaLabel="Surface geometry"
-                    options={[
-                      { value: "contours", label: "Zones" },
-                      { value: "h3", label: "H3 Grid" },
-                    ]}
-                  />
-                </div>
-                <div className="mt-2.5 flex items-center justify-between text-[10px]">
-                  <span className="text-slate-400">Inundation Opacity</span>
-                  <span className="font-mono text-white">{Math.round(contourOpacity * 100)}%</span>
-                </div>
-                <Slider
-                  value={contourOpacity}
-                  onValueChange={setContourOpacity}
-                  min={0.25}
-                  max={1.0}
-                  step={0.05}
-                  ariaLabel="Inundation layer opacity"
-                  className="mt-1.5"
-                />
-              </div>
-              <div className="space-y-1 border-t border-[#223042] pt-2">
-                <div className="mb-1 flex items-center justify-between gap-2 rounded bg-[#0B1017] px-2 py-1">
-                  <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
-                    {ZONE_RAMP_SWATCH.node}
-                    <span className="truncate">Severity (Low → Critical)</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[9px] text-slate-500">ramp</span>
-                </div>
-                <div className="mb-1 flex items-center justify-between gap-2 rounded bg-[#0B1017] px-2 py-1">
-                  <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
-                    {DRAIN_DEFICIT_SWATCH.node}
-                    <span className="truncate">Drain-deficit (&gt;150 m gap)</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[9px] text-slate-500">driver</span>
-                </div>
-                {supportingLayers.map((item) => {
-                  const statusText =
-                    item.count !== undefined
-                      ? `${item.count} feature${item.count === 1 ? "" : "s"}`
-                      : item.failed
-                      ? "load failed"
-                      : item.available
-                      ? "loading…"
-                      : item.key === "sar-mask"
-                      ? "mask unavailable"
-                      : "sign in required";
-                  const titleHint = item.failed
-                    ? "Layer data failed to load"
-                    : !item.available && item.key === "sar-mask"
-                    ? "Observed SAR water-extent mask is not published for this catchment"
-                    : !item.available
-                    ? "Sign in to load workspace incident reports"
-                    : undefined;
-                  return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={item.onClick}
-                    aria-pressed={item.active}
-                    disabled={!item.available || item.count === undefined}
-                    title={titleHint}
-                    className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11px] hover:bg-[#172233] disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-2 text-slate-200">
-                        <span className={`flex w-5 shrink-0 items-center justify-center transition ${item.active ? "opacity-100" : "opacity-45"}`}>
-                          {item.swatch}
-                        </span>
-                        {item.label}
-                      </span>
-                      <span className={`ml-7 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-500"}`}>
-                        {statusText}
-                      </span>
-                    </span>
-                    <span className={`font-mono text-[10px] ${item.active ? "text-[#5BB4F8]" : "text-slate-500"}`}>
-                      {item.available && item.count !== undefined ? item.active ? "ON" : "OFF" : "—"}
-                    </span>
-                  </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid shrink-0 grid-cols-1 gap-2.5 p-2.5 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-12">
-        <div className="relative h-[420px] overflow-hidden rounded-lg border border-[#223042] bg-[#090E15] lg:col-span-7 lg:h-auto lg:min-h-[360px]">
+    <div className="flex h-full w-full flex-col overflow-y-auto bg-[#04070D] lg:overflow-hidden">
+      <div className="grid shrink-0 grid-cols-1 gap-3 p-3 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-12">
+        <div className="relative h-[460px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#06090F] shadow-2xl lg:col-span-8 lg:h-auto lg:min-h-[380px]">
           <CatchmentMap
             boundary={boundary}
             defaultCenter={activeCatchment?.center_wgs84}
-            defaultZoom={activeCatchment?.default_zoom ?? 10.6}
+            defaultZoom={Math.max(12.0, activeCatchment?.default_zoom ?? 12.0)}
             defaultBbox={activeCatchment?.bbox_wgs84}
             zones={zones}
             hexes={hexes}
@@ -925,22 +612,38 @@ export default function CatchmentWorkspace() {
             }}
           />
 
-          <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2">
-            <div className="rounded-lg border border-slate-800/90 bg-[#070B12]/90 px-2.5 py-1.5 font-mono text-[10px] shadow-xl backdrop-blur-md">
-              {selectedZone ? (
-                <span className="text-white">
-                  ACTIVE: <strong className="text-sky-400">{selectedZone.zone_id}</strong> · {selectedZone.centroid_lat.toFixed(4)}°N, {selectedZone.centroid_lng.toFixed(4)}°E
-                </span>
-              ) : (
-                <span className="text-slate-300">
-                  {(activeCatchment?.display_name || SLUG).toUpperCase()} ·{" "}
-                  <strong className="text-white">
-                    {summary
-                      ? `${summary.total_hexes.toLocaleString()} ZONES`
-                      : `${(activeCatchment?.hex_count ?? 41154).toLocaleString()} H3 CELLS`}
-                  </strong>{" "}
-                  · MEAN WSI {summary ? `${Math.round(summary.mean_wsi * 100)}%` : "—"}
-                </span>
+          {/* Top-Left Floating Map Telemetry HUD */}
+          <div className="pointer-events-none absolute left-3.5 top-3.5 z-20 flex flex-col items-start gap-2">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              <div className="rounded-xl border border-white/[0.08] bg-[#06090F]/85 px-3 py-1.5 font-mono text-[10px] shadow-xl backdrop-blur-xl">
+                {selectedZone ? (
+                  <span className="text-white">
+                    <strong className="text-sky-400">{selectedZone.zone_id}</strong> · {selectedZone.centroid_lat.toFixed(4)}°N, {selectedZone.centroid_lng.toFixed(4)}°E
+                  </span>
+                ) : (
+                  <span className="text-slate-300">
+                    <strong className="text-white">
+                      {summary
+                        ? `${summary.total_hexes.toLocaleString()} ZONES`
+                        : `${(activeCatchment?.hex_count ?? 41154).toLocaleString()} H3 CELLS`}
+                    </strong>{" "}
+                    · {loading ? "SYNCING" : `WSI ${summary ? `${Math.round(summary.mean_wsi * 100)}%` : "—"}`}
+                  </span>
+                )}
+              </div>
+
+              {selectedZoneId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedZone(null);
+                    setZoneOnlyFix(false);
+                    setFlyTarget(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/[0.1] bg-[#06090F]/85 px-2.5 py-1.5 font-mono text-[10px] text-slate-200 backdrop-blur-xl transition hover:border-sky-400/50 hover:text-white"
+                >
+                  <ArrowLeft className="h-3 w-3" /> Reset Basin
+                </button>
               )}
             </div>
 
@@ -954,12 +657,291 @@ export default function CatchmentWorkspace() {
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-14 left-2.5 z-20 rounded-lg border border-slate-800/90 bg-[#070B12]/90 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md sm:bottom-10 sm:left-3">
-            <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-400">Est. Ponding</p>
+          {/* Top-Right Floating Glass Studio Toolbar */}
+          <div className="pointer-events-auto absolute right-3.5 top-3.5 z-30 flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#06090F]/85 p-1.5 shadow-2xl backdrop-blur-xl">
+            <div className="relative hidden w-48 xl:block">
+              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-xs focus-within:border-sky-400/60">
+                <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  aria-label="Jump to zone or landmark"
+                  value={query}
+                  onFocus={() => { setJumpOpen(true); setLayersOpen(false); }}
+                  onChange={(e) => { setQuery(e.target.value); setJumpOpen(true); }}
+                  placeholder="Jump corridor…"
+                  className="w-full bg-transparent text-[11px] text-white placeholder-slate-500 outline-none"
+                />
+                <button type="button" onClick={() => setJumpOpen((v) => !v)} aria-label="Toggle jump list" className="text-slate-400 hover:text-white">
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              </div>
+
+              {jumpOpen && (
+                <div className="absolute right-0 top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-white/[0.1] bg-[#070B12]/95 p-2.5 shadow-2xl backdrop-blur-2xl">
+                  <div className="mb-1 flex items-center justify-between px-2 py-0.5 font-mono text-[9px] uppercase text-slate-400">
+                    <span>Priority Zones</span>
+                    <button type="button" onClick={() => setJumpOpen(false)} className="hover:text-white">Close</button>
+                  </div>
+                  {filteredZones.map((z) => (
+                    <button
+                      key={z.zone_id}
+                      type="button"
+                      onClick={() => {
+                        setDisplayMode("contours");
+                        setFlyTarget(null);
+                        setSelectedZone(z);
+                        setJumpOpen(false);
+                        setQuery("");
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white/[0.06]"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <span className="font-mono font-semibold text-white">{z.zone_id}</span>
+                        <p className="truncate text-[10px] text-slate-400">{z.diagnosis_headline}</p>
+                      </div>
+                      <span className="font-mono text-[10px] text-sky-400">{z.risk_tier}</span>
+                    </button>
+                  ))}
+                  {filteredLandmarks.length > 0 && (
+                    <>
+                      <div className="my-1.5 h-px bg-white/[0.08]" />
+                      <p className="mb-1 px-2 font-mono text-[9px] uppercase text-slate-400">Corridor Landmarks</p>
+                      {filteredLandmarks.map((lm) => (
+                        <button
+                          key={lm.label}
+                          type="button"
+                          onClick={() => {
+                            setSelectedZone(null);
+                            setZoneOnlyFix(false);
+                            setFlyTarget(lm);
+                            setJumpOpen(false);
+                            setQuery("");
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white/[0.06]"
+                        >
+                          <MapPin className="h-3 w-3 shrink-0 text-sky-400" />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-white">{lm.label}</p>
+                            <p className="truncate text-[10px] text-slate-400">{lm.subtitle}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIs3D((v) => !v)}
+              aria-pressed={is3D}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition ${
+                is3D ? "border-sky-400/50 bg-sky-500/20 text-sky-300" : "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-white"
+              }`}
+            >
+              <Box className="h-3 w-3" /> {is3D ? "3D" : "2D"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setLayersOpen((v) => !v); setJumpOpen(false); }}
+              aria-expanded={layersOpen}
+              aria-controls="catchment-layers-panel"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10px] font-medium transition ${
+                layersOpen ? "border-sky-400 bg-sky-500/20 text-sky-300" : "border-white/[0.08] bg-white/[0.03] text-slate-200 hover:border-white/20"
+              }`}
+            >
+              <Layers className="h-3 w-3" /> Layers
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!selectedZone && topZones.length > 0) setSelectedZone(topZones[0]);
+                setStreetViewOpen(true);
+              }}
+              className="hidden items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-slate-200 transition hover:border-sky-400/50 hover:text-sky-300 sm:inline-flex"
+            >
+              <Eye className="h-3 w-3" /> Street
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!selectedZone && topZones.length > 0) setSelectedZone(topZones[0]);
+                setSandboxOpen(true);
+              }}
+              className="hidden items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 font-mono text-[10px] font-medium text-sky-200 transition hover:border-sky-400 hover:bg-sky-500/25 sm:inline-flex"
+            >
+              <Waves className="h-3 w-3" /> 3D Flow
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMethodologyOpen(true)}
+              title="Methodology & Validation"
+              aria-label="Methodology and validation"
+              className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 text-slate-400 hover:text-white"
+            >
+              <Info className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-slate-200 hover:border-sky-400/50"
+            >
+              {copiedLink ? <Check className="h-3 w-3 text-emerald-400" /> : <Share2 className="h-3 w-3" />}
+              <span className="hidden sm:inline">{copiedLink ? "Copied" : "Share"}</span>
+            </button>
+
+            {layersOpen && (
+              <div id="catchment-layers-panel" role="region" aria-label="Map layers and coverage" className="absolute right-0 top-11 z-50 max-h-[min(75vh,36rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#070B12]/95 p-4 text-xs shadow-2xl backdrop-blur-2xl">
+                <div className="mb-3 flex items-center justify-between border-b border-white/[0.08] pb-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                    Map Layers &amp; Surface
+                  </span>
+                  <button type="button" onClick={() => setLayersOpen(false)} className="text-[10px] text-slate-400 hover:text-white">
+                    Done
+                  </button>
+                </div>
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Metric</p>
+                    <SegmentedControl
+                      value={metric}
+                      onChange={setMetric}
+                      size="xs"
+                      layoutId="layers-metric-pill"
+                      ariaLabel="Map metric"
+                      className="grid w-full grid-cols-2"
+                      options={[
+                        { value: "ips_score", label: "Priority" },
+                        { value: "wsi_score", label: "Risk" },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Basemap</p>
+                    <SegmentedControl
+                      value={basemap}
+                      onChange={setBasemap}
+                      size="xs"
+                      layoutId="layers-basemap-pill"
+                      ariaLabel="Basemap style"
+                      className="grid w-full grid-cols-2"
+                      options={[
+                        { value: "dark", label: "Vector" },
+                        { value: "satellite", label: "Satellite" },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="mb-3">
+                  <div className="mb-1.5 flex items-center justify-between text-[10px]">
+                    <span className="text-slate-400">Surface Geometry</span>
+                    <SegmentedControl
+                      value={displayMode}
+                      onChange={(d) => {
+                        setDisplayMode(d);
+                        if (d === "h3") setSelectedZone(null);
+                      }}
+                      size="xs"
+                      layoutId="layers-surface-pill"
+                      ariaLabel="Surface geometry"
+                      options={[
+                        { value: "contours", label: "Zones" },
+                        { value: "h3", label: "H3 Grid" },
+                      ]}
+                    />
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between text-[10px]">
+                    <span className="text-slate-400">Inundation Opacity</span>
+                    <span className="font-mono text-white">{Math.round(contourOpacity * 100)}%</span>
+                  </div>
+                  <Slider
+                    value={contourOpacity}
+                    onValueChange={setContourOpacity}
+                    min={0.25}
+                    max={1.0}
+                    step={0.05}
+                    ariaLabel="Inundation layer opacity"
+                    className="mt-1.5"
+                  />
+                </div>
+                <div className="space-y-1 border-t border-white/[0.08] pt-2.5">
+                  <div className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-2 py-1">
+                    <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
+                      {ZONE_RAMP_SWATCH.node}
+                      <span className="truncate">Severity (Low → Critical)</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[9px] text-slate-500">ramp</span>
+                  </div>
+                  <div className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-2 py-1">
+                    <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
+                      {DRAIN_DEFICIT_SWATCH.node}
+                      <span className="truncate">Drain-deficit (&gt;150 m gap)</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[9px] text-slate-500">driver</span>
+                  </div>
+                  {supportingLayers.map((item) => {
+                    const statusText =
+                      item.count !== undefined
+                        ? `${item.count.toLocaleString()} feature${item.count === 1 ? "" : "s"}`
+                        : item.failed
+                        ? "load failed"
+                        : item.available
+                        ? "loading…"
+                        : item.key === "sar-mask"
+                        ? "mask unavailable"
+                        : "sign in required";
+                    const titleHint = item.failed
+                      ? "Layer data failed to load"
+                      : !item.available && item.key === "sar-mask"
+                      ? "Observed SAR water-extent mask is not published for this catchment"
+                      : !item.available
+                      ? "Sign in to load workspace incident reports"
+                      : undefined;
+                    return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={item.onClick}
+                      aria-pressed={item.active}
+                      disabled={!item.available || item.count === undefined}
+                      title={titleHint}
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-2 text-slate-200">
+                          <span className={`flex w-5 shrink-0 items-center justify-center transition ${item.active ? "opacity-100" : "opacity-45"}`}>
+                            {item.swatch}
+                          </span>
+                          {item.label}
+                        </span>
+                        <span className={`ml-7 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-500"}`}>
+                          {statusText}
+                        </span>
+                      </span>
+                      <span className={`font-mono text-[10px] ${item.active ? "text-sky-400" : "text-slate-500"}`}>
+                        {item.available && item.count !== undefined ? item.active ? "ON" : "OFF" : "—"}
+                      </span>
+                    </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="pointer-events-none absolute bottom-14 left-3 z-20 rounded-xl border border-white/[0.08] bg-[#06090F]/85 px-3 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:bottom-10 sm:left-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#10b981]" />6–16cm</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#38bdf8]" />16–28cm</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f59e0b]" />28–40cm</span>
+              <span className="text-slate-400">DEPTH</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#10b981]" />6–16</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#38bdf8]" />16–28</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f59e0b]" />28–40</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f43f5e]" />&gt;40cm</span>
             </div>
           </div>
@@ -969,7 +951,7 @@ export default function CatchmentWorkspace() {
           )}
         </div>
 
-        <div className="overflow-visible lg:col-span-5 lg:min-h-0 lg:overflow-hidden">
+        <div className="overflow-visible lg:col-span-4 lg:min-h-0 lg:overflow-hidden">
           <HydroTelemetryPane
             catchmentSlug={SLUG}
             defaultRainfall={activeCatchment?.default_rainfall_mm_hr ?? 60}

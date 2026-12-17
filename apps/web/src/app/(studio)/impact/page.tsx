@@ -123,18 +123,15 @@ function AnalyticsRoiPage() {
   const sensitivityMeanWsi = [nbsSummary, ...sensitivitySummaries].flatMap((summary) => summary ? [summary.mean_wsi] : []);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
       {error && (
         <div role="alert" className="mb-4 rounded-lg border border-rose-500/30 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
           Could not load scenario comparison: {error}
         </div>
       )}
-      <div className="border-b border-[#223042] pb-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#5BB4F8]">Scenario Comparison</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">Park Relief &amp; Scenario Impact</h1>
-        <p className="mt-1 text-xs text-slate-400">
-          Compare baseline exposure, unmitigated growth stress, and green detention relief across mapped parks.
-        </p>
+      <div className="border-b border-white/[0.07] pb-6">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">Scenario Comparison</p>
+        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Park Relief &amp; Scenario Impact</h1>
       </div>
 
       {/* Controls */}
