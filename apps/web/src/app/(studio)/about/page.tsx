@@ -10,6 +10,8 @@ import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 import { useOidcSession } from "@/lib/oidc-context";
 import { useCatchment } from "@/lib/catchment-context";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Slider } from "@/components/ui/Slider";
 
 type AboutTab = "accuracy" | "calibrate" | "report" | "sources";
 
@@ -402,18 +404,14 @@ export default function AboutDataPage() {
         <p className="mt-2 text-[11px] text-slate-500">Source: {validation.source_name}</p>
       )}
 
-      <div className="mt-5 flex flex-wrap gap-1 border-b border-[#223042] pb-3 font-mono text-xs">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`rounded-md px-3 py-1.5 transition ${
-              tab === t.id ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mt-5 pb-3">
+        <SegmentedControl
+          value={tab}
+          onChange={setTab}
+          layoutId="about-tabs-pill"
+          ariaLabel="Validation and methodology sections"
+          options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+        />
       </div>
 
       {tab === "accuracy" && ablation && (
@@ -487,15 +485,16 @@ export default function AboutDataPage() {
               <div key={lbl as string} className="rounded-lg border border-white/[0.07] bg-[#0B1017] p-3">
                 <div className="flex justify-between text-[11px]">
                   <span className="font-sans text-slate-300">{lbl as string}</span>
-                  <span className="text-[#5BB4F8]">{(val as number).toFixed(2)}</span>
+                  <span className="text-sky-400">{(val as number).toFixed(2)}</span>
                 </div>
-                <input
-                  type="range" min={0} max={1} step={0.05} value={val as number}
-                  onChange={(e) => {
-                    const nv = Number(e.target.value);
-                    (setter as (v: number) => void)(nv);
-                  }}
-                  className="mt-2 w-full cursor-pointer"
+                <Slider
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={val as number}
+                  onValueChange={(nv) => (setter as (v: number) => void)(nv)}
+                  ariaLabel={`${lbl as string} weight`}
+                  className="mt-2"
                 />
               </div>
             ))}

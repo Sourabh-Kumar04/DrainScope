@@ -9,13 +9,13 @@ import type { Layer } from "@deck.gl/core";
 import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 import type {
   BasemapMode, DisplayMode, FlowPathItem, GenericFeatureCollection, HexFeature,
-  MetricMode, MicroDrainProperties, ZoneFeatureCollection, ZoneProperties,
+  LandmarkTarget, MetricMode, MicroDrainProperties, ZoneFeatureCollection, ZoneProperties,
 } from "@/lib/types";
-import type { LandmarkTarget } from "./TopBar";
 
 interface CatchmentMapProps {
   boundary?: GenericFeatureCollection | null;
   defaultCenter?: [number, number];
+  defaultZoom?: number;
   defaultBbox?: [number, number, number, number];
   zones: ZoneFeatureCollection | null;
   hexes: HexFeature[];
@@ -125,7 +125,7 @@ function hexFillColor(v: number, opacity: number): [number, number, number, numb
 export default function CatchmentMap(props: CatchmentMapProps) {
   const { activeCatchment } = useCatchment();
   const {
-    boundary = null, defaultCenter, defaultBbox,
+    boundary = null, defaultCenter, defaultZoom, defaultBbox,
     zones, hexes, drains, parks, underpasses, incidents, microDrains, flowPaths,
     metric, displayMode, h3DataLoading = false, h3DataError = null,
     basemap, is3D, showFlow, stormMinute, contourOpacity,
@@ -139,6 +139,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlayInstance | null>(null);
   const basemapInitRef = useRef<BasemapMode>(basemap);
+  const hasCenteredRef = useRef(false);
   const [styleVersion, setStyleVersion] = useState(0);
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; zone: ZoneProperties } | null>(null);
   const [deckRuntime, setDeckRuntime] = useState<DeckRuntime | null>(null);
@@ -146,11 +147,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const [deckLoadAttempt, setDeckLoadAttempt] = useState(0);
 
   const liveRef = useRef({
-    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
+    boundary, defaultCenter, defaultZoom, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
     flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation, onViewportChange,
   });
   liveRef.current = {
-    boundary, defaultCenter, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
+    boundary, defaultCenter, defaultZoom, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
     flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation, onViewportChange,
   };
 
@@ -243,7 +244,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     addSafe({ id: "ds-parks-outline", type: "line", source: "ds-parks", paint: { "line-color": "#34d399", "line-width": 1.1, "line-opacity": 0.55 } }, firstSymbolId);
     addSafe({
       id: "ds-zones-fill", type: "fill", source: "ds-zones",
-      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#0ea5e9", 18, "#2563eb", 30, "#f59e0b", 42, "#f43f5e"], "fill-opacity": 0.56 },
+      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#10b981", 16, "#38bdf8", 28, "#f59e0b", 40, "#f43f5e"], "fill-opacity": 0.56 },
     }, firstSymbolId);
     addSafe({
       id: "ds-zones-feather", type: "line", source: "ds-zones",
@@ -329,8 +330,8 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: resolveBasemapStyle(basemapInitRef.current),
-      center: liveRef.current.defaultCenter ?? [0, 0],
-      zoom: 13.5,
+      center: liveRef.current.defaultCenter ?? [77.2167, 28.6139],
+      zoom: liveRef.current.defaultZoom ?? 10.6,
       maxZoom: 17,
       pitch: liveRef.current.is3D ? 40 : 0,
       bearing: liveRef.current.is3D ? -20 : 0,
@@ -340,6 +341,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     map.on("style.load", () => { installNative3DLayers(map); setStyleVersion((v) => v + 1); });
+    map.on("load", () => {
+      const b = map.getBounds();
+      if (b) {
+        liveRef.current.onViewportChange?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], map.getZoom());
+      }
+    });
 
     let activePopup: maplibregl.Popup | null = null;
     const closePopup = () => { activePopup?.remove(); activePopup = null; };
@@ -557,7 +564,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       map.setFilter("ds-zones-fill", stormFilter);
       map.setPaintProperty("ds-zones-fill", "fill-color", [
         "interpolate", ["linear"], activeDepthExpr,
-        6, "#0ea5e9", 18, "#2563eb", 30, "#f59e0b", 42, "#f43f5e",
+        6, "#10b981", 16, "#38bdf8", 28, "#f59e0b", 40, "#f43f5e",
       ]);
       map.setPaintProperty("ds-zones-fill", "fill-opacity", Math.max(0.32, Math.min(0.78, contourOpacity * 0.74)));
     }
@@ -641,8 +648,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         if (pt) { minLng = Math.min(minLng, pt[0]); maxLng = Math.max(maxLng, pt[0]); minLat = Math.min(minLat, pt[1]); maxLat = Math.max(maxLat, pt[1]); }
       }
       map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.5, pitch: liveRef.current.is3D ? 40 : 0, duration: 750 });
-    } else if (!selectedZoneId && !flyTarget && activeCatchment?.center_wgs84) {
-      map.flyTo({ center: activeCatchment.center_wgs84, zoom: activeCatchment.default_zoom ?? 13.5, pitch: liveRef.current.is3D ? 40 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 800 });
+    } else if (!selectedZoneId && !flyTarget && !hasCenteredRef.current && activeCatchment?.center_wgs84) {
+      hasCenteredRef.current = true;
+      map.flyTo({ center: activeCatchment.center_wgs84, zoom: activeCatchment.default_zoom ?? 10.6, pitch: liveRef.current.is3D ? 40 : 0, bearing: liveRef.current.is3D ? -20 : 0, duration: 750 });
     }
   }, [selectedZoneId, flyTarget, activeCatchment]);
 

@@ -9,6 +9,8 @@ import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, RiskTier, ZoneFeatureCollection, ZoneProperties } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useCatchment } from "@/lib/catchment-context";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { AnimatedNumber } from "@/components/ui/MotionPrimitives";
 
 type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm" | "nearest_drain_m" | "park_offset_pct";
 
@@ -205,23 +207,31 @@ function HotspotsRegisterPage() {
       {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
       {/* Hairline KPI Strip */}
-      <dl className="grid grid-cols-2 divide-x divide-y divide-[#223042] border-b border-[#223042] font-mono sm:grid-cols-4 sm:divide-y-0">
+      <dl className="grid grid-cols-2 divide-x divide-y divide-slate-800/80 border-b border-slate-800/80 font-mono sm:grid-cols-4 sm:divide-y-0">
         <div className="py-4 pr-4">
           <dt className="font-sans text-[11px] text-slate-400">Distinct Hotspots</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-white">{loading ? "—" : kpis.hotspots}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-white">
+            {loading ? "—" : <AnimatedNumber value={kpis.hotspots} />}
+          </dd>
           <dd className="text-[10px] text-slate-500">{loading ? "" : `${kpis.total} severity zones`}</dd>
         </div>
         <div className="py-4 px-4">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-rose-400">{loading ? "—" : kpis.critical}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-rose-400">
+            {loading ? "—" : <AnimatedNumber value={kpis.critical} />}
+          </dd>
         </div>
         <div className="py-4 px-4">
           <dt className="font-sans text-[11px] text-slate-400">High</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">{loading ? "—" : kpis.high}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-amber-300">
+            {loading ? "—" : <AnimatedNumber value={kpis.high} />}
+          </dd>
         </div>
         <div className="py-4 pl-4">
           <dt className="font-sans text-[11px] text-slate-400">Underpass Traps</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-200">{loading ? "—" : kpis.underpasses}</dd>
+          <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-200">
+            {loading ? "—" : <AnimatedNumber value={kpis.underpasses} />}
+          </dd>
         </div>
       </dl>
 
@@ -234,70 +244,46 @@ function HotspotsRegisterPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by hotspot or zone ID, diagnosis, drain, or park…"
-            className="w-full rounded-md border border-[#223042] bg-[#101722] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8]"
+            className="w-full rounded-lg border border-slate-800 bg-[#0B111A] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-400"
           />
         </div>
 
-        <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 text-xs">
-          {(["ALL", "Critical", "High", "Moderate", "Low"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={tierFilter === t}
-              onClick={() => setTierFilter(t)}
-              className={`rounded px-2.5 py-1 text-[11px] font-medium transition ${
-                tierFilter === t ? "bg-[#192436] text-[#5BB4F8]" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          value={tierFilter}
+          onChange={setTierFilter}
+          layoutId="hotspots-tier-pill"
+          ariaLabel="Filter hotspots by risk tier"
+          options={(["ALL", "Critical", "High", "Moderate", "Low"] as const).map((t) => ({ value: t, label: t }))}
+        />
 
         <button
           type="button"
           aria-pressed={underpassOnly}
           onClick={() => setUnderpassOnly((v) => !v)}
-          className={`rounded-md border px-3 py-1.5 text-[11px] font-medium transition ${
+          className={`rounded-lg border px-3 py-1.5 text-[11px] font-medium transition ${
             underpassOnly
               ? "border-rose-400/50 bg-rose-500/15 text-rose-300"
-              : "border-[#223042] bg-[#101722] text-slate-400 hover:text-white"
+              : "border-slate-800 bg-[#0B111A] text-slate-400 hover:text-white"
           }`}
         >
           Underpass Dips
         </button>
 
-        <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
-          {(activeCatchment?.rainfall_presets_mm_hr ?? [25, 60, 100, 140]).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={rain === v}
-              onClick={() => setRain(v)}
-              className={`rounded px-2 py-1 transition ${
-                rain === v ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              {v}mm
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          value={rain}
+          onChange={setRain}
+          layoutId="hotspots-rain-pill"
+          ariaLabel="Rainfall preset mm per hour"
+          options={(activeCatchment?.rainfall_presets_mm_hr ?? [25, 60, 100, 140]).map((v) => ({ value: v, label: `${v}mm` }))}
+        />
 
-        <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
-          {([0, 2, 5, 10] as ProjectionYear[]).map((y) => (
-            <button
-              key={y}
-              type="button"
-              aria-pressed={yr === y}
-              onClick={() => setYr(y)}
-              className={`rounded px-2 py-1 transition ${
-                yr === y ? "bg-[#192436] font-semibold text-white" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              {y === 0 ? "Now" : `+${y}Y`}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          value={yr}
+          onChange={setYr}
+          layoutId="hotspots-yr-pill"
+          ariaLabel="Climate stress horizon"
+          options={([0, 2, 5, 10] as ProjectionYear[]).map((y) => ({ value: y, label: y === 0 ? "Now" : `+${y}Y` }))}
+        />
       </div>
 
       {/* Table */}

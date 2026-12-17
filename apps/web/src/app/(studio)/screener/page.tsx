@@ -8,6 +8,8 @@ import { useScenarioParams } from "@/lib/useScenarioParams";
 import { useCatchment } from "@/lib/catchment-context";
 import { downloadFile, toCsv } from "@/lib/export";
 import type { PortfolioScreenResponse, RiskTier, ScreenSiteInput } from "@/lib/types";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Slider } from "@/components/ui/Slider";
 
 const MAX_CSV_CHARACTERS = 50_000;
 
@@ -349,31 +351,21 @@ function SiteScreenerPage() {
             <div>
               <div className="mb-1.5 flex justify-between text-xs">
                 <span className="text-slate-400">Rainfall Intensity</span>
-                <span className="font-mono font-semibold text-[#5BB4F8]">{rain} mm/hr</span>
+                <span className="font-mono font-semibold text-sky-400">{rain} mm/hr</span>
               </div>
-              <input
-                type="range" min={10} max={150} step={5} value={rain}
-                onChange={(e) => setRain(Number(e.target.value))}
-                className="w-full cursor-pointer"
-              />
+              <Slider min={10} max={150} step={5} value={rain} onValueChange={setRain} ariaLabel="Rainfall intensity mm per hour" />
             </div>
 
             <div>
               <span className="mb-1.5 block text-xs text-slate-400">Projection Horizon</span>
-              <div className="grid grid-cols-4 gap-1 rounded-lg border border-white/[0.07] bg-[#0B1017] p-1 font-mono text-[11px]">
-                {([0, 2, 5, 10] as const).map((y) => (
-                  <button
-                    key={y}
-                    type="button"
-                    onClick={() => setYr(y)}
-                    className={`rounded py-1 transition ${
-                      yr === y ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    {y === 0 ? "Now" : `+${y}Y`}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                value={yr}
+                onChange={setYr}
+                layoutId="screener-yr-pill"
+                ariaLabel="Projection horizon"
+                className="grid w-full grid-cols-4"
+                options={([0, 2, 5, 10] as const).map((y) => ({ value: y, label: y === 0 ? "Now" : `+${y}Y` }))}
+              />
             </div>
 
             <div>
@@ -381,11 +373,7 @@ function SiteScreenerPage() {
                 <span className="text-slate-400">Impervious Reduction</span>
                 <span className="font-mono text-emerald-400">-{nbsPct}%</span>
               </div>
-              <input
-                type="range" min={0} max={40} step={5} value={nbsPct}
-                onChange={(e) => setNbsPct(Number(e.target.value))}
-                className="w-full cursor-pointer"
-              />
+              <Slider min={0} max={40} step={5} tone="emerald" value={nbsPct} onValueChange={setNbsPct} ariaLabel="Impervious reduction percent" />
             </div>
           </div>
 

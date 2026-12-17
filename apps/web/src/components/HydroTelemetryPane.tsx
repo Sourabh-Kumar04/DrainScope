@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Box, Eye, FileText, RotateCcw, Trash2, Trees } from "lucide-react";
-import { motion } from "motion/react";
-import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
-import type { SavedScenarioItem } from "./SimulatorDock";
+import type { CatchmentSummary, ProjectionYear, SavedScenarioItem, ZoneProperties } from "@/lib/types";
 import { getApiAuthHeaders } from "@/lib/api-auth";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Slider } from "@/components/ui/Slider";
 
 interface HydroTelemetryPaneProps {
   catchmentSlug: string;
@@ -459,31 +459,21 @@ export default function HydroTelemetryPane({
           </table>
         </div>
 
-        <div className="shrink-0 border-t border-[#223042] bg-[#0D131D] p-2.5">
+        <div className="shrink-0 border-t border-slate-800/80 bg-[#070B12] p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 font-mono text-[10px]">
-              <span className="mr-1 text-[#7D92AA]">HORIZON</span>
-              {([0, 2, 5, 10] as ProjectionYear[]).map((y) => (
-                <button
-                  key={y}
-                  type="button"
-                  onClick={() => onProjectionChange(y)}
-                  className={`relative rounded border px-2 py-0.5 transition ${
-                    projectionYears === y
-                      ? "border-[#5BB4F8]/60 font-semibold text-[#5BB4F8]"
-                      : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {projectionYears === y && (
-                    <motion.span
-                      layoutId="telemetry-horizon-pill"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded bg-[#17263A]"
-                    />
-                  )}
-                  <span className="relative z-10">{y === 0 ? "Now" : `+${y}Y`}</span>
-                </button>
-              ))}
+            <div className="flex items-center gap-1.5 font-mono text-[10px]">
+              <span className="text-slate-400">HORIZON</span>
+              <SegmentedControl
+                value={projectionYears}
+                onChange={onProjectionChange}
+                size="xs"
+                layoutId="telemetry-horizon-pill"
+                ariaLabel="Climate projection horizon"
+                options={([0, 2, 5, 10] as ProjectionYear[]).map((y) => ({
+                  value: y,
+                  label: y === 0 ? "Now" : `+${y}Y`,
+                }))}
+              />
             </div>
 
             <div className="flex items-center gap-1.5 font-mono text-[10px]">
@@ -538,18 +528,19 @@ export default function HydroTelemetryPane({
             </div>
           </div>
 
-          <div className="mt-2 flex items-center gap-3 text-[10px]">
-            <span className="shrink-0 font-mono text-[#7D92AA]">NBS PERMEABLE</span>
-            <input
-              type="range"
+          <div className="mt-2.5 flex items-center gap-3 text-[10px]">
+            <span className="shrink-0 font-mono text-slate-400">NBS PERMEABLE</span>
+            <Slider
+              value={nbsPct}
+              onValueChange={onNbsPctChange}
               min={0}
               max={40}
               step={5}
-              value={nbsPct}
-              onChange={(e) => onNbsPctChange(Number(e.target.value))}
-              className="flex-1 cursor-pointer"
+              tone="emerald"
+              ariaLabel="Nature-based permeable pavement reduction percent"
+              className="flex-1"
             />
-            <span className="w-16 text-right font-mono font-semibold text-[#34D399]">-{nbsPct}% paved</span>
+            <span className="w-16 text-right font-mono font-semibold text-emerald-400">-{nbsPct}% paved</span>
           </div>
 
           {savedOpen && (

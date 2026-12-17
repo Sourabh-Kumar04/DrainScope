@@ -48,8 +48,40 @@ def _point_in_geometry(lng: float, lat: float, geometry: dict) -> bool:
     return False
 
 
+def _slug_from_incidents_path(inc_path: Path) -> str:
+    name = inc_path.name
+    for suffix in ("_waterlogging_incidents.csv", "_incidents.csv"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return inc_path.stem
+
+
+def resolve_incidents_csv(data_dir: Path, slug: str) -> Path:
+    """Resolve the canonical historical waterlogging CSV for a catchment slug."""
+    config_candidates = [
+        data_dir / f"{slug}_config.json",
+        data_dir.parent.parent / "configs" / f"{slug}.json",
+    ]
+    for cfg_path in config_candidates:
+        if cfg_path.is_file():
+            try:
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+                inc_name = cfg.get("validation_incidents_filename")
+                if isinstance(inc_name, str) and Path(inc_name).name == inc_name:
+                    for cand in (data_dir / inc_name, data_dir.parent / "raw" / inc_name):
+                        if cand.is_file():
+                            return cand
+            except (OSError, json.JSONDecodeError):
+                pass
+    for name in (f"{slug}_waterlogging_incidents.csv", f"{slug}_incidents.csv"):
+        cand = data_dir / name
+        if cand.is_file():
+            return cand
+    return data_dir / f"{slug}_incidents.csv"
+
+
 def _configured_bbox(inc_path: Path) -> tuple[float, float, float, float]:
-    slug = inc_path.name.removesuffix("_incidents.csv")
+    slug = _slug_from_incidents_path(inc_path)
     config_candidates = [
         inc_path.with_name(f"{slug}_config.json"),
         inc_path.parent.parent / "configs" / f"{slug}.json",
@@ -71,7 +103,7 @@ def _configured_bbox(inc_path: Path) -> tuple[float, float, float, float]:
 
 
 def _configured_boundary(inc_path: Path) -> list[dict] | None:
-    slug = inc_path.name.removesuffix("_incidents.csv")
+    slug = _slug_from_incidents_path(inc_path)
     config_candidates = [
         inc_path.with_name(f"{slug}_config.json"),
         inc_path.parent.parent / "configs" / f"{slug}.json",
@@ -146,29 +178,68 @@ def load_aoi_incidents(
     return pts
 
 
+_H3_INDEX_CACHE: dict[str, tuple[int, int, list[dict], list[tuple[float, float, float, float, dict]]]] = {}
+
+
+def _geom_bbox(geom: dict) -> tuple[float, float, float, float]:
+    gtype, coords = geom.get("type", ""), geom.get("coordinates", [])
+    xs: list[float] = []
+    ys: list[float] = []
+    if gtype == "Point" and len(coords) >= 2:
+        xs.append(float(coords[0]))
+        ys.append(float(coords[1]))
+    elif gtype == "Polygon" and coords:
+        for c in coords[0]:
+            xs.append(float(c[0]))
+            ys.append(float(c[1]))
+    elif gtype == "MultiPolygon" and coords:
+        for poly in coords:
+            if poly and poly[0]:
+                for c in poly[0]:
+                    xs.append(float(c[0]))
+                    ys.append(float(c[1]))
+    if not xs:
+        return (0.0, 0.0, 0.0, 0.0)
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
 def tag_positive_cells(h3_path: Path, pts: list[tuple[float, float]]) -> list[dict]:
-    cells: list[dict] = []
-    features = json.loads(h3_path.read_text(encoding="utf-8")).get("features", [])
-    for hf in features:
-        hp = hf.get("properties") or {}
-        clng, clat = geom_centroid(hf.get("geometry") or {})
-        wsi = float(hp.get("wsi_score", 0.0))
-        twi_n = min(1.0, max(0.0, (float(hp.get("twi_p90", 8.0)) - 6.0) / 10.0))
-        sink_n = min(1.0, max(0.0, float(hp.get("sink_max_m", 0.0)) / 1.5))
-        cells.append({
-            "h3_id": hp.get("h3_id"),
-            "lat": clat,
-            "lng": clng,
-            "pos": 0,
-            "wsi": wsi,
-            "f_terrain": 0.6 * twi_n + 0.4 * sink_n,
-            "f_imp": min(1.0, max(0.0, float(hp.get("impervious_pct", 50.0)) / 100.0)),
-            "f_drain": min(1.0, max(0.0, float(hp.get("nearest_drain_m", 300.0)) / 800.0)),
-            "f_trap": 1.0 if bool(hp.get("underpass_trap", False)) else 0.0,
-        })
+    stat = h3_path.stat()
+    cache_key = str(h3_path.resolve())
+    cached = _H3_INDEX_CACHE.get(cache_key)
+    if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+        base_cells, geom_index = cached[2], cached[3]
+    else:
+        base_cells = []
+        geom_index = []
+        features = json.loads(h3_path.read_text(encoding="utf-8")).get("features", [])
+        for hf in features:
+            hp = hf.get("properties") or {}
+            geom = hf.get("geometry") or {}
+            clng, clat = geom_centroid(geom)
+            minx, miny, maxx, maxy = _geom_bbox(geom)
+            wsi = float(hp.get("wsi_score", 0.0))
+            twi_n = min(1.0, max(0.0, (float(hp.get("twi_p90", 8.0)) - 6.0) / 10.0))
+            sink_n = min(1.0, max(0.0, float(hp.get("sink_max_m", 0.0)) / 1.5))
+            base_cells.append({
+                "h3_id": hp.get("h3_id"),
+                "lat": clat,
+                "lng": clng,
+                "pos": 0,
+                "wsi": wsi,
+                "f_terrain": 0.6 * twi_n + 0.4 * sink_n,
+                "f_imp": min(1.0, max(0.0, float(hp.get("impervious_pct", 50.0)) / 100.0)),
+                "f_drain": min(1.0, max(0.0, float(hp.get("nearest_drain_m", 300.0)) / 800.0)),
+                "f_trap": 1.0 if bool(hp.get("underpass_trap", False)) else 0.0,
+            })
+            geom_index.append((minx, miny, maxx, maxy, geom))
+        _H3_INDEX_CACHE.clear()
+        _H3_INDEX_CACHE[cache_key] = (stat.st_mtime_ns, stat.st_size, base_cells, geom_index)
+
+    cells = [dict(c) for c in base_cells]
     for lat, lng in pts:
-        for cell, feature in zip(cells, features):
-            if _point_in_geometry(lng, lat, feature.get("geometry") or {}):
+        for cell, (minx, miny, maxx, maxy, geom) in zip(cells, geom_index):
+            if minx <= lng <= maxx and miny <= lat <= maxy and _point_in_geometry(lng, lat, geom):
                 cell["pos"] = 1
                 break
     return cells

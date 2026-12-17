@@ -1,6 +1,8 @@
 "use client";
 
 import { CloudLightning, Pause, Play, RotateCcw, Waves } from "lucide-react";
+import { Slider } from "@/components/ui/Slider";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 export interface CatchmentForecastInfo {
   source: "open_meteo_live" | "fallback_monsoon_reference";
@@ -48,30 +50,31 @@ export default function BottomControlDeck({
   const moisturePct = Math.min(100, Math.max(8, Math.round(((forecast?.antecedent_72h_mm ?? 18) / 80) * 100)));
 
   return (
-    <footer className="grid shrink-0 grid-cols-1 gap-3 border-t border-[#223042] bg-[#0F1622] px-4 py-2.5 lg:grid-cols-12 lg:items-center">
-      <div className="flex items-center gap-3 lg:col-span-5">
+    <footer className="grid shrink-0 grid-cols-1 gap-3 border-t border-slate-800/80 bg-[#070B12]/95 px-4 py-2.5 backdrop-blur-xl lg:grid-cols-12 lg:items-center">
+      {/* 0-60 min storm playback timeline */}
+      <div className="flex items-center gap-2.5 lg:col-span-5">
         <button
           type="button"
           onClick={onTogglePlay}
           title={isPlaying ? "Pause storm playback" : "Play 0–60 min storm rise"}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[#5BB4F8]/60 bg-[#17263A] text-[#5BB4F8] transition hover:bg-[#5BB4F8] hover:text-[#071018]"
+          aria-label={isPlaying ? "Pause storm playback" : "Play storm playback"}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/45 bg-sky-500/15 text-sky-300 transition hover:border-sky-400 hover:bg-sky-400 hover:text-slate-950"
         >
           {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
         </button>
 
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center justify-between font-mono text-[10px]">
-            <span className="text-[#CBD5E1]">STORM TIMELINE (00:{mmLabel} / 01:00)</span>
-            <span className="text-[#7D92AA]">{stormMinute <= 0 ? "1-HR PEAK VIEW" : `T+${Math.round(stormMinute)} MIN`}</span>
+            <span className="text-slate-300">STORM TIMELINE (00:{mmLabel} / 01:00)</span>
+            <span className="text-slate-400">{stormMinute <= 0 ? "1-HR PEAK" : `T+${Math.round(stormMinute)}M`}</span>
           </div>
-          <input
-            type="range"
+          <Slider
+            value={Math.round(stormMinute)}
+            onValueChange={onMinuteChange}
             min={0}
             max={60}
             step={1}
-            value={Math.round(stormMinute)}
-            onChange={(e) => onMinuteChange(Number(e.target.value))}
-            className="w-full cursor-pointer"
+            ariaLabel="Storm playback minute"
           />
         </div>
 
@@ -79,7 +82,8 @@ export default function BottomControlDeck({
           type="button"
           onClick={() => onMinuteChange(0)}
           title="Reset storm timeline"
-          className="rounded border border-[#223042] bg-[#0B1017] p-1.5 text-slate-400 hover:text-white"
+          aria-label="Reset storm timeline"
+          className="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 transition hover:border-slate-700 hover:text-white"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
@@ -87,63 +91,59 @@ export default function BottomControlDeck({
         <button
           type="button"
           onClick={onToggleFlow}
-          className={`inline-flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 font-mono text-[10px] font-medium transition ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] font-medium transition ${
             showFlow
-              ? "border-[#5BB4F8]/60 bg-[#17263A] text-[#5BB4F8]"
-              : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
+              ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+              : "border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-white"
           }`}
         >
           <Waves className="h-3 w-3" /> Flow
         </button>
       </div>
 
-      <div className="flex items-center gap-3 border-[#223042] lg:col-span-4 lg:border-l lg:pl-4">
-        <div className="flex-1">
+      {/* Rainfall intensity presets + fine slider */}
+      <div className="flex items-center gap-3 border-slate-800/80 lg:col-span-4 lg:border-l lg:pl-4">
+        <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center justify-between font-mono text-[10px]">
-            <span className="text-[#7D92AA]">RAINFALL INTENSITY</span>
-            <span className="font-semibold text-[#5BB4F8]">{rainfallMmHr} mm/hr</span>
+            <span className="text-slate-400">RAINFALL INTENSITY</span>
+            <span className="font-semibold text-sky-400">{rainfallMmHr} mm/hr</span>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="grid grid-cols-4 gap-1 font-mono text-[10px]">
-              {rainfallPresets.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => onRainfallChange(v)}
-                  className={`rounded border px-1.5 py-0.5 transition ${
-                    rainfallMmHr === v
-                      ? "border-[#5BB4F8]/60 bg-[#17263A] font-semibold text-[#5BB4F8]"
-                      : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              min={rainMin} max={rainMax} step={rainStep}
+          <div className="flex items-center gap-2.5">
+            <SegmentedControl
               value={rainfallMmHr}
-              onChange={(e) => onRainfallChange(Number(e.target.value))}
-              className="flex-1 cursor-pointer"
+              onChange={onRainfallChange}
+              size="xs"
+              layoutId="deck-rain-presets"
+              ariaLabel="Rainfall presets"
+              options={rainfallPresets.map((v) => ({ value: v, label: `${v}` }))}
+            />
+            <Slider
+              value={rainfallMmHr}
+              onValueChange={onRainfallChange}
+              min={rainMin}
+              max={rainMax}
+              step={rainStep}
+              ariaLabel="Rainfall intensity mm per hour"
+              className="min-w-[80px] flex-1"
             />
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-[#223042] lg:col-span-3 lg:border-l lg:pl-4">
+      {/* Open-Meteo 72h antecedent + forecast */}
+      <div className="flex items-center justify-between gap-3 border-slate-800/80 lg:col-span-3 lg:border-l lg:pl-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between font-mono text-[10px]">
-            <span className="flex items-center gap-1 text-[#7D92AA]">
-              <CloudLightning className="h-3 w-3 text-[#5BB4F8]" />
+            <span className="flex items-center gap-1 text-slate-400">
+              <CloudLightning className="h-3 w-3 text-sky-400" />
               72H RAIN
             </span>
-            <span className="font-semibold text-white">
+            <span className="truncate font-semibold text-slate-200">
               {forecast ? `${forecast.antecedent_72h_mm} mm past · ${forecast.forecast_72h_total_mm} mm next` : "Syncing…"}
             </span>
           </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0B1017]">
-            <div className="h-full rounded-full bg-[#5BB4F8]" style={{ width: `${moisturePct}%` }} />
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-900">
+            <div className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all" style={{ width: `${moisturePct}%` }} />
           </div>
         </div>
         {forecast && (
@@ -151,7 +151,7 @@ export default function BottomControlDeck({
             type="button"
             onClick={() => onRainfallChange(forecast.recommended_sim_rain_mm_hr)}
             title="Apply Open-Meteo recommended storm rate"
-            className="shrink-0 rounded border border-[#5BB4F8]/45 bg-[#17263A] px-2.5 py-1.5 font-mono text-[10px] font-semibold text-[#7DD3FC] transition hover:border-[#5BB4F8] hover:text-white"
+            className="shrink-0 rounded-lg border border-sky-500/40 bg-sky-500/12 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20 hover:text-white"
           >
             Live {forecast.recommended_sim_rain_mm_hr}mm
           </button>

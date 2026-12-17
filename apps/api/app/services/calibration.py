@@ -4,6 +4,7 @@ from app.schemas import CalibrateWeightsRequest, CalibrateWeightsResponse
 from app.services.geo_metrics import (
     load_aoi_incidents,
     ranking_metrics,
+    resolve_incidents_csv,
     tag_positive_cells,
 )
 
@@ -24,7 +25,7 @@ def evaluate_calibrated_weights(
         "drain_gap": req.w_drain_gap / total_w,
         "underpass": req.w_underpass / total_w,
     }
-    pts = load_aoi_incidents(data_dir / f"{slug}_incidents.csv", extra_points)
+    pts = load_aoi_incidents(resolve_incidents_csv(data_dir, slug), extra_points)
     cells = tag_positive_cells(h3_path, pts)
     for c in cells:
         c["cal"] = (

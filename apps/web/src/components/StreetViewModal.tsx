@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Viewer } from "mapillary-js";
 import "mapillary-js/dist/mapillary.css";
 import { CloudRain, Columns2, Compass, ExternalLink, Eye, KeyRound, Loader2, MapPin, Pause, Play, Sparkles, Trees, X } from "lucide-react";
+import { motion } from "motion/react";
 import { fetchStreetDepthFlood } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
 import type { StreetDepthResponse, ZoneProperties } from "@/lib/types";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Slider } from "@/components/ui/Slider";
 
 interface StreetViewModalProps {
   zone: ZoneProperties;
@@ -411,8 +414,13 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
   }, [activeTab, depthAssets]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/84 p-4 backdrop-blur-md">
-      <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0A0E15] shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label={`Depth-Aware 3D Street Flood for ${zone.zone_id}`} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-800/90 bg-[#0A0E15] shadow-2xl"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#22C5E5]/15 text-[#22C5E5] ring-1 ring-[#22C5E5]/40"><Eye className="h-4 w-4" /></div>
@@ -425,20 +433,30 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           </div>
 
           {status === "ready" && (
-            <div className="flex items-center gap-1 rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10">
-              {([
+            <SegmentedControl
+              value={activeTab}
+              onChange={setActiveTab}
+              size="sm"
+              layoutId="streetview-tab-pill"
+              ariaLabel="Street flood visualization mode"
+              activeClassName="bg-[#22C5E5] text-[#080B10] shadow-sm"
+              options={([
                 { id: "live_flood", label: "Simulated 3D Flood", icon: Sparkles },
                 { id: "split_nbs", label: "Before / After NbS", icon: Columns2 },
                 { id: "explore_360", label: "360° Explore", icon: Compass },
               ] as const).map((tab) => {
                 const Icon = tab.icon;
-                return (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${activeTab === tab.id ? "bg-[#22C5E5] text-[#080B10]" : "text-slate-300 hover:text-white"}`}>
-                    <Icon className="h-3 w-3" />{tab.label}
-                  </button>
-                );
+                return {
+                  value: tab.id,
+                  label: (
+                    <span className={activeTab === tab.id ? "text-[#080B10] font-semibold inline-flex items-center gap-1.5" : "inline-flex items-center gap-1.5"}>
+                      <Icon className="h-3 w-3" />
+                      {tab.label}
+                    </span>
+                  ),
+                };
               })}
-            </div>
+            />
           )}
 
           <div className="flex items-center gap-2">
@@ -535,7 +553,15 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
             <div className="flex items-center gap-2.5">
               <CloudRain className="h-4 w-4 text-cyan-400" />
               <span className="text-xs text-slate-300">Rain:</span>
-              <input type="range" min={10} max={150} step={5} value={rainfallMmHr} onChange={(e) => setRainfallMmHr(Number(e.target.value))} className="w-36 cursor-pointer" />
+              <Slider
+                min={10}
+                max={150}
+                step={5}
+                value={rainfallMmHr}
+                onValueChange={setRainfallMmHr}
+                ariaLabel="Street flood simulation rainfall rate mm per hour"
+                className="w-36"
+              />
               <span className="w-16 font-mono text-xs font-bold text-[#22C5E5]">{rainfallMmHr} mm/hr</span>
             </div>
           </div>
@@ -547,7 +573,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
             </button>
           )}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

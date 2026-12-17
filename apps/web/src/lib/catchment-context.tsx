@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { fetchCatchments } from "./api";
 import type { CatchmentMeta } from "./types";
 
@@ -13,14 +12,10 @@ interface CatchmentContextValue {
   loading: boolean;
 }
 
+const DEFAULT_SLUG = "delhi-ncr";
 const CatchmentContext = createContext<CatchmentContextValue | null>(null);
 
 export function CatchmentProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const requestedSlug = (searchParams.get("catchment") || "").trim().toLowerCase();
-
   const [catchments, setCatchments] = useState<CatchmentMeta[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -39,28 +34,13 @@ export function CatchmentProvider({ children }: { children: React.ReactNode }) {
 
   const activeCatchment = useMemo(() => {
     if (catchments.length === 0) return null;
-    if (requestedSlug) {
-      const hit = catchments.find((c) => c.slug === requestedSlug);
-      if (hit) return hit;
-    }
-    return catchments.find((c) => c.slug === "delhi-ncr") ?? catchments[0];
-  }, [catchments, requestedSlug]);
+    return catchments.find((c) => c.slug === DEFAULT_SLUG) ?? catchments[0];
+  }, [catchments]);
 
-  const slug = activeCatchment?.slug || requestedSlug || "";
+  const slug = activeCatchment?.slug || DEFAULT_SLUG;
 
-  const setCatchmentSlug = useCallback(
-    (nextSlug: string) => {
-      const params = new URLSearchParams(window.location.search);
-      params.set("catchment", nextSlug);
-      params.delete("zone");
-      const target = catchments.find((c) => c.slug === nextSlug);
-      if (target) {
-        params.set("rain", String(target.default_rainfall_mm_hr));
-      }
-      router.push(`${pathname}?${params.toString()}`);
-    },
-    [catchments, pathname, router],
-  );
+  // Unified Delhi NCR ("Option A") studio: retain setter signature for backwards compatibility.
+  const setCatchmentSlug = useCallback(() => {}, []);
 
   const value = useMemo<CatchmentContextValue>(
     () => ({ catchments, activeCatchment, slug, setCatchmentSlug, loading }),

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, FileText, Loader2, Printer, X } from "lucide-react";
+import { motion } from "motion/react";
 import type { BriefSynthesisProvider, ProjectionYear, ZoneBriefResponse, ZoneProperties } from "@/lib/types";
 import { fetchZoneBrief } from "@/lib/api";
 import { getApiAuthHeaders } from "@/lib/api-auth";
 import { useCatchment } from "@/lib/catchment-context";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 const PROVIDER_LABELS: Record<BriefSynthesisProvider, string> = {
   gemini_grounded: "Gemini grounded",
@@ -128,8 +130,18 @@ export default function ZoneBriefModal({
   }, [activeSlug, zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
 
   return (
-    <div className="ds-print-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm print:static print:block print:bg-white print:p-0">
-      <div className="ds-print-sheet relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-white/[0.12] bg-[#0F1622] p-6 text-[#E6EDF5] shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Hotspot brief for ${zone.zone_id}`}
+      className="ds-print-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm print:static print:block print:bg-white print:p-0"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        className="ds-print-sheet relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-800/90 bg-[#0B111A] p-6 text-[#E6EDF5] shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none"
+      >
         <div className="mb-5 flex items-center justify-between border-b border-[#263445] pb-4 print:hidden">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-[#22C5E5]" />
@@ -181,15 +193,23 @@ export default function ZoneBriefModal({
 
         {brief && (
           <>
-          <div role="tablist" aria-label="Hotspot brief views" className="mb-4 flex gap-2 print:hidden">
-            <button type="button" role="tab" aria-selected={view === "screening"} onClick={() => setView("screening")}
-              className={`rounded border px-3 py-1.5 text-xs ${view === "screening" ? "border-[#22C5E5] text-[#7DD3FC]" : "border-[#263445] text-[#94A3B8]"}`}>
-              Hotspot analysis
-            </button>
-            {brief.gemini_web_research_text ? <button type="button" role="tab" aria-selected={view === "web"} onClick={() => setView("web")}
-              className={`rounded border px-3 py-1.5 text-xs ${view === "web" ? "border-[#22C5E5] text-[#7DD3FC]" : "border-[#263445] text-[#94A3B8]"}`}>
-              Gemini web research
-            </button> : <span className="self-center text-[10px] text-[#64748B]">Web research unavailable</span>}
+          <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
+            <SegmentedControl
+              value={view}
+              onChange={setView}
+              size="sm"
+              layoutId="brief-view-tabs"
+              ariaLabel="Hotspot brief views"
+              options={[
+                { value: "screening", label: "Hotspot analysis" },
+                ...(brief.gemini_web_research_text
+                  ? [{ value: "web" as const, label: "Gemini web research" }]
+                  : []),
+              ]}
+            />
+            {!brief.gemini_web_research_text && (
+              <span className="text-[10px] text-slate-500">Web research unavailable</span>
+            )}
           </div>
 
           {view === "web" && brief.gemini_web_research_text ? (
@@ -356,7 +376,7 @@ export default function ZoneBriefModal({
           )}
           </>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

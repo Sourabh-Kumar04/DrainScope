@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import type { CatchmentSummary } from "@/lib/types";
+import { AnimatedNumber } from "@/components/ui/MotionPrimitives";
 
 interface KpiStripProps {
   summary: CatchmentSummary | null;
@@ -11,46 +10,36 @@ interface KpiStripProps {
   catchmentSlug?: string;
 }
 
-function AnimatedNumber({ value, className }: { value: number; className?: string }) {
-  const motionValue = useMotionValue(value);
-  const rounded = useTransform(motionValue, (latest: number) => String(Math.round(latest)));
-
-  useEffect(() => {
-    const controls = animate(motionValue, value, { duration: 0.55, ease: "easeOut" });
-    return () => controls.stop();
-  }, [motionValue, value]);
-
-  return <motion.span className={className}>{rounded}</motion.span>;
-}
-
-export default function KpiStrip({ summary, loading, rainfallMmHr, catchmentSlug }: KpiStripProps) {
+export default function KpiStrip({ summary, loading }: KpiStripProps) {
   if (!summary) {
-    return <div className="absolute left-4 top-16 z-10 h-10 w-[320px] animate-pulse rounded-xl border border-white/10 bg-[#0B111B]/80 backdrop-blur-xl" />;
+    return (
+      <div className="pointer-events-none h-10 w-[300px] animate-pulse rounded-xl border border-slate-800/80 bg-[#070B12]/80 backdrop-blur-xl sm:w-[340px]" />
+    );
   }
 
   const deltaPct = Math.round(summary.mean_wsi_delta * 100);
   const meanWsiPct = Math.round(summary.mean_wsi * 100);
-  void rainfallMmHr;
-  void catchmentSlug;
 
   return (
     <div
-      className={`absolute left-4 top-16 z-10 flex items-center divide-x divide-white/[0.08] rounded-xl border border-white/[0.09] bg-[#0B111B]/82 px-1 py-1.5 shadow-2xl backdrop-blur-xl transition-opacity ${loading ? "opacity-65" : "opacity-100"}`}
+      className={`inline-flex items-center divide-x divide-slate-800/80 rounded-xl border border-slate-800/90 bg-[#070B12]/88 px-1 py-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl transition-opacity ${
+        loading ? "opacity-65" : "opacity-100"
+      }`}
     >
-      <div className="flex items-center gap-2 px-3">
+      <div className="flex items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3">
         <span className="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" />
         <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Critical</span>
-        <AnimatedNumber value={summary.critical_count} className="font-mono text-sm font-bold tabular-nums text-rose-400" />
+        <AnimatedNumber value={summary.critical_count} className="font-mono text-xs font-bold text-rose-400 sm:text-sm" />
       </div>
-      <div className="flex items-center gap-2 px-3">
+      <div className="flex items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3">
         <span className="h-2 w-2 rounded-full bg-amber-400" />
         <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">High</span>
-        <AnimatedNumber value={summary.high_count} className="font-mono text-sm font-bold tabular-nums text-amber-300" />
+        <AnimatedNumber value={summary.high_count} className="font-mono text-xs font-bold text-amber-300 sm:text-sm" />
       </div>
-      <div className="flex items-center gap-2 px-3">
-        <span className="h-2 w-2 rounded-full bg-[#22D3EE]" />
-        <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Avg Risk</span>
-        <AnimatedNumber value={meanWsiPct} className="font-mono text-sm font-bold tabular-nums text-white" />
+      <div className="flex items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3">
+        <span className="h-2 w-2 rounded-full bg-sky-400" />
+        <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Mean WSI</span>
+        <AnimatedNumber value={meanWsiPct} suffix="%" className="font-mono text-xs font-bold text-white sm:text-sm" />
         {deltaPct !== 0 && (
           <span className={`font-mono text-[10px] font-semibold tabular-nums ${deltaPct < 0 ? "text-emerald-400" : "text-rose-400"}`}>
             {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`}

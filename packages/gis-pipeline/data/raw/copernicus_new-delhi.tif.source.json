@@ -1,5 +1,0 @@
-{
-  "source_url": "/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E077_00_DEM/Copernicus_DSM_COG_10_N28_00_E077_00_DEM.tif",
-  "retrieved_at_utc": "2026-12-13T15:52:14.080278+00:00",
-  "retrieval_method": "rasterio COG window read"
-}

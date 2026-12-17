@@ -11,12 +11,12 @@ from app.services.geo_metrics import (
 
 def test_incident_labels_match_canonical_pipeline_report():
     data_dir = Path(__file__).resolve().parents[1] / "data"
-    points = load_aoi_incidents(data_dir / "barapullah_incidents.csv")
-    cells = tag_positive_cells(data_dir / "barapullah_h3_scores.geojson", points)
-    report = json.loads((data_dir / "barapullah_validation.json").read_text(encoding="utf-8"))
+    points = load_aoi_incidents(data_dir / "delhi-ncr_waterlogging_incidents.csv")
+    cells = tag_positive_cells(data_dir / "delhi-ncr_h3_scores.geojson", points)
+    report = json.loads((data_dir / "delhi-ncr_validation.json").read_text(encoding="utf-8"))
 
-    assert len(points) == report["incident_points_in_aoi"] == 64
-    assert sum(cell["pos"] for cell in cells) == report["positive_cells"] == 59
+    assert len(points) == report["incident_points_in_aoi"] == 65
+    assert sum(cell["pos"] for cell in cells) == report["positive_cells"] == 61
     assert ranking_metrics(cells, "wsi") == (
         report["roc_auc"],
         report["pr_auc"],

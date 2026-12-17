@@ -4,6 +4,7 @@ from app.schemas import AblationReport, AblationRow, SpatialBlockFold
 from app.services.geo_metrics import (
     load_aoi_incidents,
     ranking_metrics,
+    resolve_incidents_csv,
     tag_positive_cells,
 )
 
@@ -16,7 +17,8 @@ ABLATION_SPECS = [
 
 
 def compute_ablation_report(data_dir: Path, slug: str) -> AblationReport:
-    h3_path, inc_path = data_dir / f"{slug}_h3_scores.geojson", data_dir / f"{slug}_incidents.csv"
+    h3_path = data_dir / f"{slug}_h3_scores.geojson"
+    inc_path = resolve_incidents_csv(data_dir, slug)
     if not h3_path.exists() or not inc_path.exists():
         return AblationReport(
             catchment_slug=slug, baseline_roc_auc=0.0, baseline_pr_auc=0.0, baseline_lift_10_pct=0.0,

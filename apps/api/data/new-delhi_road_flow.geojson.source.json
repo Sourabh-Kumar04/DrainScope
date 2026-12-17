@@ -1,7 +1,0 @@
-{
-  "source_url": "https://overpass-api.de/api/interpreter",
-  "retrieved_at_utc": "2026-12-13T16:14:51.915929+00:00",
-  "source_timestamp_utc": "2026-12-13T16:13:53Z",
-  "source_timestamp_field": "osm3s.timestamp_osm_base",
-  "retrieval_method": "Overpass API JSON response"
-}

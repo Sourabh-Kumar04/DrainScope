@@ -1,7 +1,7 @@
 {
   "type": "FeatureCollection",
   "metadata": {
-    "catchment_slug": "barapullah",
+    "catchment_slug": "delhi-ncr",
     "generated_at_utc": "2026-11-23T19:35:17.500543+00:00",
     "frames_scanned": 80,
     "raw_detections": 115,

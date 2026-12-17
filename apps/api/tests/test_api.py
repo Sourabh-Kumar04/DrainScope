@@ -142,7 +142,8 @@ def test_health_and_list(test_client):
     client, _ = test_client
     r = client.get("/health")
     assert r.status_code == 200
-    assert "barapullah" in r.json()["available_catchments"]
+    assert r.json()["status"] == "ok"
+    assert r.json()["available_catchments"]
     assert "X-Process-Time-Ms" in r.headers
     r_list = client.get("/v1/catchments")
     assert r_list.status_code == 200 and r_list.json()[0]["slug"] == "barapullah"
@@ -208,23 +209,44 @@ def test_field_incident_rejects_coordinates_outside_configured_bbox(tmp_path: Pa
 def test_checked_in_flow_paths_stay_in_buffered_pilot_extent():
     data_dir = Path(__file__).resolve().parents[1] / "data"
     engine = CatchmentEngine(data_dir=data_dir)
-    paths = engine.get_flow_paths("barapullah")
+    paths = engine.get_flow_paths("delhi-ncr")
     assert paths.source == "dem_d8"
     assert paths.paths
     for path in paths.paths:
         assert len(path.path) == len(path.timestamps)
         for lng, lat in path.path:
-            assert 77.16 <= lng <= 77.29
-            assert 28.50 <= lat <= 28.61
+            assert 76.80 <= lng <= 77.62
+            assert 28.28 <= lat <= 28.92
 
 
 def test_validation_report_declares_incident_file_checksum():
     data_dir = Path(__file__).resolve().parents[1] / "data"
-    report_data = json.loads((data_dir / "barapullah_validation.json").read_text(encoding="utf-8"))
+    report_data = json.loads((data_dir / "delhi-ncr_validation.json").read_text(encoding="utf-8"))
     report = ValidationReport(**report_data)
     source = data_dir / report.source_file
     assert report.source_sha256
     assert report.source_sha256 == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_delhi_ncr_ablation_and_calibration_use_waterlogging_incidents():
+    from app.schemas import CalibrateWeightsRequest
+    from app.services.ablation import compute_ablation_report
+    from app.services.calibration import evaluate_calibrated_weights
+
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    ablation = compute_ablation_report(data_dir, "delhi-ncr")
+    assert ablation.incident_count == 65
+    assert ablation.total_cells == 41154
+    assert len(ablation.ablations) == 4
+    assert len(ablation.spatial_blocks) == 4
+
+    cal = evaluate_calibrated_weights(
+        data_dir,
+        "delhi-ncr",
+        CalibrateWeightsRequest(w_terrain=0.25, w_impervious=0.35, w_drain_gap=0.20, w_underpass=0.20),
+    )
+    assert cal.incident_count == 65
+    assert cal.calibrated_roc_auc > 0.5
 
 
 def test_forecast_rejects_incomplete_72_hour_window(monkeypatch):
@@ -242,10 +264,10 @@ def test_forecast_rejects_incomplete_72_hour_window(monkeypatch):
             return json.dumps(payload).encode("utf-8")
 
     monkeypatch.setattr(forecast.urllib.request, "urlopen", lambda *_args, **_kwargs: FakeResponse())
-    forecast._CACHE.pop("barapullah", None)
-    result = forecast.get_catchment_forecast("barapullah")
+    forecast._CACHE.pop("delhi-ncr", None)
+    result = forecast.get_catchment_forecast("delhi-ncr")
     assert result.source == "fallback_monsoon_reference"
-    forecast._CACHE.pop("barapullah", None)
+    forecast._CACHE.pop("delhi-ncr", None)
 
 
 def test_h3_storm_and_nbs_directionality(test_client):
@@ -633,7 +655,7 @@ def test_basin_registry_endpoint_lists_configured_basins(test_client):
     r = client.get("/v1/workspaces/basins/registry")
     assert r.status_code == 200
     entries = r.json()
-    assert entries and entries[0]["slug"] == "barapullah"
+    assert entries and entries[0]["slug"] == "delhi-ncr"
     assert entries[0]["status"] in {"active_pilot", "schema_ready"}
     assert entries[0]["city"]
     assert entries[0]["dem_source"]

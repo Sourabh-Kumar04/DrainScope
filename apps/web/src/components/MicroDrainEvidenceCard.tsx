@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
+import { motion } from "motion/react";
 import type { MicroDrainProperties } from "@/lib/types";
 
 interface MicroDrainEvidenceCardProps {
@@ -87,7 +88,12 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
   const mapillaryUrl = `https://www.mapillary.com/app/?pKey=${encodeURIComponent(drain.image_id)}&focus=photo`;
 
   return (
-    <aside className="absolute right-0 top-12 z-30 flex w-[320px] xl:w-[360px] flex-col border-b border-l border-[#263445] bg-[#111925] text-[#E5E7EB] shadow-xl">
+    <motion.aside
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute right-0 top-12 z-30 flex w-[320px] flex-col rounded-bl-xl border-b border-l border-slate-800/90 bg-[#0B111A]/95 text-[#E5E7EB] shadow-2xl backdrop-blur-xl xl:w-[360px]"
+    >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#263445] px-4 py-3">
         <div className="min-w-0">
@@ -192,6 +198,6 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           </a>
         </div>
       </div>
-    </aside>
+    </motion.aside>
   );
 }

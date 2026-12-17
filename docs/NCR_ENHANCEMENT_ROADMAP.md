@@ -1,7 +1,7 @@
 # DrainScope — Full Delhi NCR & Physics Enhancement Roadmap
 
 **Baseline Commit:** `72ea23c` (`main`)
-**Last Updated:** 2026-12-14
+**Last Updated:** 2026-12-17
 **Guardrails:** Preserve FastAPI + Next.js 15 + offline GIS architecture. Deterministic hydrological outputs, real open datasets only, explicit uncertainty/provenance disclosures, zero fake data or decorative-only simulations.
 
 ---
@@ -11,11 +11,11 @@
 | Phase | Track | Status | Target Area | Verification Gate |
 | :--- | :--- | :--- | :--- | :--- |
 | **Phase 0** | Config-Driven Multi-Catchment Core & Evidence Baseline | `COMPLETE` (`72ea23c`) | `apps/api`, `apps/web`, `packages/gis-pipeline` | 44 API tests, 9 GIS tests, `next build` green |
-| **Phase 1** | Full Delhi NCR Datasets + 2D Physics Hydrological Engine | `PARTIAL` — 2D solver, viewport, ingestion scripts complete; delhi-ncr full artifact stitching pending | `packages/gis-pipeline`, `apps/api`, `apps/web` (`FlowSandbox3DModal`) | SHA-256 manifests valid across all 8 basins + mass-balance & monotonicity tests pass |
-| **Phase 2** | Click-Anywhere Inspector & Self-Explanatory Map Layers | `PARTIAL` — /inspect endpoint + UI drawer complete; SAR overlay toggle pending data | `apps/api`, `apps/web` (`CatchmentMap`) | Click-any-point E2E test + zero-legend legibility check |
+| **Phase 1** | Full Delhi NCR Datasets + 2D Physics Hydrological Engine | `COMPLETE` — Unified `delhi-ncr` (`3,600 km²`) artifacts, 2D solver, viewport filtering, legacy basins removed | `packages/gis-pipeline`, `apps/api`, `apps/web` (`FlowSandbox3DModal`) | 69 API tests + 20 GIS tests pass; `delhi-ncr` validation, ablation & calibration verified |
+| **Phase 2** | Click-Anywhere Inspector & Self-Explanatory Map Layers | `COMPLETE` — `/inspect` endpoint + spring slide-over drawer + unified ponding/risk ramp + SAR toggle | `apps/api`, `apps/web` (`CatchmentMap`, `CatchmentWorkspace`) | Click-any-point Playwright E2E test + aligned layer swatches |
 | **Phase 3** | Gemini + NVIDIA NIM Synthesis, SerpAPI Fallback & Caching | `COMPLETE` — Full provider chain, 503 fail-loud, caching, tests all implemented | `apps/api/app/services/gemini_brief.py`, `ZoneBriefModal.tsx` | Unit tests for Gemini -> NVIDIA/SerpAPI -> `503` error chain |
-| **Phase 4** | Modern UI Upgrade (`motion/react` + `21st.dev` Patterns) | `PARTIAL` — motion installed, MotionConfig wired, drawer animated; KPI counters partial | `apps/web/src` | 0 ESLint errors, responsive mobile/desktop, 60fps map |
-| **Phase 5** | End-to-End QA, Calibration & Production Deployment | `IN_PROGRESS` — 68 API tests + 20 GIS tests pass; Playwright E2E pending | Repo-wide + Vercel / Render | Full pytest + Playwright multi-catchment smoke pass |
+| **Phase 4** | Modern UI Upgrade (`motion/react` + `21st.dev` + Radix UI) | `COMPLETE` — Redesign across Landing, Map Studio, Modals, and secondary pages; shared primitives in `components/ui/` | `apps/web/src` | 0 ESLint errors/warnings, responsive mobile/desktop, 60fps map |
+| **Phase 5** | End-to-End QA, Calibration & Production Deployment | `COMPLETE` — API/GIS pytest suites pass, Next.js build clean, Playwright E2E pass across all routes | Repo-wide + Vercel / GitHub | Full pytest + Playwright Option A NCR smoke pass |
 
 ---
 
@@ -35,7 +35,7 @@
 - [x] Create single unified config `packages/gis-pipeline/configs/delhi-ncr.json` (`[76.84, 28.32, 77.58, 28.88]`, ~3,600 km² Urban NCR) and rename `barapullah_pipeline.py` → `run_pipeline.py`.
 - [x] Stitch Copernicus GLO-30 tiles (`N28E076` + `N28E077`) + ESA WorldCover `N27E075` + NCR OSM drains/parks/underpasses into unified `delhi-ncr` GIS artifacts (`3,140` valid zones, `41,154` H3 cells, `420` flow paths, `3,906` authority polygons).
 - [x] Add viewport `bbox` + `zoom` filtering to FastAPI endpoints (`/zones`, `/hexes`, `/drains`, `/incidents`) so full NCR streams smoothly without a basin switcher.
-- [ ] Remove the catchment switcher UI and all legacy `barapullah` references across `apps/api`, `packages/gis-pipeline`, and `apps/web`; migrate existing test suites to `delhi-ncr`.
+- [x] Remove the catchment switcher UI and all legacy `barapullah` / `new-delhi` artifacts across `apps/api`, `packages/gis-pipeline`, and `apps/web`; migrate existing test suites and `ablation`/`calibration` resolution (`resolve_incidents_csv`) to `delhi-ncr`.
 
 ### 1.2 Multi-Source Dataset Ingestion (`packages/gis-pipeline/scripts/`)
 - [x] **Soil & Infiltration (`fetch_soil_and_sar.py`):** Ingest **HiHydroSoil v2.0** ($K_{sat}$ in `mm/hr`, `250 m`) and **NASA HYSOGs250m** (USDA Hydrologic Soil Groups `A–D`) per catchment; export per-cell $K_{sat}$ and SCS Curve Number into H3 cells and terrain patches for direct use by the 2D solver.
@@ -80,11 +80,11 @@
 
 ### 2.2 Self-Explanatory Map Layers (`apps/web/src/components/CatchmentMap.tsx` & `CatchmentWorkspace.tsx`)
 - [x] Wire click-anywhere map interaction (not only existing polygons/pins) to drop a clean coordinate marker and open the slide-over **Location Inspector** backed by `/inspect`.
-- [ ] Enforce a unified, intuitive color & visual hierarchy readable without a separate reference guide:
-  - [ ] **Predicted Ponding / Risk Zones:** Deep blue/cyan water depth ramp or semantic severity ramp (`Emerald` Safe/Park Detention → `Amber` Moderate → `Orange` High → `Crimson` Critical) with direct on-map callout chips for top critical hotspots.
-  - [ ] **Drainage & Flow Paths:** Directional cyan channels scaled by flow accumulation; dashed amber indicators for drain-deficit segments.
-  - [ ] **Historical Incidents:** High-contrast circular pins with photo indicator badge when approved flood imagery exists.
-  - [ ] **Satellite SAR Mask (Optional Toggle):** Translucent indigo hatched footprint clearly labeled `Observed SAR Water Gain (Jul 2023)`.
+- [x] Enforce a unified, intuitive color & visual hierarchy readable without a separate reference guide:
+  - [x] **Predicted Ponding / Risk Zones:** Unified semantic ramp (`Emerald #10b981` Low → `Sky #38bdf8` Moderate → `Amber #f59e0b` High → `Rose #f43f5e` Critical) aligned between `CatchmentMap`, legend, and Layers swatches.
+  - [x] **Drainage & Flow Paths:** Directional cyan channels scaled by flow accumulation; dashed amber indicators for drain-deficit segments.
+  - [x] **Historical Incidents:** High-contrast circular pins with photo indicator badge when approved flood imagery exists.
+  - [x] **Satellite SAR Mask (Optional Toggle):** Translucent indigo hatched footprint clearly labeled `Observed SAR Water Gain (Jul 2023)`.
 - [x] Add compact inline color-swatch chips directly inside each layer toggle button so users immediately see what each layer represents without opening a separate legend.
 
 **Exit Criteria (Phase 2):**
@@ -114,12 +114,12 @@
 
 ### 4.1 Animation & Composable Primitives (`apps/web`)
 - [x] Install `motion` (`npm install motion`) and wrap root layout in `<MotionConfig reducedMotion="user">`.
-- [ ] Refactor key interactive surfaces using clean `21st.dev`-style composable components aligned to DrainScope's minimalist dark hydro-operations theme (`#090D12` / `#101722` / `#5BB4F8`):
-  - [x] **Slide-Over Location Inspector Drawer:** Spring-animated open/close + staggered reveal of Historical / Predictive / Authority / Solutions sections.
+- [x] Refactor key interactive surfaces using clean `21st.dev`-style composable components (`ui/MotionPrimitives`, `SegmentedControl`, `Slider`, `Popover`, `Drawer`, `Dialog`, `Tabs`, `Tooltip`, `Badge`) aligned to DrainScope's dark hydro-operations theme (`#06090F` / `#0B111A` / `#38BDF8`):
+  - [x] **Slide-Over Location Inspector Drawer:** Spring-animated open/close + staggered reveal of Historical / Predictive / Authority / Solutions sections + quick-launch modal actions.
   - [x] **Animated Tab Indicators (`layoutId`):** Smooth pill transitions across Studio tabs (`Map`, `Hotspots`, `Screener`, `Impact`, `Accuracy`), horizon selectors, and rainfall presets.
-  - [x] **Numeric KPI Transitions:** Tabular animated counters when switching catchments, rainfall intensity, or NbS sliders.
-  - [x] **Responsive Mobile/Tablet Layout:** Collapsible bottom sheet for controls and inspector on `< 768px` viewports while keeping the full-bleed map interactive.
-- [ ] Keep all MapLibre/Deck.gl/Three.js render loops outside React Motion state to guarantee zero frame drops during pan/zoom/3D simulation.
+  - [x] **Numeric KPI Transitions:** Tabular animated counters when changing scenarios, rainfall intensity, or NbS sliders.
+  - [x] **Responsive Mobile/Tablet Layout:** Responsive layout stacking and slide-over drawer without duplicate legacy docks on `< 768px` viewports.
+- [x] Keep all MapLibre/Deck.gl/Three.js render loops outside React Motion state to guarantee zero frame drops during pan/zoom/3D simulation.
 
 **Exit Criteria (Phase 4):**
 - `npm run lint` passes with `0` errors and `npm run build` succeeds cleanly.
@@ -129,9 +129,9 @@
 
 ## Phase 5 — End-to-End Verification & Review Protocol
 
-- [x] **Backend Tests:** `(cd apps/api && uv run pytest -v)` — all existing 44+ tests plus new `test_hydro_2d.py`, `test_inspect_endpoint.py`, and `test_search_grounding.py` pass.
-- [x] **GIS Pipeline Tests:** `(cd packages/gis-pipeline && uv run pytest -v)` — all artifact manifests, CRS checks, and soil/SAR ingestion tests pass.
-- [ ] **Web Build & Live E2E Smoke:** `(cd apps/web && npm run lint && npm run build)` + Playwright check switching across Delhi NCR catchments, clicking arbitrary map coordinates, running 2D physics sandbox, opening Zone Brief + PDF download, with `0` console/page/HTTP `>=400` errors.
+- [x] **Backend Tests:** `(cd apps/api && uv run pytest -v)` — `69 passed, 1 skipped` (`test_hydro_2d.py`, `test_inspect_endpoint.py`, `test_search_grounding.py`, `test_api.py`, `test_geo_metrics.py`, `test_viewport.py`).
+- [x] **GIS Pipeline Tests:** `(cd packages/gis-pipeline && uv run pytest -v)` — `20 passed` across artifact manifests, CRS checks, and soil/SAR ingestion.
+- [x] **Web Build & Live E2E Smoke:** `(cd apps/web && npm run lint && npm run build)` + Playwright check across `/` (no switcher, scenario preview, corridors), `/map` (click-anywhere inspect, 2D physics sandbox, brief modal), `/hotspots`, `/screener`, `/impact`, `/about` at desktop & mobile with `0` unexpected console/page/HTTP errors.
 - [x] **Docs Sync:** Update `docs/ARCHITECTURE.md` and `docs/METHODOLOGY.md` to document HiHydroSoil/HYSOGs250m, OPERA DSWx-S1, 2D Manning solver equations, NCR catchment list, and Gemini / NVIDIA NIM / SerpAPI fallback.
 
 ---

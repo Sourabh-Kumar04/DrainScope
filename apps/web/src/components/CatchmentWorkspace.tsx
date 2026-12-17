@@ -34,6 +34,7 @@ import type {
   FlowPathItem,
   GenericFeatureCollection,
   HexFeature,
+  LandmarkTarget,
   MethodologyReport,
   MetricMode,
   MicroDrainProperties,
@@ -43,12 +44,13 @@ import type {
   ZoneProperties,
 } from "@/lib/types";
 import CatchmentMap from "./CatchmentMap";
-import type { LandmarkTarget } from "./TopBar";
 import HydroTelemetryPane from "./HydroTelemetryPane";
 import BottomControlDeck, { type CatchmentForecastInfo } from "./BottomControlDeck";
 import KpiStrip from "./KpiStrip";
 import MethodologyModal from "./MethodologyModal";
 import MicroDrainEvidenceCard from "./MicroDrainEvidenceCard";
+import { Slider } from "@/components/ui/Slider";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useOidcSession } from "@/lib/oidc-context";
 import { useCatchment } from "@/lib/catchment-context";
@@ -56,7 +58,6 @@ import { useCatchment } from "@/lib/catchment-context";
 const StreetViewModal = dynamic(() => import("./StreetViewModal"), { ssr: false });
 const FlowSandbox3DModal = dynamic(() => import("./FlowSandbox3DModal"), { ssr: false });
 const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false });
-const SimulatorDock = dynamic(() => import("./SimulatorDock"), { ssr: false });
 const LocationInspectorDrawer = dynamic(() => import("./LocationInspectorDrawer"), { ssr: false });
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
@@ -70,12 +71,12 @@ function parseYear(raw: string | null): ProjectionYear {
 type LayerSwatch = { node: React.ReactNode; note: string };
 
 const ZONE_RAMP_SWATCH: LayerSwatch = {
-  note: "Zone severity ramp: Emerald → Amber → Orange → Crimson",
+  note: "Zone severity ramp: Low (#10b981) → Moderate (#38bdf8) → High (#f59e0b) → Critical (#f43f5e)",
   node: (
     <span
       aria-hidden="true"
       className="inline-block h-2 w-6 shrink-0 rounded-sm"
-      style={{ backgroundImage: "linear-gradient(90deg, #34D399 0%, #F59E0B 38%, #FB923C 68%, #F43F5E 100%)" }}
+      style={{ backgroundImage: "linear-gradient(90deg, #10b981 0%, #38bdf8 34%, #f59e0b 68%, #f43f5e 100%)" }}
     />
   ),
 };
@@ -128,6 +129,23 @@ export default function CatchmentWorkspace() {
   const initialNbs = Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0));
   const initialPark = searchParams.get("park") === "1";
   const initialZoneParam = searchParams.get("zone");
+  const initialLatParam = Number(searchParams.get("lat"));
+  const initialLngParam = Number(searchParams.get("lng"));
+  const initialZoomParam = Number(searchParams.get("zoom"));
+  const initialLabelParam = searchParams.get("label");
+  const initialFlyTarget: LandmarkTarget | null =
+    Number.isFinite(initialLatParam) &&
+    Number.isFinite(initialLngParam) &&
+    initialLatParam !== 0 &&
+    initialLngParam !== 0
+      ? {
+          label: initialLabelParam || "Target Location",
+          subtitle: "Linked coordinate",
+          lat: initialLatParam,
+          lng: initialLngParam,
+          zoom: Number.isFinite(initialZoomParam) && initialZoomParam >= 8 ? initialZoomParam : 14.2,
+        }
+      : null;
   const { workspaceId } = useOidcSession();
 
   const [metric, setMetric] = useState<MetricMode>("ips_score");
@@ -170,7 +188,7 @@ export default function CatchmentWorkspace() {
   const [forecast, setForecast] = useState<CatchmentForecastInfo | null>(null);
   const [selectedZone, setSelectedZone] = useState<ZoneProperties | null>(null);
   const [pendingZoneId, setPendingZoneId] = useState<string | null>(initialZoneParam);
-  const [flyTarget, setFlyTarget] = useState<LandmarkTarget | null>(null);
+  const [flyTarget, setFlyTarget] = useState<LandmarkTarget | null>(initialFlyTarget);
 
   const [streetViewOpen, setStreetViewOpen] = useState<boolean>(false);
   const [sandboxOpen, setSandboxOpen] = useState<boolean>(false);
@@ -363,14 +381,22 @@ export default function CatchmentWorkspace() {
       target_zone_ids: requestTargetZoneId ? [requestTargetZoneId] : null,
     };
 
-    const applyZones = (data: Awaited<ReturnType<typeof simulateOrganicZones>>) => {
+    const applyZones = async (data: Awaited<ReturnType<typeof simulateOrganicZones>>) => {
       setZones(data.zones_geojson);
       setSummary(data.summary);
       setError(null);
       if (pendingZoneId) {
-        const hit = data.zones_geojson.features.find((f) => f.properties.zone_id === pendingZoneId)?.properties;
-        if (hit) setSelectedZone(hit);
-        setPendingZoneId(null);
+        let hit = data.zones_geojson.features.find((f) => f.properties.zone_id === pendingZoneId)?.properties;
+        if (!hit && isCityScale && !controller.signal.aborted) {
+          try {
+            const fullData = await simulateOrganicZones(SLUG, params, controller.signal);
+            if (!controller.signal.aborted) {
+              hit = fullData.zones_geojson.features.find((f) => f.properties.zone_id === pendingZoneId)?.properties;
+            }
+          } catch {}
+        }
+        if (hit && !controller.signal.aborted) setSelectedZone(hit);
+        if (!controller.signal.aborted) setPendingZoneId(null);
       } else {
         setSelectedZone((prev) =>
           prev
@@ -723,39 +749,65 @@ export default function CatchmentWorkspace() {
               <div className="mb-3 grid grid-cols-2 gap-2">
                 <div>
                   <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Metric</p>
-                  <div role="group" aria-label="Map metric" className="grid grid-cols-2 gap-1 rounded bg-[#0B1017] p-0.5 text-[10px]">
-                    <button type="button" aria-pressed={metric === "ips_score"} onClick={() => setMetric("ips_score")} className={`rounded py-1 ${metric === "ips_score" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Priority</button>
-                    <button type="button" aria-pressed={metric === "wsi_score"} onClick={() => setMetric("wsi_score")} className={`rounded py-1 ${metric === "wsi_score" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Risk</button>
-                  </div>
+                  <SegmentedControl
+                    value={metric}
+                    onChange={setMetric}
+                    size="xs"
+                    layoutId="layers-metric-pill"
+                    ariaLabel="Map metric"
+                    className="grid w-full grid-cols-2"
+                    options={[
+                      { value: "ips_score", label: "Priority" },
+                      { value: "wsi_score", label: "Risk" },
+                    ]}
+                  />
                 </div>
                 <div>
                   <p className="mb-1 font-mono text-[9px] uppercase text-slate-400">Basemap</p>
-                  <div role="group" aria-label="Basemap" className="grid grid-cols-2 gap-1 rounded bg-[#0B1017] p-0.5 text-[10px]">
-                    <button type="button" aria-pressed={basemap === "dark"} onClick={() => setBasemap("dark")} className={`rounded py-1 ${basemap === "dark" ? "bg-[#17263A] text-white" : "text-slate-400"}`}>Vector</button>
-                    <button type="button" aria-pressed={basemap === "satellite"} onClick={() => setBasemap("satellite")} className={`rounded py-1 ${basemap === "satellite" ? "bg-[#17263A] text-white" : "text-slate-400"}`}>Satellite</button>
-                  </div>
+                  <SegmentedControl
+                    value={basemap}
+                    onChange={setBasemap}
+                    size="xs"
+                    layoutId="layers-basemap-pill"
+                    ariaLabel="Basemap style"
+                    className="grid w-full grid-cols-2"
+                    options={[
+                      { value: "dark", label: "Vector" },
+                      { value: "satellite", label: "Satellite" },
+                    ]}
+                  />
                 </div>
               </div>
               <div className="mb-3">
-                <div className="mb-1 flex justify-between text-[10px]">
+                <div className="mb-1.5 flex items-center justify-between text-[10px]">
                   <span className="text-slate-400">Surface Geometry</span>
-                  <div role="group" aria-label="Surface geometry" className="flex gap-1 font-mono">
-                    <button type="button" aria-pressed={displayMode === "contours"} onClick={() => setDisplayMode("contours")} className={`rounded px-1.5 py-0.5 ${displayMode === "contours" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>Zones</button>
-                    <button type="button" aria-pressed={displayMode === "h3"} onClick={() => { setDisplayMode("h3"); setSelectedZone(null); }} className={`rounded px-1.5 py-0.5 ${displayMode === "h3" ? "bg-[#17263A] text-[#5BB4F8]" : "text-slate-400"}`}>H3 Grid</button>
-                  </div>
+                  <SegmentedControl
+                    value={displayMode}
+                    onChange={(d) => {
+                      setDisplayMode(d);
+                      if (d === "h3") setSelectedZone(null);
+                    }}
+                    size="xs"
+                    layoutId="layers-surface-pill"
+                    ariaLabel="Surface geometry"
+                    options={[
+                      { value: "contours", label: "Zones" },
+                      { value: "h3", label: "H3 Grid" },
+                    ]}
+                  />
                 </div>
-                <div className="mt-2 flex items-center justify-between text-[10px]">
+                <div className="mt-2.5 flex items-center justify-between text-[10px]">
                   <span className="text-slate-400">Inundation Opacity</span>
                   <span className="font-mono text-white">{Math.round(contourOpacity * 100)}%</span>
                 </div>
-                <input
-                  type="range"
+                <Slider
+                  value={contourOpacity}
+                  onValueChange={setContourOpacity}
                   min={0.25}
                   max={1.0}
                   step={0.05}
-                  value={contourOpacity}
-                  onChange={(e) => setContourOpacity(Number(e.target.value))}
-                  className="mt-1 w-full cursor-pointer"
+                  ariaLabel="Inundation layer opacity"
+                  className="mt-1.5"
                 />
               </div>
               <div className="space-y-1 border-t border-[#223042] pt-2">
@@ -829,6 +881,7 @@ export default function CatchmentWorkspace() {
           <CatchmentMap
             boundary={boundary}
             defaultCenter={activeCatchment?.center_wgs84}
+            defaultZoom={activeCatchment?.default_zoom ?? 10.6}
             defaultBbox={activeCatchment?.bbox_wgs84}
             zones={zones}
             hexes={hexes}
@@ -886,13 +939,13 @@ export default function CatchmentWorkspace() {
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-10 left-3 z-20 rounded border border-[#223042] bg-[#0B1017]/88 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
+          <div className="pointer-events-none absolute bottom-10 left-3 z-20 rounded-lg border border-slate-800/90 bg-[#070B12]/90 px-2.5 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-md">
             <p className="mb-1 text-[8px] font-semibold uppercase tracking-wider text-slate-400">Est. Ponding</p>
             <div className="flex items-center gap-2.5">
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#0ea5e9]" />6–18cm</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#2563eb]" />18–30cm</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f59e0b]" />30–42cm</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f43f5e]" />&gt;42cm</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#10b981]" />6–16cm</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#38bdf8]" />16–28cm</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f59e0b]" />28–40cm</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f43f5e]" />&gt;40cm</span>
             </div>
           </div>
 
@@ -906,45 +959,6 @@ export default function CatchmentWorkspace() {
             rainfallMmHr={rainfallMmHr}
             catchmentSlug={SLUG}
           />
-        </div>
-
-        <div className="pointer-events-none relative z-20 md:hidden">
-          <div className="pointer-events-auto">
-            <SimulatorDock
-              rainfallMmHr={rainfallMmHr}
-              onRainfallChange={setRainfallMmHr}
-              projectionYears={projectionYears}
-              onProjectionChange={setProjectionYears}
-              nbsPct={nbsPct}
-              onNbsPctChange={setNbsPct}
-              parkDetention={parkDetention}
-              onToggleParkDetention={() => setParkDetention((v) => !v)}
-              zoneOnlyFix={zoneOnlyFix}
-              selectedZoneId={selectedZoneId}
-              workspaceId={workspaceId ?? "default"}
-              onApplySavedScenario={(s) => {
-                setRainfallMmHr(s.rainfall_mm_hr);
-                setProjectionYears(s.projection_years);
-                setNbsPct(s.nbs_impervious_reduction_pct);
-                setParkDetention(s.park_detention_enabled);
-              }}
-              onReset={() => {
-                setRainfallMmHr(activeCatchment?.default_rainfall_mm_hr ?? 60);
-                setProjectionYears(0);
-                setNbsPct(0);
-                setParkDetention(false);
-                setZoneOnlyFix(false);
-                setStormMinute(0);
-              }}
-              onOpenMethodology={() => setMethodologyOpen(true)}
-              loading={loading}
-              rainfallPresets={activeCatchment?.rainfall_presets_mm_hr}
-              rainMin={activeCatchment?.hydrology?.rainfall_min_mm_hr}
-              rainMax={activeCatchment?.hydrology?.rainfall_max_mm_hr}
-              rainStep={activeCatchment?.hydrology?.rainfall_step_mm_hr}
-              maxNbsPct={activeCatchment?.ui?.max_nbs_pct ?? 40}
-            />
-          </div>
         </div>
 
         <div className="overflow-visible lg:col-span-5 lg:min-h-0 lg:overflow-hidden">
@@ -1057,6 +1071,24 @@ export default function CatchmentWorkspace() {
           parkDetention={parkDetention}
           onClose={() => setInspectTarget(null)}
           onSarAvailability={handleSarAvailability}
+          onOpen3DFluidSim={(zoneId) => {
+            const hit = zones?.features.find((f) => f.properties.zone_id === zoneId)?.properties;
+            if (hit) setSelectedZone(hit);
+            setInspectTarget(null);
+            setSandboxOpen(true);
+          }}
+          onOpenStreet3D={(zoneId) => {
+            const hit = zones?.features.find((f) => f.properties.zone_id === zoneId)?.properties;
+            if (hit) setSelectedZone(hit);
+            setInspectTarget(null);
+            setStreetViewOpen(true);
+          }}
+          onOpenBrief={(zoneId) => {
+            const hit = zones?.features.find((f) => f.properties.zone_id === zoneId)?.properties;
+            if (hit) setSelectedZone(hit);
+            setInspectTarget(null);
+            setBriefOpen(true);
+          }}
         />
       )}
 

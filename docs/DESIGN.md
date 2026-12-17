@@ -4,7 +4,7 @@ This document describes the current web interface in `apps/web`. Keep it aligned
 
 ## Product framing
 
-DrainScope is an urban pluvial-flood screening and intervention-prioritization workspace for a configured pilot extent in South Delhi. It presents deterministic scenario estimates, open-data assets, historical incident records, and candidate street-inlet detections. Do not frame the map as a live local inundation forecast, an engineering-grade hydraulic model, or a verified basin boundary.
+DrainScope is an urban pluvial-flood screening and intervention-prioritization workspace covering a unified Delhi NCR (~3,600 km²) extent. It presents deterministic scenario estimates, open-data assets, historical incident records, and candidate street-inlet detections. Do not frame the map as a live local inundation forecast, an engineering-grade hydraulic model, or a verified municipal basin boundary.
 
 ## Navigation and workflow
 
@@ -29,9 +29,9 @@ The intended operational path is:
 
 ## Visual system
 
-- **Canvas:** `#0B1017` with raised panels at `#101722` and separators around `#223042`.
-- **Primary interaction:** blue `#5BB4F8` / `#7DD3FC` for active controls and focus states.
-- **Evidence and relief:** emerald `#34D399`; incident context uses amber; critical status uses rose/red.
+- **Canvas:** `#06090F` obsidian void with raised panels at `#0B111A` and subtle slate separators (`border-slate-800`).
+- **Primary interaction:** sky blue `#38BDF8` (`#7DD3FC`) with accessible Radix UI primitives (`@radix-ui/react-*`) and `motion/react` spring transitions (`SegmentedControl`, `Slider`, `SpotlightCard`, `AnimatedNumber`).
+- **Evidence and relief:** emerald `#10B981` / `#34D399`; moderate sky `#38BDF8`; high amber `#F59E0B`; critical status uses rose `#F43F5E`.
 - **Type:** system sans-serif for body copy and a system monospace stack for compact telemetry and numeric controls.
 - **Layout:** dense, map-first desktop workspace with compact bordered controls; content pages use wider readable columns, responsive KPI grids, and horizontally scrollable tables where needed.
 - **Motion:** use transitions for selection, map navigation, and storm playback. Keep controls responsive and do not animate static flow geometry as if it were a live hydraulic simulation.

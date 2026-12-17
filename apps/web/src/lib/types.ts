@@ -542,3 +542,23 @@ export interface MicroDrainProperties {
 
 /** Alias for Hydro2DSnapshot — used by FlowSandbox hyetograph playback */
 export type Simulate2DSnapshot = Hydro2DSnapshot;
+
+export interface LandmarkTarget {
+  label: string;
+  subtitle: string;
+  lng: number;
+  lat: number;
+  zoom: number;
+}
+
+export interface SavedScenarioItem {
+  id: string;
+  workspace_id: string;
+  catchment_slug: string;
+  name: string;
+  rainfall_mm_hr: number;
+  projection_years: ProjectionYear;
+  nbs_impervious_reduction_pct: number;
+  park_detention_enabled: boolean;
+  target_zone_id?: string | null;
+}

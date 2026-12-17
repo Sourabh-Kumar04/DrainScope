@@ -3,14 +3,17 @@
 import { useEffect, useState } from "react";
 import {
   BadgeCheck,
+  Box,
   Camera,
   Droplets,
+  Eye,
   Factory,
   Landmark,
   Layers,
   MapPin,
   Radar,
   ShieldAlert,
+  Sparkles,
   Sprout,
   TriangleAlert,
   Wrench,
@@ -33,6 +36,9 @@ interface LocationInspectorDrawerProps {
   parkDetention: boolean;
   onClose: () => void;
   onSarAvailability?: (available: boolean) => void;
+  onOpen3DFluidSim?: (zoneId: string) => void;
+  onOpenStreet3D?: (zoneId: string) => void;
+  onOpenBrief?: (zoneId: string) => void;
 }
 
 const TIER_CLASS: Record<RiskTier, string> = {
@@ -88,6 +94,9 @@ export default function LocationInspectorDrawer({
   parkDetention,
   onClose,
   onSarAvailability,
+  onOpen3DFluidSim,
+  onOpenStreet3D,
+  onOpenBrief,
 }: LocationInspectorDrawerProps) {
   const [inspection, setInspection] = useState<LocationInspectionResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -212,6 +221,37 @@ export default function LocationInspectorDrawer({
               />
               {inspection.boundary_note && (
                 <p className="mt-2 text-[11px] leading-relaxed text-[#9EB1C7]">{inspection.boundary_note}</p>
+              )}
+              {inspection.matched_zone_id && (onOpen3DFluidSim || onOpenStreet3D || onOpenBrief) && (
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-800/80 pt-2.5">
+                  {onOpen3DFluidSim && (
+                    <button
+                      type="button"
+                      onClick={() => onOpen3DFluidSim(inspection.matched_zone_id!)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-500/45 bg-sky-500/12 px-2.5 py-1 font-mono text-[10px] font-medium text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20 hover:text-white"
+                    >
+                      <Box className="h-3 w-3" /> 2D Physics 3D
+                    </button>
+                  )}
+                  {onOpenStreet3D && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenStreet3D(inspection.matched_zone_id!)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-[10px] text-slate-200 transition hover:border-sky-500/50 hover:text-white"
+                    >
+                      <Eye className="h-3 w-3" /> Street Flood 3D
+                    </button>
+                  )}
+                  {onOpenBrief && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenBrief(inspection.matched_zone_id!)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] text-emerald-300 transition hover:border-emerald-400 hover:text-white"
+                    >
+                      <Sparkles className="h-3 w-3" /> Brief
+                    </button>
+                  )}
+                </div>
               )}
             </motion.section>
 

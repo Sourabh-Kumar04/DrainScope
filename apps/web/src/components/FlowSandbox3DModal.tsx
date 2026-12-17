@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { BarChart3, Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
+import { motion } from "motion/react";
 import { fetchTerrainPatch, simulateZone2D } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
 import type { Hydro2DSnapshot, TerrainPatchResponse, ZoneProperties } from "@/lib/types";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Slider } from "@/components/ui/Slider";
 
 interface FlowSandbox3DModalProps {
   catchmentSlug?: string;
@@ -738,8 +741,18 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
   }, [drainClogPct, rainfallMmHr, editNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-md">
-      <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#06090F] shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`3D Runoff and Ponding Simulator for ${zone.zone_id}`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-800/90 bg-[#06090F] shadow-2xl"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#22D3EE]/15 text-[#22D3EE] ring-1 ring-[#22D3EE]/40">
@@ -761,30 +774,30 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#0F1622] p-1 text-[11px]">
-              {(
+            <SegmentedControl
+              value={surfaceMode}
+              onChange={setSurfaceMode}
+              size="sm"
+              layoutId="sandbox-surface-pill"
+              ariaLabel="3D terrain surface imagery mode"
+              options={(
                 [
                   ["hybrid", "Hybrid"],
                   ["satellite", "Satellite"],
                   ["streets", "Streets"],
                   ["elevation", "Relief"],
                 ] as const
-              ).map(([m, label]) => (
-                <button
-                  key={m}
-                  onClick={() => setSurfaceMode(m)}
-                  className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium transition ${
-                    surfaceMode === m
-                      ? "bg-[#192436] text-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                      : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
-                  }`}
-                >
-                  <SurfaceThumb mode={m} />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-            <button onClick={onClose} className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+              ).map(([m, label]) => ({
+                value: m,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <SurfaceThumb mode={m} />
+                    <span>{label}</span>
+                  </span>
+                ),
+              }))}
+            />
+            <button onClick={onClose} aria-label="Close 3D simulator" className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
         </div>
 
@@ -869,19 +882,36 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
               </div>
 
               <div>
-                <div className="mb-1 flex justify-between text-xs">
+                <div className="mb-1.5 flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-slate-300"><CloudRain className="h-3.5 w-3.5 text-[#22D3EE]" />Rainfall Rate</span>
                   <span className="font-mono font-bold text-[#22D3EE]">{rainfallMmHr} mm/hr</span>
                 </div>
-                <input disabled={webglUnavailable} type="range" min={hyCfg?.rainfall_min_mm_hr ?? 10} max={hyCfg?.rainfall_max_mm_hr ?? 150} step={hyCfg?.rainfall_step_mm_hr ?? 5} value={rainfallMmHr} onChange={(e) => setRainfallMmHr(Number(e.target.value))} className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
+                <Slider
+                  disabled={webglUnavailable}
+                  min={hyCfg?.rainfall_min_mm_hr ?? 10}
+                  max={hyCfg?.rainfall_max_mm_hr ?? 150}
+                  step={hyCfg?.rainfall_step_mm_hr ?? 5}
+                  value={rainfallMmHr}
+                  onValueChange={setRainfallMmHr}
+                  ariaLabel="3D simulation rainfall rate mm per hour"
+                />
               </div>
 
               <div>
-                <div className="mb-1 flex justify-between text-xs">
+                <div className="mb-1.5 flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-slate-300"><Gauge className="h-3.5 w-3.5 text-cyan-400" />Drain Blockage</span>
                   <span className="font-mono font-bold text-rose-300">{drainClogPct}% clogged</span>
                 </div>
-                <input disabled={webglUnavailable} type="range" min={0} max={100} step={10} value={drainClogPct} onChange={(e) => setDrainClogPct(Number(e.target.value))} className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
+                <Slider
+                  disabled={webglUnavailable}
+                  min={0}
+                  max={100}
+                  step={10}
+                  tone="amber"
+                  value={drainClogPct}
+                  onValueChange={setDrainClogPct}
+                  ariaLabel="Drain blockage percent"
+                />
                 <p className="mt-1 text-[10px] text-slate-500">Cyan: drains · Green: swales · Rose: dips</p>
               </div>
             </div>
@@ -928,10 +958,14 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                     <span>T+{Math.round((backendSnapshots[snapshotIdx]?.t_sec ?? 0) / 60)} min</span>
                     <span className="font-mono text-cyan-300">{(backendSnapshots[snapshotIdx]?.peak_depth_cm ?? 0).toFixed(1)} cm peak</span>
                   </div>
-                  <input
-                    type="range" min={0} max={backendSnapshots.length - 1} step={1} value={snapshotIdx}
-                    onChange={(e) => setSnapshotIdx(Number(e.target.value))}
-                    className="mb-2 w-full cursor-pointer"
+                  <Slider
+                    min={0}
+                    max={backendSnapshots.length - 1}
+                    step={1}
+                    value={snapshotIdx}
+                    onValueChange={setSnapshotIdx}
+                    ariaLabel="Backend 2D solver snapshot index"
+                    className="mb-2"
                   />
                   {(() => {
                     const snap = backendSnapshots[snapshotIdx];
@@ -969,7 +1003,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

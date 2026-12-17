@@ -8,6 +8,8 @@ import { useScenarioParams } from "@/lib/useScenarioParams";
 import type { CatchmentSummary, ProjectionYear, ZoneProperties } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useCatchment } from "@/lib/catchment-context";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { AnimatedNumber } from "@/components/ui/MotionPrimitives";
 
 interface ParkRoiRow {
   parkName: string;
@@ -136,45 +138,45 @@ function AnalyticsRoiPage() {
       </div>
 
       {/* Controls */}
-      <div className="mt-5 flex flex-wrap items-center gap-4 border-b border-[#223042] pb-5">
+      <div className="mt-5 flex flex-wrap items-center gap-4 border-b border-slate-800/80 pb-5">
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-500">Rain</span>
-          <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
-            {[40, 60, 100, 140].map((v) => (
-              <button key={v} type="button" onClick={() => setRain(v)} className={`rounded px-2.5 py-1 ${rain === v ? "bg-[#192436] font-semibold text-[#5BB4F8]" : "text-slate-400 hover:text-white"}`}>
-                {v}mm
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={rain}
+            onChange={setRain}
+            layoutId="impact-rain-pill"
+            ariaLabel="Rainfall preset mm per hour"
+            options={[40, 60, 100, 140].map((v) => ({ value: v, label: `${v}mm` }))}
+          />
         </div>
 
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-500">Horizon</span>
-          <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
-            {([0, 2, 5, 10] as ProjectionYear[]).map((y) => (
-              <button key={y} type="button" onClick={() => setStressYr(y)} className={`rounded px-2.5 py-1 ${stressYr === y ? "bg-[#192436] font-semibold text-white" : "text-slate-400 hover:text-white"}`}>
-                {y === 0 ? "Now" : `+${y}Y`}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={stressYr}
+            onChange={setStressYr}
+            layoutId="impact-yr-pill"
+            ariaLabel="Climate stress horizon"
+            options={([0, 2, 5, 10] as ProjectionYear[]).map((y) => ({ value: y, label: y === 0 ? "Now" : `+${y}Y` }))}
+          />
         </div>
 
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[10px] uppercase text-slate-500">Relief</span>
-          <div className="flex rounded-md border border-[#223042] bg-[#101722] p-0.5 font-mono text-[11px]">
-            {[0, 15, 25, 35].map((pct) => (
-              <button key={pct} type="button" onClick={() => setNbsPct(pct)} className={`rounded px-2.5 py-1 ${nbsPct === pct ? "bg-[#192436] font-semibold text-emerald-400" : "text-slate-400 hover:text-white"}`}>
-                {pct === 0 ? "0%" : `-${pct}%`}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={nbsPct}
+            onChange={setNbsPct}
+            layoutId="impact-nbs-pill"
+            ariaLabel="Permeable relief percent"
+            options={[0, 15, 25, 35].map((pct) => ({ value: pct, label: pct === 0 ? "0%" : `-${pct}%` }))}
+          />
         </div>
 
         <button
           type="button"
           onClick={() => setParkDetention((v) => !v)}
-          className={`ml-auto rounded-md border px-3 py-1.5 font-mono text-xs transition ${
-            parkDetention ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300" : "border-[#223042] bg-[#101722] text-slate-400 hover:text-white"
+          className={`ml-auto rounded-lg border px-3 py-1.5 font-mono text-xs transition ${
+            parkDetention ? "border-emerald-400/40 bg-emerald-500/12 text-emerald-300" : "border-slate-800 bg-[#0B111A] text-slate-400 hover:text-white"
           }`}
         >
           Parks: {parkDetention ? "ON" : "OFF"}
@@ -182,7 +184,7 @@ function AnalyticsRoiPage() {
       </div>
 
       {/* 3 Scenario Comparison Columns */}
-      <div className="mt-6 grid divide-y divide-[#223042] rounded-xl border border-[#223042] bg-[#101722] md:grid-cols-3 md:divide-x md:divide-y-0">
+      <div className="mt-6 grid divide-y divide-slate-800/80 rounded-2xl border border-slate-800/90 bg-[#0B111A] md:grid-cols-3 md:divide-x md:divide-y-0">
         {[
           {
             step: "01",
@@ -218,18 +220,24 @@ function AnalyticsRoiPage() {
               </div>
               {c.delta && <span className={`font-mono text-[11px] font-semibold ${c.deltaTone}`}>{c.delta}</span>}
             </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3.5 font-mono">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-800/70 pt-3.5 font-mono">
               <div>
                 <p className="font-sans text-[10px] text-slate-400">Critical</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-400">{c.data?.critical_count ?? "—"}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-400">
+                  {c.data ? <AnimatedNumber value={c.data.critical_count} /> : "—"}
+                </p>
               </div>
               <div>
                 <p className="font-sans text-[10px] text-slate-400">High</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-300">{c.data?.high_count ?? "—"}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-300">
+                  {c.data ? <AnimatedNumber value={c.data.high_count} /> : "—"}
+                </p>
               </div>
               <div>
                 <p className="font-sans text-[10px] text-slate-400">Mean WSI</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#5BB4F8]">{c.data ? `${Math.round(c.data.mean_wsi * 100)}%` : "—"}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-sky-400">
+                  {c.data ? <AnimatedNumber value={Math.round(c.data.mean_wsi * 100)} suffix="%" /> : "—"}
+                </p>
               </div>
             </div>
           </div>
