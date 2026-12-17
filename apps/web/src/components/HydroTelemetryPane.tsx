@@ -235,7 +235,7 @@ export default function HydroTelemetryPane({
           <div className="pr-2">
             <p className="font-sans text-[10px] text-[#7D92AA]">Peak Flow</p>
             <p className="font-semibold tabular-nums text-white">
-              {peakFlowValid ? `${hydro.peakRate} L/s` : activeZone ? "Suppressed >50 ha" : "—"}
+              {peakFlowValid ? `${hydro.peakRate} L/s` : activeZone ? "Scope >50 ha" : "—"}
             </p>
           </div>
           <div className="px-2.5">
@@ -356,12 +356,12 @@ export default function HydroTelemetryPane({
             <svg viewBox="0 0 440 108" className="mt-2 h-[88px] w-full" role="img" aria-label="Zone elevation and ponding cross section">
               <defs>
                 <linearGradient id="ground-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3B3328" stopOpacity="0.65" />
-                  <stop offset="100%" stopColor="#121822" stopOpacity="0.95" />
+                  <stop offset="0%" stopColor="#1E293B" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#090F1A" stopOpacity="0.98" />
                 </linearGradient>
                 <linearGradient id="water-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#5BB4F8" stopOpacity="0.52" />
-                  <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.22" />
+                  <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.58" />
+                  <stop offset="100%" stopColor="#0284C7" stopOpacity="0.24" />
                 </linearGradient>
               </defs>
               {[22, 46, 70, 94].map((y) => (
@@ -374,7 +374,7 @@ export default function HydroTelemetryPane({
               <path d={`M112,${waterY.toFixed(1)} L332,${waterY.toFixed(1)} L318,${dipDepthY} L140,${dipDepthY} Z`} fill="url(#water-fill)" />
               <line x1="114" y1={waterY} x2="330" y2={waterY} stroke="#7DD3FC" strokeWidth="1.5" />
               <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42 L426,102 L34,102 Z`} fill="url(#ground-fill)" />
-              <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42`} fill="none" stroke="#A89882" strokeWidth="1.6" />
+              <path d={`M34,30 C76,32 106,52 134,${dipDepthY} L306,${dipDepthY} C336,${dipDepthY - 8} 366,46 426,42`} fill="none" stroke="#64748B" strokeWidth="1.6" />
               <line x1="138" y1="96" x2="356" y2="96" stroke="#5BB4F8" strokeWidth="1" strokeDasharray="3 3" />
               <rect x="136" y={Math.max(8, waterY - 20)} width="196" height="15" rx="3" fill="#0B1017" fillOpacity="0.9" stroke="#223042" strokeWidth="0.8" />
               <text x="234" y={Math.max(18.5, waterY - 9.5)} textAnchor="middle" fill="#E6EDF5" fontSize="8.5" fontFamily="var(--font-mono)">

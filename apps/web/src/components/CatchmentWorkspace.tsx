@@ -69,12 +69,12 @@ function parseYear(raw: string | null): ProjectionYear {
 type LayerSwatch = { node: React.ReactNode; note: string };
 
 const ZONE_RAMP_SWATCH: LayerSwatch = {
-  note: "Zone severity ramp: Low (#10b981) → Moderate (#38bdf8) → High (#f59e0b) → Critical (#f43f5e)",
+  note: "Zone severity ramp: Teal (#2dd4bf) → Sky (#0ea5e9) → Amber (#f59e0b) → Rose (#f43f5e)",
   node: (
     <span
       aria-hidden="true"
       className="inline-block h-2 w-6 shrink-0 rounded-sm"
-      style={{ backgroundImage: "linear-gradient(90deg, #10b981 0%, #38bdf8 34%, #f59e0b 68%, #f43f5e 100%)" }}
+      style={{ backgroundImage: "linear-gradient(90deg, #2dd4bf 0%, #0ea5e9 34%, #f59e0b 68%, #f43f5e 100%)" }}
     />
   ),
 };
@@ -678,7 +678,7 @@ export default function CatchmentWorkspace() {
               </div>
 
               {jumpOpen && (
-                <div className="absolute right-0 top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-white/[0.1] bg-[#070B12]/95 p-2.5 shadow-2xl backdrop-blur-2xl">
+                <div className="fixed right-4 top-28 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/[0.1] bg-[#070B12]/96 p-3 shadow-2xl backdrop-blur-2xl lg:right-[34%]">
                   <div className="mb-1 flex items-center justify-between px-2 py-0.5 font-mono text-[9px] uppercase text-slate-400">
                     <span>Priority Zones</span>
                     <button type="button" onClick={() => setJumpOpen(false)} className="hover:text-white">Close</button>
@@ -936,11 +936,11 @@ export default function CatchmentWorkspace() {
             )}
           </div>
 
-          <div className="pointer-events-none absolute bottom-14 left-3 z-20 rounded-xl border border-white/[0.08] bg-[#06090F]/85 px-3 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:bottom-10 sm:left-3.5">
+          <div className="pointer-events-none absolute bottom-10 left-3.5 z-20 hidden rounded-xl border border-white/[0.08] bg-[#06090F]/85 px-3 py-2 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:block">
             <div className="flex items-center gap-2.5">
               <span className="text-slate-400">DEPTH</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#10b981]" />6–16</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#38bdf8]" />16–28</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#2dd4bf]" />6–16</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#0ea5e9]" />16–28</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f59e0b]" />28–40</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#f43f5e]" />&gt;40cm</span>
             </div>

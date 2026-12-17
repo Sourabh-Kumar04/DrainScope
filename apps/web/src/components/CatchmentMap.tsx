@@ -244,15 +244,15 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     addSafe({ id: "ds-parks-outline", type: "line", source: "ds-parks", paint: { "line-color": "#34d399", "line-width": 1.1, "line-opacity": 0.55 } }, firstSymbolId);
     addSafe({
       id: "ds-zones-fill", type: "fill", source: "ds-zones",
-      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#10b981", 16, "#38bdf8", 28, "#f59e0b", 40, "#f43f5e"], "fill-opacity": 0.56 },
+      paint: { "fill-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e"], "fill-opacity": 0.56 },
     }, firstSymbolId);
     addSafe({
       id: "ds-zones-extrusion", type: "fill-extrusion", source: "ds-zones",
       paint: {
-        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#10b981", 16, "#38bdf8", 28, "#f59e0b", 40, "#f43f5e"],
-        "fill-extrusion-height": ["*", ["coalesce", ["get", "est_ponding_cm"], 18], 2.4],
+        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e"],
+        "fill-extrusion-height": ["*", ["coalesce", ["get", "est_ponding_cm"], 18], 1.25],
         "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 0.72,
+        "fill-extrusion-opacity": 0.65,
         "fill-extrusion-vertical-gradient": true,
       },
     }, firstSymbolId);
@@ -577,18 +577,18 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       map.setFilter("ds-zones-extrusion", stormFilter);
       map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-color", [
         "interpolate", ["linear"], activeDepthExpr,
-        6, "#10b981", 16, "#38bdf8", 28, "#f59e0b", 40, "#f43f5e",
+        6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e",
       ]);
       map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-height", [
-        "*", ["coalesce", ["get", "est_ponding_cm"], 18], displayProgress, 2.6,
+        "*", ["coalesce", ["get", "est_ponding_cm"], 18], displayProgress, 1.25,
       ]);
-      map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-opacity", Math.max(0.45, Math.min(0.88, contourOpacity * 0.85)));
+      map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-opacity", Math.max(0.42, Math.min(0.76, contourOpacity * 0.72)));
     }
     if (map.getLayer("ds-zones-fill")) {
       map.setFilter("ds-zones-fill", stormFilter);
       map.setPaintProperty("ds-zones-fill", "fill-color", [
         "interpolate", ["linear"], activeDepthExpr,
-        6, "#10b981", 16, "#38bdf8", 28, "#f59e0b", 40, "#f43f5e",
+        6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e",
       ]);
       map.setPaintProperty("ds-zones-fill", "fill-opacity", Math.max(0.32, Math.min(0.78, contourOpacity * 0.74)));
     }
@@ -674,7 +674,6 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.8, pitch: liveRef.current.is3D ? 52 : 0, duration: 750 });
     } else if (!selectedZoneId && !flyTarget && !hasCenteredRef.current && activeCatchment?.center_wgs84) {
       hasCenteredRef.current = true;
-      map.flyTo({ center: activeCatchment.center_wgs84, zoom: Math.max(12.0, activeCatchment.default_zoom ?? 12.0), pitch: liveRef.current.is3D ? 52 : 0, bearing: liveRef.current.is3D ? -24 : 0, duration: 750 });
     }
   }, [selectedZoneId, flyTarget, activeCatchment]);
 

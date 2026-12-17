@@ -189,7 +189,7 @@ function HotspotsRegisterPage() {
             className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#101722] px-3.5 py-2 text-slate-200 transition hover:border-white/25 hover:text-white disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5 text-[#5BB4F8]" />
-            CSV ({rows.length})
+            CSV ({rows.length.toLocaleString()})
           </button>
           <button
             onClick={handleExportGeoJson}
@@ -210,7 +210,7 @@ function HotspotsRegisterPage() {
           <dd className="mt-1 text-xl font-semibold tabular-nums text-white">
             {loading ? "—" : <AnimatedNumber value={kpis.hotspots} />}
           </dd>
-          <dd className="text-[10px] text-slate-500">{loading ? "" : `${kpis.total} severity zones`}</dd>
+          <dd className="text-[10px] text-slate-500">{loading ? "" : `${kpis.total.toLocaleString()} severity zones`}</dd>
         </div>
         <div className="py-4 px-4">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
@@ -364,7 +364,7 @@ function HotspotsRegisterPage() {
                     <p className="font-mono text-[10px] tabular-nums text-slate-400">{z.nearest_drain_m} m</p>
                   </td>
                   <td className="px-3 py-3">
-                    <p className="max-w-[160px] truncate text-slate-200">{z.park_name}</p>
+                    <p className="max-w-[160px] truncate text-slate-200">{z.park_name === "water=pond" ? "Retention Pond" : z.park_name}</p>
                     <p className="font-mono text-[10px] tabular-nums text-emerald-400">~{z.park_offset_pct}% offset</p>
                   </td>
                   <td className="px-4 py-3 text-right">

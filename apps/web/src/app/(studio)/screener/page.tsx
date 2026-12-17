@@ -228,7 +228,7 @@ function SiteScreenerPage() {
   };
 
   const QUICK_LANDMARKS: Array<[string, string]> = (activeCatchment?.landmarks ?? []).slice(0, 6).map((l) => [
-    l.label.split(" ").slice(0, 2).join(" "),
+    l.label.replace(/\s*\/\s*/g, " ").split(" ").slice(0, 2).join(" "),
     `${l.label.replace(/,/g, " ")},${l.lat.toFixed(4)},${l.lng.toFixed(4)}`,
   ]);
 

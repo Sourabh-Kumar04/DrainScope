@@ -51,7 +51,7 @@ async function findNearestMapillaryImage(lat: number, lng: number, token: string
     const bbox = `${(lng - r).toFixed(6)},${(lat - r).toFixed(6)},${(lng + r).toFixed(6)},${(lat + r).toFixed(6)}`;
     const res = await fetchWithTimeout(
       `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,is_pano,captured_at,geometry&bbox=${bbox}&limit=50`,
-      4500,
+      2200,
     );
     if (res.status === 401 || res.status === 403) {
       throw new Error("Mapillary token rejected (401/403). Check NEXT_PUBLIC_MAPILLARY_TOKEN.");
