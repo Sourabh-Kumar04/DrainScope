@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudLightning, Pause, Play, RotateCcw, Waves } from "lucide-react";
+import { CloudLightning, Pause, Play, Waves } from "lucide-react";
 import { Slider } from "@/components/ui/Slider";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
@@ -58,7 +58,11 @@ export default function BottomControlDeck({
           onClick={onTogglePlay}
           title={isPlaying ? "Pause storm playback" : "Play 0–60 min storm rise"}
           aria-label={isPlaying ? "Pause storm playback" : "Play storm playback"}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/45 bg-sky-500/15 text-sky-300 transition hover:border-sky-400 hover:bg-sky-400 hover:text-slate-950"
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+            isPlaying
+              ? "border-amber-400/60 bg-amber-500/20 text-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.25)] hover:bg-amber-500/30"
+              : "border-sky-400/55 bg-gradient-to-br from-sky-400/25 to-cyan-500/20 text-sky-200 shadow-[0_0_14px_rgba(56,189,248,0.22)] hover:from-sky-400 hover:to-cyan-300 hover:text-slate-950"
+          }`}
         >
           {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
         </button>
@@ -66,7 +70,17 @@ export default function BottomControlDeck({
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center justify-between font-mono text-[10px]">
             <span className="text-slate-300">STORM TIMELINE (00:{mmLabel} / 01:00)</span>
-            <span className="text-slate-400">{stormMinute <= 0 ? "1-HR PEAK" : `T+${Math.round(stormMinute)}M`}</span>
+            {stormMinute > 0 ? (
+              <button
+                type="button"
+                onClick={() => onMinuteChange(0)}
+                className="rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.2 font-semibold text-sky-200 transition hover:bg-sky-500/25"
+              >
+                T+{Math.round(stormMinute)}M · Peak Reset
+              </button>
+            ) : (
+              <span className="text-sky-300">1-HR PEAK</span>
+            )}
           </div>
           <Slider
             value={Math.round(stormMinute)}
@@ -80,24 +94,14 @@ export default function BottomControlDeck({
 
         <button
           type="button"
-          onClick={() => onMinuteChange(0)}
-          title="Reset storm timeline"
-          aria-label="Reset storm timeline"
-          className="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 transition hover:border-slate-700 hover:text-white"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          type="button"
           onClick={onToggleFlow}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] font-medium transition ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] font-semibold transition ${
             showFlow
-              ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
-              : "border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-white"
+              ? "border-emerald-400/55 bg-emerald-500/20 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+              : "border-white/[0.12] bg-white/[0.04] text-slate-300 hover:border-sky-400/45 hover:text-white"
           }`}
         >
-          <Waves className="h-3 w-3" /> Flow
+          <Waves className="h-3 w-3" /> Flow Paths
         </button>
       </div>
 
@@ -151,7 +155,7 @@ export default function BottomControlDeck({
             type="button"
             onClick={() => onRainfallChange(forecast.recommended_sim_rain_mm_hr)}
             title="Apply Open-Meteo recommended storm rate"
-            className="shrink-0 rounded-lg border border-sky-500/40 bg-sky-500/12 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20 hover:text-white"
+            className="shrink-0 rounded-lg border border-amber-400/50 bg-amber-500/16 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/28 hover:text-white"
           >
             Live {forecast.recommended_sim_rain_mm_hr}mm
           </button>

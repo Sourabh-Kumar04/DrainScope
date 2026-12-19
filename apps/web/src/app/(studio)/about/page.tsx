@@ -380,7 +380,7 @@ export default function AboutDataPage() {
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">Validation &amp; Provenance</p>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Model Accuracy &amp; Data Sources</h1>
         </div>
-        <Link href="/map" className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-300 transition hover:text-white">
+        <Link href="/map" className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 py-1.5 font-mono text-xs font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Map
         </Link>
       </div>
@@ -470,8 +470,8 @@ export default function AboutDataPage() {
                     setWUnderpass(preset.w_underpass);
                   }}
                   className={idx === 1
-                    ? "rounded-md border border-[#5BB4F8]/40 bg-[#5BB4F8]/10 px-2.5 py-1 text-[#7DD3FC]"
-                    : "rounded-md border border-[#223042] px-2.5 py-1 text-slate-300 hover:text-white"}
+                    ? "rounded-lg border border-sky-400/50 bg-sky-500/18 px-3 py-1 font-semibold text-sky-200 transition hover:bg-sky-500/28"
+                    : "rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 py-1 font-medium text-slate-200 transition hover:border-sky-400/40 hover:text-white"}
                 >
                   {preset.label}
                 </button>
@@ -539,7 +539,7 @@ export default function AboutDataPage() {
             <input type="text" value={repLocation} onChange={(e) => setRepLocation(e.target.value)} placeholder="Location / junction" className="rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 text-white placeholder-slate-500 outline-none focus:border-[#5BB4F8] sm:col-span-2" />
             <input type="text" inputMode="decimal" value={repLat} onChange={(e) => { setRepLat(e.target.value); setRepStatus(null); }} placeholder="Lat" aria-label="Latitude" className="rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 font-mono text-white outline-none focus:border-[#5BB4F8]" />
             <input type="text" inputMode="decimal" value={repLng} onChange={(e) => { setRepLng(e.target.value); setRepStatus(null); }} placeholder="Lng" aria-label="Longitude" className="rounded-md border border-[#223042] bg-[#0B1017] px-3 py-2 font-mono text-white outline-none focus:border-[#5BB4F8]" />
-            <button type="button" onClick={() => void submitFieldIncident()} disabled={repSubmitting || !repLocation.trim()} className="rounded-md bg-[#5BB4F8] px-4 py-2 font-semibold text-[#071018] transition hover:bg-[#7DD3FC] disabled:opacity-50">
+            <button type="button" onClick={() => void submitFieldIncident()} disabled={repSubmitting || !repLocation.trim()} className="rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 px-4 py-2 font-bold text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.25)] transition hover:brightness-110 disabled:opacity-50">
               {repSubmitting ? "Saving…" : "Submit"}
             </button>
           </div>

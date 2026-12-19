@@ -186,15 +186,15 @@ function HotspotsRegisterPage() {
           <button
             onClick={handleExportCsv}
             disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#101722] px-3.5 py-2 text-slate-200 transition hover:border-white/25 hover:text-white disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white disabled:opacity-40"
           >
-            <Download className="h-3.5 w-3.5 text-[#5BB4F8]" />
+            <Download className="h-3.5 w-3.5" />
             CSV ({rows.length.toLocaleString()})
           </button>
           <button
             onClick={handleExportGeoJson}
             disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#5BB4F8]/35 bg-[#5BB4F8]/10 px-3.5 py-2 text-[#7DD3FC] transition hover:border-[#5BB4F8] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/18 px-3.5 py-2 font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/28 hover:text-white disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
             GeoJSON
@@ -257,10 +257,10 @@ function HotspotsRegisterPage() {
           type="button"
           aria-pressed={underpassOnly}
           onClick={() => setUnderpassOnly((v) => !v)}
-          className={`rounded-lg border px-3 py-1.5 text-[11px] font-medium transition ${
+          className={`rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
             underpassOnly
-              ? "border-rose-400/50 bg-rose-500/15 text-rose-300"
-              : "border-slate-800 bg-[#0B111A] text-slate-400 hover:text-white"
+              ? "border-rose-400/60 bg-rose-500/22 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.2)]"
+              : "border-rose-400/30 bg-rose-500/10 text-rose-200 hover:border-rose-400/50 hover:bg-rose-500/18"
           }`}
         >
           Underpass Dips
@@ -366,7 +366,7 @@ function HotspotsRegisterPage() {
                       />
                     </div>
                   </td>
-                  <td className="px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
+                  <td className="whitespace-nowrap px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
                   <td className="px-3 py-3">
                     <p className="text-slate-200">{z.nearest_drain_name}</p>
                     <p className="font-mono text-[10px] tabular-nums text-slate-400">{z.nearest_drain_m} m</p>
@@ -378,7 +378,7 @@ function HotspotsRegisterPage() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       href={`/map?zone=${encodeURIComponent(z.zone_id)}&rain=${rain}&yr=${yr}`}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[#7DD3FC] transition hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white"
                     >
                       Inspect <ExternalLink className="h-3 w-3" />
                     </Link>
@@ -398,16 +398,16 @@ function HotspotsRegisterPage() {
             type="button"
             onClick={() => setPage((current) => Math.max(0, current - 1))}
             disabled={page === 0}
-            className="rounded border border-[#223042] px-2.5 py-1 disabled:opacity-40"
+            className="rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 py-1 font-medium text-slate-200 transition hover:border-sky-400/45 hover:bg-sky-500/12 disabled:opacity-40"
           >
             Previous
           </button>
-          <span className="font-mono">{page + 1} / {pageCount}</span>
+          <span className="font-mono text-sky-300">{page + 1} / {pageCount}</span>
           <button
             type="button"
             onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
             disabled={page >= pageCount - 1}
-            className="rounded border border-[#223042] px-2.5 py-1 disabled:opacity-40"
+            className="rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 py-1 font-medium text-slate-200 transition hover:border-sky-400/45 hover:bg-sky-500/12 disabled:opacity-40"
           >
             Next
           </button>

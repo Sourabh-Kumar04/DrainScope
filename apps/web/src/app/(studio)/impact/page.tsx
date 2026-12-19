@@ -172,8 +172,10 @@ function AnalyticsRoiPage() {
         <button
           type="button"
           onClick={() => setParkDetention((v) => !v)}
-          className={`ml-auto rounded-lg border px-3 py-1.5 font-mono text-xs transition ${
-            parkDetention ? "border-emerald-400/40 bg-emerald-500/12 text-emerald-300" : "border-slate-800 bg-[#0B111A] text-slate-400 hover:text-white"
+          className={`ml-auto rounded-xl border px-3.5 py-1.5 font-mono text-xs font-semibold transition ${
+            parkDetention
+              ? "border-emerald-400/55 bg-emerald-500/20 text-emerald-200 shadow-[0_0_14px_rgba(16,185,129,0.2)]"
+              : "border-white/[0.12] bg-white/[0.04] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200"
           }`}
         >
           Parks: {parkDetention ? "ON" : "OFF"}
@@ -283,7 +285,7 @@ function AnalyticsRoiPage() {
               className="w-20 bg-transparent font-mono text-white outline-none"
             />
             <span className="font-mono text-[11px] text-slate-500">/ KL</span>
-            <button type="button" onClick={() => setCostInput("3200")} className="ml-1 font-mono text-[10px] text-slate-400 hover:text-white">Reset</button>
+            <button type="button" onClick={() => setCostInput("3200")} className="ml-1 rounded-md border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-sky-200 transition hover:border-sky-400/50 hover:text-white">Reset</button>
           </div>
         </div>
 
@@ -310,7 +312,7 @@ function AnalyticsRoiPage() {
                   <td className="py-3 pl-3 text-right">
                     <Link
                       href={`/map?zone=${encodeURIComponent(p.sampleZoneId)}&rain=${rain}&yr=${stressYr}&nbs=${nbsPct}&park=1`}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[#7DD3FC] hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white"
                     >
                       Inspect <ArrowRight className="h-3 w-3" />
                     </Link>

@@ -2,7 +2,7 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 
 export type MetricMode = "ips_score" | "wsi_score";
 export type DisplayMode = "contours" | "h3";
-export type BasemapMode = "dark" | "satellite";
+export type BasemapMode = "dark" | "terrain" | "satellite" | "voyager";
 export type StormPeriod = "2yr" | "5yr" | "10yr";
 export type ProjectionYear = 0 | 2 | 5 | 10;
 export type RiskTier = "Low" | "Moderate" | "High" | "Critical";

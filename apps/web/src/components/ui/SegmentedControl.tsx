@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string | number>({
   size = "sm",
   ariaLabel,
   className,
-  activeClassName = "bg-slate-800 text-slate-50 shadow-sm ring-1 ring-slate-700/80",
+  activeClassName = "border border-sky-400/50 bg-sky-500/22 text-sky-50 shadow-[0_0_16px_rgba(56,189,248,0.2)]",
   layoutId,
 }: SegmentedControlProps<T>) {
   const autoId = useId();
@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string | number>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-lg border border-slate-800/90 bg-slate-950/90 p-0.5",
+        "inline-flex items-center gap-0.5 rounded-xl border border-white/[0.1] bg-[#06090F]/90 p-0.5 backdrop-blur-md",
         className,
       )}
     >
@@ -65,7 +65,7 @@ export function SegmentedControl<T extends string | number>({
             className={cn(
               "relative rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 disabled:cursor-not-allowed disabled:opacity-40",
               pad,
-              active ? "text-slate-50" : "text-slate-400 hover:text-slate-200",
+              active ? "text-white font-semibold" : "text-slate-300 hover:text-white",
             )}
           >
             {active && (

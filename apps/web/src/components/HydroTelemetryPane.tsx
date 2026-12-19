@@ -185,8 +185,8 @@ export default function HydroTelemetryPane({
     });
     const maxW = Math.max(...rawWeights);
     const bars = rawWeights.map((w, i) => ({
-      x: 34 + i * 24.5,
-      h: Math.max(4, (w / maxW) * 44 * Math.min(1.15, rainfallMmHr / 80 + 0.25)),
+      x: Number((34 + i * 24.5).toFixed(2)),
+      h: Number(Math.max(4, (w / maxW) * 44 * Math.min(1.15, rainfallMmHr / 80 + 0.25)).toFixed(2)),
     }));
 
     const pts: Array<{ min: number; x: number; y: number; q: number }> = [];
@@ -195,13 +195,13 @@ export default function HydroTelemetryPane({
       const rise = Math.exp(-Math.pow((norm - 0.63) / 0.21, 2));
       const tail = norm > 0.63 ? Math.exp(-(norm - 0.63) * 2.2) * 0.32 : 0;
       const qFrac = Math.min(1, (rise + tail) * nbsDamp);
-      const x = 34 + norm * 392;
-      const y = 132 - qFrac * 56;
+      const x = Number((34 + norm * 392).toFixed(2));
+      const y = Number((132 - qFrac * 56).toFixed(2));
       pts.push({ min: m, x, y, q: Math.round(peakRate * qFrac) });
     }
     const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
     const areaPath = `${linePath} L426,132 L34,132 Z`;
-    const cursorX = 34 + (cursorMin / 60) * 392;
+    const cursorX = Number((34 + (cursorMin / 60) * 392).toFixed(2));
     const cursorPt = pts.reduce((best, p) => (Math.abs(p.min - cursorMin) < Math.abs(best.min - cursorMin) ? p : best), pts[0]);
 
     return { bars, linePath, areaPath, cursorX, cursorPt, peakRate, totalVolKl };
@@ -323,25 +323,25 @@ export default function HydroTelemetryPane({
           </div>
 
           {activeZone && (
-            <div className="flex items-center gap-1 font-mono text-[10px]">
+            <div className="flex items-center gap-1.5 font-mono text-[10px]">
               <button
                 type="button"
                 onClick={onOpenStreetView}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-slate-200 transition hover:border-sky-400/50 hover:text-sky-300"
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2 py-1 font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white"
               >
                 <Eye className="h-3 w-3" /> Street
               </button>
               <button
                 type="button"
                 onClick={onOpen3DSandbox}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-slate-200 transition hover:border-sky-400/50 hover:text-sky-300"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-400/55 bg-sky-500/22 px-2 py-1 font-semibold text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.22)] transition hover:border-sky-300 hover:bg-sky-500/32 hover:text-white"
               >
                 <Box className="h-3 w-3" /> 3D Flow
               </button>
               <button
                 type="button"
                 onClick={onOpenZoneBrief}
-                className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-sky-200 transition hover:bg-sky-500/25"
+                className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/45 bg-indigo-500/18 px-2 py-1 font-semibold text-indigo-200 transition hover:border-indigo-300 hover:bg-indigo-500/28 hover:text-white"
               >
                 <FileText className="h-3 w-3" /> Brief
               </button>
@@ -468,7 +468,7 @@ export default function HydroTelemetryPane({
           </table>
         </div>
 
-        <div className="shrink-0 border-t border-slate-800/80 bg-[#070B12] p-2.5">
+        <div className="shrink-0 border-t border-white/[0.08] bg-[#070B12] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 font-mono text-[10px]">
               <span className="text-slate-400">HORIZON</span>
@@ -489,51 +489,52 @@ export default function HydroTelemetryPane({
               <button
                 type="button"
                 onClick={onToggleParkDetention}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 transition ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-semibold transition ${
                   parkDetention
-                    ? "border-[#34D399]/50 bg-[#34D399]/12 text-[#34D399]"
-                    : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
+                    ? "border-emerald-400/55 bg-emerald-500/20 text-emerald-200"
+                    : "border-white/[0.12] bg-white/[0.04] text-slate-300 hover:border-emerald-400/40 hover:text-emerald-200"
                 }`}
               >
                 <Trees className="h-3 w-3" />
                 Parks: {parkDetention ? "ON" : "OFF"}
               </button>
 
-              {activeZone && (
+              {isExplicitSelection && activeZone && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!isExplicitSelection) onSelectZone(activeZone);
-                    onToggleZoneOnlyFix();
-                  }}
-                  className={`rounded border px-2 py-0.5 transition ${
+                  onClick={onToggleZoneOnlyFix}
+                  className={`rounded-lg border px-2 py-0.5 font-semibold transition ${
                     zoneOnlyFix
-                      ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
-                      : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
+                      ? "border-amber-400/55 bg-amber-500/20 text-amber-200"
+                      : "border-white/[0.12] bg-white/[0.04] text-slate-300 hover:border-amber-400/40 hover:text-amber-200"
                   }`}
                 >
-                  {zoneOnlyFix ? `${activeZone.zone_id} Only` : "Basin NbS"}
+                  {zoneOnlyFix ? `${activeZone.zone_id} Only` : "Isolate Zone"}
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setSavedOpen((v) => !v)}
-                title="Saved Scenarios"
-                className={`rounded border p-1 transition ${
-                  savedOpen ? "border-[#5BB4F8] text-[#5BB4F8]" : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-semibold transition ${
+                  savedOpen
+                    ? "border-indigo-400/55 bg-indigo-500/20 text-indigo-200"
+                    : "border-white/[0.12] bg-white/[0.04] text-slate-300 hover:border-indigo-400/40 hover:text-indigo-200"
                 }`}
               >
-                <Bookmark className="h-3 w-3" />
+                <Bookmark className="h-3 w-3" /> Saved
               </button>
-              <button
-                type="button"
-                onClick={onResetScenario}
-                title={`Reset scenario to Baseline · ${defaultRainfall} mm/hr`}
-                className="rounded border border-[#223042] bg-[#0B1017] p-1 text-slate-400 hover:text-white"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
+
+              {(projectionYears !== 0 || nbsPct !== 0 || parkDetention || zoneOnlyFix || rainfallMmHr !== defaultRainfall) && (
+                <button
+                  type="button"
+                  onClick={onResetScenario}
+                  title={`Reset scenario to Baseline · ${defaultRainfall} mm/hr`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-200 transition hover:bg-rose-500/25"
+                >
+                  <RotateCcw className="h-3 w-3" /> Reset
+                </button>
+              )}
             </div>
           </div>
 

@@ -75,6 +75,34 @@ function resolveBasemapStyle(mode: BasemapMode): string | StyleSpecification {
       layers: [{ id: "esri-imagery-layer", type: "raster", source: "esri_imagery" }],
     };
   }
+  if (mode === "terrain") {
+    return {
+      version: 8,
+      sources: {
+        esri_topo: {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          attribution: "Tiles &copy; Esri — Topographic &amp; Relief",
+        },
+      },
+      layers: [{ id: "esri-topo-layer", type: "raster", source: "esri_topo" }],
+    };
+  }
+  if (mode === "voyager") {
+    return {
+      version: 8,
+      sources: {
+        esri_streets: {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          attribution: "Tiles &copy; Esri — Street &amp; Urban Atlas",
+        },
+      },
+      layers: [{ id: "esri-streets-layer", type: "raster", source: "esri_streets" }],
+    };
+  }
   const custom = process.env.NEXT_PUBLIC_BASEMAP_STYLE_URL;
   if (custom) return custom;
   const cartoKey = process.env.NEXT_PUBLIC_CARTO_API_KEY;
@@ -148,11 +176,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   const [deckLoadAttempt, setDeckLoadAttempt] = useState(0);
 
   const liveRef = useRef({
-    boundary, defaultCenter, defaultZoom, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
+    boundary, basemap, defaultCenter, defaultZoom, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
     flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation, onViewportChange,
   });
   liveRef.current = {
-    boundary, defaultCenter, defaultZoom, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
+    boundary, basemap, defaultCenter, defaultZoom, defaultBbox, is3D, zones, drains, parks, underpasses, showUnderpasses, sarMask, showSarMask, incidents, microDrains,
     flowPaths, selectedZone, onSelectZone, onSelectMicroDrain, onInspectLocation, onViewportChange,
   };
 
@@ -189,13 +217,28 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const firstSymbolId = layers.find((l) => l.type === "symbol")?.id;
     const waterLayerId = layers.find((l) => l.id === "water" || l.id === "waterway" || l.id.startsWith("water"))?.id;
     const cur = liveRef.current;
+    const isLightBasemap = cur.basemap === "voyager" || cur.basemap === "terrain";
 
-    try { map.setLight({ anchor: "viewport", color: "#f0f9ff", intensity: 0.95, position: [1.35, 215, 32] }); } catch {}
     try {
-      (map as unknown as { setSky?: (s: Record<string, unknown>) => void }).setSky?.({
-        "sky-color": "#060d18", "sky-horizon-blend": 0.42, "horizon-color": "#11223b",
-        "horizon-fog-blend": 0.65, "fog-color": "#09111f", "fog-ground-blend": 0.35,
+      map.setLight({
+        anchor: "viewport",
+        color: isLightBasemap ? "#ffffff" : "#f0f9ff",
+        intensity: isLightBasemap ? 0.65 : 0.95,
+        position: [1.35, 215, 32],
       });
+    } catch {}
+    try {
+      (map as unknown as { setSky?: (s: Record<string, unknown>) => void }).setSky?.(
+        isLightBasemap
+          ? {
+              "sky-color": "#93c5fd", "sky-horizon-blend": 0.25, "horizon-color": "#e2e8f0",
+              "horizon-fog-blend": 0.0, "fog-color": "#e2e8f0", "fog-ground-blend": 0.0,
+            }
+          : {
+              "sky-color": "#060d18", "sky-horizon-blend": 0.35, "horizon-color": "#0b1424",
+              "horizon-fog-blend": 0.15, "fog-color": "#070c16", "fog-ground-blend": 0.08,
+            },
+      );
     } catch {}
 
     try {
@@ -211,13 +254,21 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       if (!map.getLayer("terrain-hillshade")) {
         map.addLayer({
           id: "terrain-hillshade", type: "hillshade", source: "aws-terrarium-hillshade",
-          paint: {
-            "hillshade-exaggeration": 1.0,
-            "hillshade-illumination-anchor": "viewport",
-            "hillshade-shadow-color": "#02050a",
-            "hillshade-highlight-color": "#38bdf8",
-            "hillshade-accent-color": "#1e3a5f",
-          },
+          paint: isLightBasemap
+            ? {
+                "hillshade-exaggeration": 0.42,
+                "hillshade-illumination-anchor": "viewport",
+                "hillshade-shadow-color": "#1e293b",
+                "hillshade-highlight-color": "#ffffff",
+                "hillshade-accent-color": "#64748b",
+              }
+            : {
+                "hillshade-exaggeration": 1.0,
+                "hillshade-illumination-anchor": "viewport",
+                "hillshade-shadow-color": "#02050a",
+                "hillshade-highlight-color": "#38bdf8",
+                "hillshade-accent-color": "#1e3a5f",
+              },
         }, waterLayerId ?? firstSymbolId);
       }
     } catch {}
@@ -259,9 +310,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       id: "ds-zones-extrusion", type: "fill-extrusion", source: "ds-zones",
       paint: {
         "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "est_ponding_cm"], 20], 6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e"],
-        "fill-extrusion-height": ["+", 48, ["*", ["coalesce", ["get", "est_ponding_cm"], 18], 7.5]],
+        "fill-extrusion-height": ["+", 18, ["*", ["coalesce", ["get", "est_ponding_cm"], 18], 2.6]],
         "fill-extrusion-base": 0,
-        "fill-extrusion-opacity": 0.86,
+        "fill-extrusion-opacity": 0.76,
         "fill-extrusion-vertical-gradient": true,
       },
     }, firstSymbolId);
@@ -296,17 +347,26 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         type: "fill-extrusion",
         minzoom: 12.2,
         paint: {
-          "fill-extrusion-color": [
-            "interpolate", ["linear"],
-            ["coalesce", ["get", "height"], ["get", "render_height"], 14],
-            0, "#1c2b45",
-            16, "#294066",
-            36, "#3b5b8c",
-            70, "#60a5fa",
-          ],
-          "fill-extrusion-height": ["*", ["coalesce", ["get", "height"], ["get", "render_height"], 14], 2.4],
+          "fill-extrusion-color": isLightBasemap
+            ? [
+                "interpolate", ["linear"],
+                ["coalesce", ["get", "height"], ["get", "render_height"], 14],
+                0, "#94a3b8",
+                16, "#64748b",
+                36, "#475569",
+                70, "#1e293b",
+              ]
+            : [
+                "interpolate", ["linear"],
+                ["coalesce", ["get", "height"], ["get", "render_height"], 14],
+                0, "#1c2b45",
+                16, "#294066",
+                36, "#3b5b8c",
+                70, "#60a5fa",
+              ],
+          "fill-extrusion-height": ["*", ["coalesce", ["get", "height"], ["get", "render_height"], 12], 1.8],
           "fill-extrusion-base": ["coalesce", ["get", "min_height"], ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.82,
+          "fill-extrusion-opacity": isLightBasemap ? 0.68 : 0.78,
           "fill-extrusion-vertical-gradient": true,
         },
       }, firstSymbolId);
@@ -367,8 +427,8 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       center: liveRef.current.defaultCenter ?? [77.2248, 28.625],
       zoom: liveRef.current.defaultZoom ?? 13.4,
       maxZoom: 17,
-      pitch: liveRef.current.is3D ? 64 : 0,
-      bearing: liveRef.current.is3D ? -28 : 0,
+      pitch: liveRef.current.is3D ? 56 : 0,
+      bearing: liveRef.current.is3D ? -24 : 0,
       maxPitch: 75,
       antialias: true,
       attributionControl: { compact: true, customAttribution: "Elevation: AWS Terrarium tiles" },
@@ -550,15 +610,24 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     if (!map || styleVersion === 0) return;
     const use3DTerrain = is3D && displayMode === "contours";
     map.stop();
-    try {
-      if (map.getSource("aws-terrarium-terrain")) {
-        const has = Boolean(map.getTerrain());
-        if (use3DTerrain && !has) map.setTerrain({ source: "aws-terrarium-terrain", exaggeration: 22.0 });
-        else if (!use3DTerrain && has) map.setTerrain(null);
-      }
-    } catch { map.setTerrain(null); }
-    const targetPitch = is3D ? 64 : 0;
-    if (Math.abs(map.getPitch() - targetPitch) > 1) map.easeTo({ pitch: targetPitch, bearing: is3D ? -28 : 0, duration: 650 });
+    const onIdle = () => {
+      if (!use3DTerrain) return;
+      try {
+        if (map.getSource("aws-terrarium-terrain") && !map.getTerrain()) {
+          map.setTerrain({ source: "aws-terrarium-terrain", exaggeration: 2.4 });
+          map.triggerRepaint();
+        }
+      } catch {}
+    };
+    if (!use3DTerrain && map.getTerrain()) {
+      try { map.setTerrain(null); } catch {}
+    } else if (use3DTerrain && map.loaded() && map.areTilesLoaded()) {
+      onIdle();
+    }
+    map.on("idle", onIdle);
+    const targetPitch = is3D ? 56 : 0;
+    if (Math.abs(map.getPitch() - targetPitch) > 1) map.easeTo({ pitch: targetPitch, bearing: is3D ? -24 : 0, duration: 650 });
+    return () => { map.off("idle", onIdle); };
   }, [styleVersion, is3D, displayMode]);
 
   useEffect(() => {
@@ -569,7 +638,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     }
     const showContours = displayMode === "contours";
     const visMap: Record<string, boolean> = {
-      "terrain-hillshade": is3D && showContours && basemap === "dark",
+      "terrain-hillshade": is3D && showContours && basemap !== "satellite",
       "building": !is3D,
       "building-top": !is3D,
       "drainscope-3d-buildings": is3D,
@@ -612,9 +681,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         6, "#2dd4bf", 16, "#0ea5e9", 28, "#f59e0b", 40, "#f43f5e",
       ]);
       map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-height", [
-        "+", 48, ["*", ["coalesce", ["get", "est_ponding_cm"], 18], displayProgress, 7.5],
+        "+", 18, ["*", ["coalesce", ["get", "est_ponding_cm"], 18], displayProgress, 2.6],
       ]);
-      map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-opacity", Math.max(0.68, Math.min(0.92, contourOpacity * 0.9)));
+      map.setPaintProperty("ds-zones-extrusion", "fill-extrusion-opacity", Math.max(0.68, Math.min(0.86, contourOpacity * 0.85)));
     }
     if (map.getLayer("ds-zones-fill")) {
       map.setFilter("ds-zones-fill", stormFilter);
@@ -703,7 +772,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       for (const pt of [z.nearest_drain_coord, z.nearest_park_m <= 450 ? z.nearest_park_coord : null]) {
         if (pt) { minLng = Math.min(minLng, pt[0]); maxLng = Math.max(maxLng, pt[0]); minLat = Math.min(minLat, pt[1]); maxLat = Math.max(maxLat, pt[1]); }
       }
-      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.8, pitch: liveRef.current.is3D ? 64 : 0, duration: 750 });
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: { top: 64, bottom: 64, left: 64, right: 64 }, maxZoom: 14.8, pitch: liveRef.current.is3D ? 56 : 0, duration: 750 });
     } else if (!selectedZoneId && !flyTarget && !hasCenteredRef.current && activeCatchment?.center_wgs84) {
       hasCenteredRef.current = true;
     }
@@ -711,7 +780,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
 
   useEffect(() => {
     if (mapRef.current && flyTarget) {
-      mapRef.current.flyTo({ center: [flyTarget.lng, flyTarget.lat], zoom: flyTarget.zoom, pitch: liveRef.current.is3D ? 64 : 0, bearing: liveRef.current.is3D ? -28 : 0, duration: 850 });
+      mapRef.current.flyTo({ center: [flyTarget.lng, flyTarget.lat], zoom: flyTarget.zoom, pitch: liveRef.current.is3D ? 56 : 0, bearing: liveRef.current.is3D ? -24 : 0, duration: 850 });
     }
   }, [flyTarget]);
 
@@ -772,7 +841,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       {is3D && (
         <div className="pointer-events-none absolute bottom-[78px] left-3.5 z-20 hidden items-center gap-2 rounded-xl border border-sky-400/20 bg-[#06090F]/85 px-2.5 py-1 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-          <span className="text-sky-300">TERRAIN 22×</span>
+          <span className="text-sky-300">TERRAIN 3D</span>
           <span className="text-slate-500">·</span>
           <span>{cursorElevM !== null ? `${cursorElevM} m ASL` : displayMode === "h3" ? "3D H3 COLUMNS" : "3D BUILDINGS + DEM"}</span>
         </div>

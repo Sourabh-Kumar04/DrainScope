@@ -258,9 +258,9 @@ function SiteScreenerPage() {
         {result && (
           <button
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.12] bg-[#101722] px-3.5 py-2 font-mono text-xs text-slate-200 transition hover:border-white/25 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-4 py-2 font-mono text-xs font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white"
           >
-            <Download className="h-3.5 w-3.5 text-[#5BB4F8]" />
+            <Download className="h-3.5 w-3.5" />
             Export Screened CSV
           </button>
         )}
@@ -275,18 +275,18 @@ function SiteScreenerPage() {
               <span>Coordinates (Name, lat, lng)</span>
               <span className="font-mono text-[11px] font-normal text-slate-400">· {liveRowCount} rows</span>
             </label>
-            <div className="flex items-center gap-3 text-[11px]">
+            <div className="flex items-center gap-2 text-[11px]">
               <button
                 type="button"
                 onClick={() => { setCsvText(""); setCsvInputError(null); setError(null); setParseWarnings([]); }}
-                className="text-slate-400 hover:text-white"
+                className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 font-medium text-slate-300 transition hover:border-rose-400/40 hover:bg-rose-500/12 hover:text-rose-200"
               >
                 Clear
               </button>
               <button
                 type="button"
                 onClick={() => { setCsvText(sampleCsv); setCsvInputError(null); setError(null); setParseWarnings([]); }}
-                className="font-medium text-[#5BB4F8] hover:underline"
+                className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 font-medium text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white"
               >
                 Load Sample Sites
               </button>
@@ -320,10 +320,10 @@ function SiteScreenerPage() {
                   key={label}
                   type="button"
                   onClick={() => addLandmarkRow(row)}
-                  className={`rounded border px-2 py-0.5 text-[10px] transition ${
+                  className={`rounded-lg border px-2.5 py-1 font-medium text-[10px] transition ${
                     added
-                      ? "border-[#5BB4F8]/35 bg-[#5BB4F8]/10 text-[#7DD3FC]"
-                      : "border-[#223042] bg-[#0B1017] text-slate-400 hover:text-white"
+                      ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-200"
+                      : "border-white/[0.1] bg-white/[0.04] text-slate-300 hover:border-sky-400/45 hover:bg-sky-500/12 hover:text-white"
                   }`}
                 >
                   {label}
@@ -379,7 +379,7 @@ function SiteScreenerPage() {
           <button
             onClick={handleRun}
             disabled={loading || Boolean(csvInputError)}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-[#5BB4F8] py-2.5 text-xs font-semibold text-[#071018] transition hover:bg-[#7DD3FC] disabled:opacity-50"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-400 to-teal-300 py-2.5 text-xs font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.28)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             {loading ? "Screening…" : "Run Portfolio Screen"}
@@ -451,7 +451,7 @@ function SiteScreenerPage() {
                       {s.matched_zone_id ? (
                         <Link
                           href={`/map?zone=${encodeURIComponent(s.matched_zone_id)}&rain=${rain}&yr=${yr}`}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#7DD3FC] hover:text-white"
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white"
                         >
                           {s.matched_zone_id}
                           <ExternalLink className="h-3 w-3" />
