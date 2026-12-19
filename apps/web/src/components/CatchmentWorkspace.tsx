@@ -669,7 +669,7 @@ export default function CatchmentWorkspace() {
 
           {/* Top-Right Floating Map Toolbar (Streamlined) + 1-Click Map Versions */}
           <div className="pointer-events-none absolute right-3.5 top-3.5 z-30 flex flex-col items-end gap-2">
-            <div className="pointer-events-auto relative flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#06090F]/90 p-1.5 shadow-2xl backdrop-blur-xl">
+            <div className="pointer-events-auto relative z-40 flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#06090F]/90 p-1.5 shadow-2xl backdrop-blur-xl">
               <div className="relative hidden w-44 xl:block">
                 <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs focus-within:border-sky-400/70">
                   <Search className="h-3.5 w-3.5 shrink-0 text-sky-400" />
@@ -966,7 +966,7 @@ export default function CatchmentWorkspace() {
             </div>
 
             {/* 1-Click Map Version Selector */}
-            <div role="group" aria-label="Map visual version" className="pointer-events-auto hidden items-center gap-1 rounded-xl border border-white/[0.1] bg-[#06090F]/90 p-1 font-mono text-[10px] shadow-xl backdrop-blur-xl sm:inline-flex">
+            <div role="group" aria-label="Map visual version" className="pointer-events-auto relative z-20 hidden items-center gap-1 rounded-xl border border-white/[0.1] bg-[#06090F]/90 p-1 font-mono text-[10px] shadow-xl backdrop-blur-xl sm:inline-flex">
               <span className="px-1.5 text-[9px] uppercase tracking-wider text-slate-400">Map</span>
               {MAP_VERSIONS.map((m) => (
                 <button
