@@ -287,7 +287,7 @@ def test_h3_storm_and_nbs_directionality(test_client):
 
 def test_rational_method_small_catchment_cap(test_client):
     client, _ = test_client
-    r = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 60.0, "projection_years": 0})
+    r = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 60.0, "projection_years": 0})
     assert r.status_code == 200
     by_id = {f["properties"]["zone_id"]: f["properties"] for f in r.json()["zones_geojson"]["features"]}
 
@@ -305,7 +305,7 @@ def test_stress_scenario_monotonicity(test_client):
     client, _ = test_client
     scores = []
     for yr in (0, 2, 5, 10):
-        r = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 50.0, "projection_years": yr})
+        r = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 50.0, "projection_years": yr})
         assert r.status_code == 200
         scores.append(r.json()["summary"]["mean_wsi"])
     assert scores[0] <= scores[1] <= scores[2] <= scores[3]
@@ -314,23 +314,23 @@ def test_stress_scenario_monotonicity(test_client):
 
 def test_variable_rainfall_bounds_and_monotonicity(test_client):
     client, _ = test_client
-    r_low = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 10.0})
-    r_high = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 150.0})
+    r_low = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 10.0})
+    r_high = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 150.0})
     assert r_low.status_code == 200 and r_high.status_code == 200
     assert r_high.json()["summary"]["mean_wsi"] > r_low.json()["summary"]["mean_wsi"]
 
     # Out-of-bounds rainfall rejected by Pydantic
-    assert client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 5.0}).status_code == 422
-    assert client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 200.0}).status_code == 422
+    assert client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 5.0}).status_code == 422
+    assert client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 200.0}).status_code == 422
 
 
 def test_localized_target_zone_isolation(test_client):
     client, _ = test_client
-    base = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 60.0}).json()
+    base = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 60.0}).json()
     base_by_id = {f["properties"]["zone_id"]: f["properties"] for f in base["zones_geojson"]["features"]}
 
     fix = client.post(
-        "/v1/catchments/barapullah/zones/simulate",
+        "/v1/catchments/barapullah/zones",
         json={
             "rainfall_mm_hr": 60.0,
             "nbs_impervious_reduction_pct": 30.0,
@@ -430,7 +430,7 @@ def test_drains_and_invalid_slug_blocked(test_client):
 
 def test_osm_drain_name_and_actions_populated(test_client):
     client, _ = test_client
-    r = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 60.0})
+    r = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 60.0})
     feat = r.json()["zones_geojson"]["features"][0]["properties"]
     assert feat["nearest_drain_name"] == "Barapullah Drain"
     assert len(feat["recommended_actions"]) >= 2
@@ -439,7 +439,7 @@ def test_osm_drain_name_and_actions_populated(test_client):
 
 def test_rain_to_flood_threshold_present(test_client):
     client, _ = test_client
-    r = client.post("/v1/catchments/barapullah/zones/simulate", json={"rainfall_mm_hr": 60.0})
+    r = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 60.0})
     assert r.status_code == 200
     feat = r.json()["zones_geojson"]["features"][0]["properties"]
     assert 10.0 <= feat["rain_to_flood_mm"] <= 150.0
@@ -484,7 +484,7 @@ def test_incidents_endpoint_reads_csv(test_client):
 
 def test_flow_paths_endpoint(test_client):
     client, _ = test_client
-    r = client.get("/v1/catchments/barapullah/flow-paths")
+    r = client.get("/v1/catchments/barapullah/flows")
     assert r.status_code == 200
     body = r.json()
     assert body["catchment_slug"] == "barapullah"
@@ -496,7 +496,7 @@ def test_flow_paths_endpoint(test_client):
 
 def test_terrain_patch_endpoint(test_client):
     client, _ = test_client
-    r = client.get("/v1/catchments/barapullah/zones/Z-001/terrain-patch")
+    r = client.get("/v1/catchments/barapullah/zones/Z-001/terrain")
     assert r.status_code == 200
     body = r.json()
     n = body["grid_size"]
@@ -509,7 +509,7 @@ def test_terrain_patch_endpoint(test_client):
 
 def test_terrain_patch_unknown_zone_404(test_client):
     client, _ = test_client
-    r = client.get("/v1/catchments/barapullah/zones/Z-NOPE/terrain-patch")
+    r = client.get("/v1/catchments/barapullah/zones/Z-NOPE/terrain")
     assert r.status_code == 404
 
 
@@ -558,7 +558,7 @@ def test_simulate_2d_endpoint_mass_balance_and_snapshots(test_client, monkeypatc
         "boundary_mode": "closed",
         "snapshot_interval_sec": 450.0,
     }
-    r = client.post("/v1/catchments/barapullah/zones/Z-001/simulate-2d", json=payload)
+    r = client.post("/v1/catchments/barapullah/zones/Z-001/sim-2d", json=payload)
     assert r.status_code == 200
     body = r.json()
     assert body["grid_size"] == n
@@ -571,7 +571,7 @@ def test_simulate_2d_endpoint_mass_balance_and_snapshots(test_client, monkeypatc
 
     clogged = dict(payload, drain_clog_pct=90.0)
     r_clogged = client.post(
-        "/v1/catchments/barapullah/zones/Z-001/simulate-2d", json=clogged
+        "/v1/catchments/barapullah/zones/Z-001/sim-2d", json=clogged
     )
     assert r_clogged.status_code == 200
     assert r_clogged.json()["peak_depth_cm"] >= body["peak_depth_cm"]
@@ -643,7 +643,7 @@ def test_viewport_bbox_and_limit_filters_overlays(test_client):
     assert filtered_hexes[0]["lat"] == 28.56
 
     r_zones_bbox = client.post(
-        f"/v1/catchments/barapullah/zones/simulate?bbox={near_bbox}",
+        f"/v1/catchments/barapullah/zones?bbox={near_bbox}",
         json={"rainfall_mm_hr": 60.0},
     )
     assert r_zones_bbox.status_code == 200
@@ -675,7 +675,7 @@ def test_catchment_meta_exposes_config_physics(test_client):
 
 def test_terrain_patch_returns_physics_parity_arrays(test_client):
     client, _ = test_client
-    r = client.get("/v1/catchments/barapullah/zones/Z-001/terrain-patch")
+    r = client.get("/v1/catchments/barapullah/zones/Z-001/terrain")
     assert r.status_code == 200
     body = r.json()
     n = body["grid_size"]
@@ -695,8 +695,7 @@ def test_canonical_routes_and_cache_headers(test_client):
     assert r_basins.headers.get("cache-control") == "public, max-age=300"
 
     r_legacy_basins = client.get("/v1/workspaces/basins/registry")
-    assert r_legacy_basins.status_code == 200
-    assert r_legacy_basins.json() == r_basins.json()
+    assert r_legacy_basins.status_code == 404
 
     r_drains = client.get("/v1/catchments/barapullah/drains")
     assert r_drains.status_code == 200
@@ -704,18 +703,18 @@ def test_canonical_routes_and_cache_headers(test_client):
 
     schema = client.get("/openapi.json").json()
     paths = schema["paths"]
-    assert "/v1/street/depth-flood" in paths
+    assert "/v1/street/depth" in paths
     assert "/v1/basins" in paths
-    assert "post" in paths["/v1/catchments/{slug}/incidents/reports"]
-    assert paths["/v1/workspaces/basins/registry"]["get"].get("deprecated") is True
-    assert paths["/v1/catchments/street/depth-flood"]["post"].get("deprecated") is True
-    assert paths["/v1/catchments/{slug}/incidents/report"]["post"].get("deprecated") is True
+    assert "post" in paths["/v1/catchments/{slug}/reports"]
+    assert "/v1/workspaces/basins/registry" not in paths
+    assert "/v1/catchments/street/depth-flood" not in paths
+    assert "/v1/catchments/{slug}/incidents/report" not in paths
 
 
 def test_new_insights_routes(test_client):
     client, _ = test_client
     r_cmp = client.post(
-        "/v1/catchments/barapullah/scenarios/compare",
+        "/v1/catchments/barapullah/compare",
         json={
             "baseline": {"rainfall_mm_hr": 60.0},
             "candidate": {"rainfall_mm_hr": 60.0, "nbs_impervious_reduction_pct": 20.0},
@@ -745,13 +744,17 @@ def test_new_insights_routes(test_client):
     assert r_alerts.json()["alert_level"] in {"normal", "watch", "advisory", "warning"}
 
 
-def test_short_canonical_routes_and_legacy_deprecations(test_client):
+def test_short_canonical_routes_and_security_headers(test_client):
     client, _ = test_client
     r_cmp = client.post(
         "/v1/catchments/barapullah/compare",
         json={"baseline": {"rainfall_mm_hr": 60.0}, "candidate": {"rainfall_mm_hr": 80.0}},
     )
     assert r_cmp.status_code == 200
+    assert r_cmp.headers.get("x-content-type-options") == "nosniff"
+    assert r_cmp.headers.get("x-frame-options") == "DENY"
+    assert r_cmp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert "geolocation=()" in r_cmp.headers.get("permissions-policy", "")
     assert client.get("/v1/catchments/barapullah/sources").status_code == 200
     assert client.get("/v1/catchments/barapullah/flows").status_code == 200
     assert client.get("/v1/catchments/barapullah/micro").status_code == 200
@@ -772,19 +775,19 @@ def test_short_canonical_routes_and_legacy_deprecations(test_client):
     ):
         assert short_path in paths, f"Missing short route {short_path}"
 
-    for legacy_path, method in (
-        ("/v1/street/depth-flood", "post"),
-        ("/v1/catchments/{slug}/scenarios/compare", "post"),
-        ("/v1/catchments/{slug}/zones/simulate", "post"),
-        ("/v1/catchments/{slug}/incidents/reports", "get"),
-        ("/v1/catchments/{slug}/data-sources", "get"),
-        ("/v1/catchments/{slug}/sar-flood-mask", "get"),
-        ("/v1/catchments/{slug}/flow-paths", "get"),
-        ("/v1/catchments/{slug}/micro-drains", "get"),
-        ("/v1/catchments/{slug}/zones/{zone_id}/terrain-patch", "get"),
-        ("/v1/catchments/{slug}/zones/{zone_id}/simulate-2d", "post"),
+    for legacy_path in (
+        "/v1/street/depth-flood",
+        "/v1/catchments/{slug}/scenarios/compare",
+        "/v1/catchments/{slug}/zones/simulate",
+        "/v1/catchments/{slug}/incidents/reports",
+        "/v1/catchments/{slug}/data-sources",
+        "/v1/catchments/{slug}/sar-flood-mask",
+        "/v1/catchments/{slug}/flow-paths",
+        "/v1/catchments/{slug}/micro-drains",
+        "/v1/catchments/{slug}/zones/{zone_id}/terrain-patch",
+        "/v1/catchments/{slug}/zones/{zone_id}/simulate-2d",
     ):
-        assert paths[legacy_path][method].get("deprecated") is True
+        assert legacy_path not in paths, f"Legacy route should be removed: {legacy_path}"
 
 
 def test_zone_history_route(test_client):
@@ -797,3 +800,55 @@ def test_zone_history_route(test_client):
     assert body["zone_id"] == zid
     assert isinstance(body["nearby_incidents"], list)
     assert client.get("/v1/catchments/barapullah/zones/MISSING-ZONE/history").status_code == 404
+
+
+def test_drain_clog_pct_increases_mean_wsi(test_client):
+    client, _ = test_client
+    base = client.post(
+        "/v1/catchments/barapullah/zones",
+        json={"rainfall_mm_hr": 60.0, "drain_clog_pct": 0.0},
+    ).json()
+    clogged = client.post(
+        "/v1/catchments/barapullah/zones",
+        json={"rainfall_mm_hr": 60.0, "drain_clog_pct": 80.0},
+    ).json()
+    assert base["summary"]["drain_clog_pct"] == 0.0
+    assert clogged["summary"]["drain_clog_pct"] == 80.0
+    assert clogged["summary"]["mean_wsi"] >= base["summary"]["mean_wsi"]
+
+
+def test_zone_history_sar_polygon_containment(test_client):
+    import json
+
+    client, tmp_path = test_client
+    zones = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 60.0}).json()
+    feat = zones["zones_geojson"]["features"][0]
+    zid = feat["properties"]["zone_id"]
+    cx = feat["properties"]["centroid_lng"]
+    cy = feat["properties"]["centroid_lat"]
+    sar_fc = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"source": "test_sar"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [cx - 0.01, cy - 0.01],
+                            [cx + 0.01, cy - 0.01],
+                            [cx + 0.01, cy + 0.01],
+                            [cx - 0.01, cy + 0.01],
+                            [cx - 0.01, cy - 0.01],
+                        ]
+                    ],
+                },
+            }
+        ],
+    }
+    (tmp_path / "barapullah_sar_flood_mask.geojson").write_text(json.dumps(sar_fc))
+    r = client.get(f"/v1/catchments/barapullah/zones/{zid}/history")
+    assert r.status_code == 200
+    assert r.json()["sar_mask_available"] is True
+    assert r.json()["sar_overlap_detected"] is True

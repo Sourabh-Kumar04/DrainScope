@@ -165,16 +165,14 @@ def test_costly_catchment_routes_require_workspace_identity():
     protected_catchment_paths = {
         "/{slug}/ablation",
         "/{slug}/calibrate",
-        "/street/depth-flood",
         "/{slug}/incidents",
-        "/{slug}/incidents/report",
-        "/{slug}/incidents/reports",
-        "/{slug}/zones/{zone_id}/terrain-patch",
+        "/{slug}/reports",
+        "/{slug}/zones/{zone_id}/terrain",
         "/{slug}/zones/{zone_id}/brief",
         "/{slug}/zones/{zone_id}/brief/pdf",
     }
     protected_insights_paths = {
-        "/{slug}/scenarios/compare",
+        "/{slug}/compare",
         "/{slug}/export",
         "/{slug}/search",
         "/{slug}/zones/{zone_id}/history",
@@ -195,7 +193,7 @@ def test_costly_catchment_routes_require_workspace_identity():
     checks = [
         *((path, catchment_routes[path]) for path in protected_catchment_paths),
         *((path, insights_routes[path]) for path in protected_insights_paths),
-        ("/depth-flood", street_routes["/depth-flood"]),
+        ("/depth", street_routes["/depth"]),
     ]
     for path, route in checks:
         assert any(

@@ -77,6 +77,7 @@ export default function ComparePage() {
   const [candYear, setCandYear] = useState<ProjectionYear>(5);
   const [candNbs, setCandNbs] = useState(20);
   const [candPark, setCandPark] = useState(true);
+  const [candClog, setCandClog] = useState(0);
 
   const [result, setResult] = useState<ScenarioCompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -91,6 +92,7 @@ export default function ComparePage() {
     cYr: ProjectionYear,
     cNbs: number,
     cPark: boolean,
+    cClog: number,
   ) => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -105,12 +107,14 @@ export default function ComparePage() {
           projection_years: bYr,
           nbs_impervious_reduction_pct: 0,
           park_detention_enabled: false,
+          drain_clog_pct: 0,
         },
         {
           rainfall_mm_hr: cRain,
           projection_years: cYr,
           nbs_impervious_reduction_pct: cNbs,
           park_detention_enabled: cPark,
+          drain_clog_pct: cClog,
         },
         12,
         controller.signal,
@@ -129,14 +133,14 @@ export default function ComparePage() {
     if (!slug) return;
     setResult(null);
     setError(null);
-    void runComparison(60, 0, 60, 5, 20, true);
+    void runComparison(60, 0, 60, 5, 20, true, 0);
     return () => {
       abortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
-  const handleCompare = () => runComparison(baseRain, baseYear, candRain, candYear, candNbs, candPark);
+  const handleCompare = () => runComparison(baseRain, baseYear, candRain, candYear, candNbs, candPark, candClog);
 
   const handleExport = async (layer: "zones" | "underpasses", format: "csv" | "geojson") => {
     const key = `${layer}-${format}`;
@@ -286,7 +290,7 @@ export default function ComparePage() {
               <span className="h-2 w-2 rounded-full bg-emerald-400" /> Scenario B · Candidate
             </span>
             <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs text-emerald-300">
-              {candRain} mm/hr · -{candNbs}% NbS
+              {candRain} mm/hr · -{candNbs}% NbS{candClog > 0 ? ` · ${candClog}% clog` : ""}
             </span>
           </div>
           <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
@@ -315,6 +319,20 @@ export default function ComparePage() {
               step={5}
               value={candNbs}
               onValueChange={setCandNbs}
+            />
+          </div>
+          <div className="mt-3.5">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
+              <span>Drain blockage (silt/debris)</span>
+              <span className="font-mono text-amber-300">{candClog}%</span>
+            </div>
+            <Slider
+              ariaLabel="Candidate drain blockage percentage"
+              min={0}
+              max={100}
+              step={10}
+              value={candClog}
+              onValueChange={setCandClog}
             />
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">

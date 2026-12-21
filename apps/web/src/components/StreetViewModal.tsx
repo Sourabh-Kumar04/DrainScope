@@ -253,7 +253,12 @@ async function buildClientStreetDepthFallback(
       clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);
     }
-  } catch {}
+  } catch (err) {
+    // Fall back to synthetic street scene when external Mapillary photo fetch fails.
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("Mapillary fallback photo fetch failed:", err);
+    }
+  }
   if (!imageB64) imageB64 = buildSyntheticStreetPhotoDataUrl(w, h);
   const groundMaskB64 = buildClientGroundMaskDataUrl(w, h);
   return {

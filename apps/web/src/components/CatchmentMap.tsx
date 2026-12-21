@@ -226,7 +226,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         intensity: isLightBasemap ? 0.65 : 0.95,
         position: [1.35, 215, 32],
       });
-    } catch {}
+    } catch { /* best-effort MapLibre lifecycle guard */ }
     try {
       (map as unknown as { setSky?: (s: Record<string, unknown>) => void }).setSky?.(
         isLightBasemap
@@ -239,7 +239,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
               "horizon-fog-blend": 0.15, "fog-color": "#070c16", "fog-ground-blend": 0.08,
             },
       );
-    } catch {}
+    } catch { /* best-effort MapLibre lifecycle guard */ }
 
     try {
       for (const id of ["aws-terrarium-terrain", "aws-terrarium-hillshade"]) {
@@ -271,7 +271,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
               },
         }, waterLayerId ?? firstSymbolId);
       }
-    } catch {}
+    } catch { /* best-effort MapLibre lifecycle guard */ }
 
     const geoSources: Array<[string, FeatureCollection]> = [
       ["ds-parks", (cur.parks ?? EMPTY_FC) as FeatureCollection],
@@ -370,7 +370,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           "fill-extrusion-vertical-gradient": true,
         },
       }, firstSymbolId);
-    } catch {}
+    } catch { /* best-effort MapLibre lifecycle guard */ }
 
     addSafe({
       id: "ds-zones-selected-fill", type: "fill", source: "ds-zones",
@@ -566,7 +566,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       try {
         const q = map.queryTerrainElevation(e.lngLat);
         if (typeof q === "number" && Number.isFinite(q) && q > 5) elevM = Math.round(q);
-      } catch {}
+      } catch { /* best-effort MapLibre lifecycle guard */ }
       setCursorElevM(elevM);
       const hit = queryPriority(e.point, 10);
       map.getCanvas().style.cursor = hit ? "pointer" : "";
@@ -581,7 +581,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     map.getCanvas().addEventListener("mouseleave", () => setHoverInfo(null));
     mapRef.current = map;
 
-    const ro = new ResizeObserver(() => { try { map.resize(); } catch {} });
+    const ro = new ResizeObserver(() => { try { map.resize(); } catch { /* best-effort MapLibre lifecycle guard */ } });
     if (containerRef.current) ro.observe(containerRef.current);
     const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") closePopup(); };
     window.addEventListener("keydown", onEsc);
@@ -589,7 +589,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       ro.disconnect();
       window.removeEventListener("keydown", onEsc);
       if (overlayRef.current) {
-        try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch {}
+        try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch { /* best-effort MapLibre lifecycle guard */ }
         overlayRef.current = null;
       }
       mapRef.current = null;
@@ -617,10 +617,10 @@ export default function CatchmentMap(props: CatchmentMapProps) {
           map.setTerrain({ source: "aws-terrarium-terrain", exaggeration: 2.4 });
           map.triggerRepaint();
         }
-      } catch {}
+      } catch { /* best-effort MapLibre lifecycle guard */ }
     };
     if (!use3DTerrain && map.getTerrain()) {
-      try { map.setTerrain(null); } catch {}
+      try { map.setTerrain(null); } catch { /* best-effort MapLibre lifecycle guard */ }
     } else if (use3DTerrain && map.loaded() && map.areTilesLoaded()) {
       onIdle();
     }
@@ -634,7 +634,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
     if (!map.getLayer("ds-zones-fill")) {
-      try { installNative3DLayers(map); } catch {}
+      try { installNative3DLayers(map); } catch { /* best-effort MapLibre lifecycle guard */ }
     }
     const showContours = displayMode === "contours";
     const visMap: Record<string, boolean> = {
@@ -707,7 +707,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     const map = mapRef.current;
     if (!map || styleVersion === 0) return;
     if (!map.getSource("ds-zones")) {
-      try { installNative3DLayers(map); } catch {}
+      try { installNative3DLayers(map); } catch { /* best-effort MapLibre lifecycle guard */ }
     }
     const updates: Array<[string, FeatureCollection]> = [
       ["ds-boundary", (boundary ?? EMPTY_FC) as FeatureCollection],
@@ -729,7 +729,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     (map.getSource("ds-sel-lines") as GeoJSONSource | undefined)?.setData(showFlow ? lines : (EMPTY_FC as FeatureCollection<LineString>));
     (map.getSource("ds-sel-pts") as GeoJSONSource | undefined)?.setData(points);
     if (!map.getSource("ds-inspect-pts")) {
-      try { installNative3DLayers(map); } catch {}
+      try { installNative3DLayers(map); } catch { /* best-effort MapLibre lifecycle guard */ }
     }
     const inspectFc: FeatureCollection<Point> = inspectPoint
       ? {
@@ -827,7 +827,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         overlayRef.current.setProps({ layers: deckLayers });
       }
     } else if (overlayRef.current) {
-      try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch {}
+      try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch { /* best-effort MapLibre lifecycle guard */ }
       overlayRef.current = null;
       setStyleVersion((v) => v + 1);
     }

@@ -11,12 +11,10 @@ from app.dependencies import (
     WorkspacePrincipal,
     authorize_workspace_path,
     enforce_workspace_rate_limit,
-    get_engine,
     get_workspace_principal,
 )
-from app.schemas import BasinRegistryEntry, SavedScenario, SavedScenarioCreate
+from app.schemas import SavedScenario, SavedScenarioCreate
 from app.services.scenario_store import ScenarioStore
-from app.services.simulation import CatchmentEngine
 
 router = APIRouter(prefix="/v1/workspaces", tags=["Workspaces"])
 
@@ -29,18 +27,6 @@ class ScenarioDeleteResponse(BaseModel):
 @lru_cache
 def get_scenario_store() -> ScenarioStore:
     return ScenarioStore()
-
-
-@router.get(
-    "/basins/registry",
-    response_model=list[BasinRegistryEntry],
-    summary="List basin registry (deprecated; use GET /v1/basins)",
-    operation_id="get_workspace_basin_registry_legacy",
-    deprecated=True,
-)
-def get_basin_registry(response: Response, engine: CatchmentEngine = Depends(get_engine)):
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return engine.list_basin_registry()
 
 
 @router.get(

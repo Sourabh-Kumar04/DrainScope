@@ -103,15 +103,6 @@ def _geometry_point(geometry: dict | None) -> tuple[float, float] | None:
     operation_id="compare_catchment_scenarios",
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
-@router.post(
-    "/{slug}/scenarios/compare",
-    response_model=ScenarioCompareResponse,
-    tags=["Simulation"],
-    summary="Compare two simulation scenarios (deprecated; use POST /{slug}/compare)",
-    operation_id="compare_catchment_scenarios_legacy",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
 async def compare_catchment_scenarios(
     slug: str,
     req: ScenarioCompareRequest,
@@ -512,18 +503,7 @@ async def get_zone_history(
             )
     nearby.sort(key=lambda item: item.distance_m)
 
-    sar_available = False
-    sar_overlap = False
-    try:
-        sar_features = engine.get_sar_flood_mask_geojson(slug).features
-        sar_available = len(sar_features) > 0
-        for feat in sar_features:
-            pt = _geometry_point(feat.get("geometry") if isinstance(feat, dict) else None)
-            if pt and _haversine_m(target_pt[0], target_pt[1], pt[0], pt[1]) <= 400:
-                sar_overlap = True
-                break
-    except (FileNotFoundError, ValueError):
-        sar_available = False
+    sar_available, sar_overlap = engine.is_point_in_sar_mask(slug, target_pt[1], target_pt[0])
 
     return ZoneHistoryResponse(
         catchment_slug=slug,

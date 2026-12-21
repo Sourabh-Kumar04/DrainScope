@@ -14,7 +14,6 @@ from app.dependencies import (
     get_workspace_id,
     get_workspace_principal,
 )
-from app.routers.street import estimate_street_depth_flood
 from app.schemas import (
     AblationReport,
     BriefCitation,
@@ -38,8 +37,6 @@ from app.schemas import (
     Simulate2DRequest,
     Simulate2DResponse,
     SimulationRequest,
-    StreetDepthRequest,
-    StreetDepthResponse,
     TerrainPatchResponse,
     ValidationReport,
     ZoneBriefRequest,
@@ -140,13 +137,6 @@ def get_methodology(
     response_model=list[BriefCitation],
     summary="List catchment data source citations",
     operation_id="list_catchment_data_sources",
-)
-@router.get(
-    "/{slug}/data-sources",
-    response_model=list[BriefCitation],
-    summary="List catchment data source citations (deprecated; use GET /{slug}/sources)",
-    operation_id="list_catchment_data_sources_legacy",
-    deprecated=True,
 )
 def get_data_sources(
     slug: str,
@@ -252,24 +242,6 @@ def calibrate_catchment_weights_route(
     operation_id="create_field_incident_report",
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
-@router.post(
-    "/{slug}/incidents/reports",
-    response_model=FieldIncidentRecord,
-    tags=["Incidents"],
-    summary="Submit a field flood incident report (deprecated; use POST /{slug}/reports)",
-    operation_id="create_field_incident_report_compat",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
-@router.post(
-    "/{slug}/incidents/report",
-    response_model=FieldIncidentRecord,
-    tags=["Incidents"],
-    summary="Submit a field flood incident report (deprecated; use POST /{slug}/reports)",
-    operation_id="create_field_incident_report_legacy",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
 def report_field_incident_route(
     slug: str,
     req: FieldIncidentCreate,
@@ -295,15 +267,6 @@ def report_field_incident_route(
     operation_id="list_field_incident_reports",
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
-@router.get(
-    "/{slug}/incidents/reports",
-    response_model=list[FieldIncidentRecord],
-    tags=["Incidents"],
-    summary="List field incident reports (deprecated; use GET /{slug}/reports)",
-    operation_id="list_field_incident_reports_legacy",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
 def list_field_incident_reports(
     slug: str,
     review_status: IncidentReviewStatus = "pending",
@@ -327,15 +290,6 @@ def list_field_incident_reports(
     tags=["Incidents"],
     summary="Approve or reject a field incident report",
     operation_id="review_field_incident_report",
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
-@router.post(
-    "/{slug}/incidents/{report_id}/review",
-    response_model=FieldIncidentRecord,
-    tags=["Incidents"],
-    summary="Approve or reject a field incident report (deprecated; use POST /{slug}/reports/{report_id}/review)",
-    operation_id="review_field_incident_report_legacy",
-    deprecated=True,
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
 def review_field_incident_route(
@@ -426,15 +380,6 @@ async def screen_sites(
     operation_id="simulate_organic_zones",
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
-@router.post(
-    "/{slug}/zones/simulate",
-    response_model=OrganicZonesResponse,
-    tags=["Simulation"],
-    summary="Simulate organic flood zones (deprecated; use POST /{slug}/zones)",
-    operation_id="simulate_organic_zones_legacy",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
 async def simulate_organic_zones(
     slug: str,
     req: SimulationRequest,
@@ -454,7 +399,11 @@ async def simulate_organic_zones(
             compute=lambda: engine.simulate_zones(slug, req, workspace_id=workspace_id),
         )
         if parsed_bbox is None and limit is None:
-            return res
+            return Response(
+                content=res.model_dump_json(),
+                media_type="application/json",
+                headers={"Cache-Control": "private, max-age=30"},
+            )
         filtered = filter_features_by_bbox(
             res.zones_geojson.features, parsed_bbox, limit=limit, sort_key="ips_score"
         )
@@ -651,14 +600,6 @@ def get_underpasses_overlay(
     summary="Get street-scale micro-drains GeoJSON overlay",
     operation_id="get_micro_drains_overlay",
 )
-@router.get(
-    "/{slug}/micro-drains",
-    response_model=GeoJSONFeatureCollection,
-    tags=["Overlays"],
-    summary="Get street-scale micro-drains GeoJSON overlay (deprecated; use GET /{slug}/micro)",
-    operation_id="get_micro_drains_overlay_legacy",
-    deprecated=True,
-)
 def get_micro_drains_overlay(
     slug: str,
     response: Response,
@@ -682,14 +623,6 @@ def get_micro_drains_overlay(
     tags=["Overlays"],
     summary="Get Sentinel-1 SAR observed flood mask GeoJSON",
     operation_id="get_sar_flood_mask_overlay",
-)
-@router.get(
-    "/{slug}/sar-flood-mask",
-    response_model=GeoJSONFeatureCollection,
-    tags=["Overlays"],
-    summary="Get Sentinel-1 SAR flood mask GeoJSON (deprecated; use GET /{slug}/sar)",
-    operation_id="get_sar_flood_mask_overlay_legacy",
-    deprecated=True,
 )
 def get_sar_flood_mask_overlay(
     slug: str,
@@ -715,14 +648,6 @@ def get_sar_flood_mask_overlay(
     summary="Get hydrological flow accumulation paths",
     operation_id="get_catchment_flow_paths",
 )
-@router.get(
-    "/{slug}/flow-paths",
-    response_model=FlowPathsResponse,
-    tags=["Overlays"],
-    summary="Get hydrological flow paths (deprecated; use GET /{slug}/flows)",
-    operation_id="get_catchment_flow_paths_legacy",
-    deprecated=True,
-)
 def get_flow_paths(
     slug: str,
     response: Response,
@@ -744,15 +669,6 @@ def get_flow_paths(
     tags=["Simulation"],
     summary="Get local elevation terrain patch for a flood zone",
     operation_id="get_zone_terrain_patch",
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
-@router.get(
-    "/{slug}/zones/{zone_id}/terrain-patch",
-    response_model=TerrainPatchResponse,
-    tags=["Simulation"],
-    summary="Get local elevation terrain patch (deprecated; use GET /{slug}/zones/{zone_id}/terrain)",
-    operation_id="get_zone_terrain_patch_legacy",
-    deprecated=True,
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
 def get_zone_terrain_patch(
@@ -782,15 +698,6 @@ def get_zone_terrain_patch(
     operation_id="simulate_zone_2d",
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
-@router.post(
-    "/{slug}/zones/{zone_id}/simulate-2d",
-    response_model=Simulate2DResponse,
-    tags=["Simulation"],
-    summary="Run 2D shallow-water simulation (deprecated; use POST /{slug}/zones/{zone_id}/sim-2d)",
-    operation_id="simulate_zone_2d_legacy",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
 def simulate_zone_2d_route(
     slug: str,
     zone_id: str,
@@ -807,22 +714,6 @@ def simulate_zone_2d_route(
         raise HTTPException(status_code=503, detail=_DATA_UNAVAILABLE_DETAIL) from None
     except KeyError:
         raise HTTPException(status_code=404, detail=_NOT_FOUND_DETAIL) from None
-
-
-@router.post(
-    "/street/depth-flood",
-    response_model=StreetDepthResponse,
-    tags=["Street"],
-    summary="Estimate street-level flood depth overlay (deprecated; use POST /v1/street/depth-flood)",
-    operation_id="estimate_street_depth_flood_legacy",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
-def get_street_depth_flood(
-    req: StreetDepthRequest,
-    _workspace_id: str = Depends(get_workspace_id),
-):
-    return estimate_street_depth_flood(req, _workspace_id)
 
 
 @router.get(

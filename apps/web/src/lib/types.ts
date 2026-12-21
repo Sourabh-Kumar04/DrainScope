@@ -168,6 +168,7 @@ export interface CatchmentSummary {
   projection_years: ProjectionYear;
   nbs_impervious_reduction_pct: number;
   park_detention_enabled: boolean;
+  drain_clog_pct?: number;
   data_attribution?: string;
 }
 
@@ -289,6 +290,7 @@ export interface SimulationParams {
   projection_years: ProjectionYear;
   nbs_impervious_reduction_pct: number;
   park_detention_enabled: boolean;
+  drain_clog_pct?: number;
   target_zone_ids?: string[] | null;
 }
 

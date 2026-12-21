@@ -18,14 +18,6 @@ logger = logging.getLogger(__name__)
     operation_id="estimate_street_depth_flood",
     dependencies=[Depends(enforce_workspace_rate_limit)],
 )
-@router.post(
-    "/depth-flood",
-    response_model=StreetDepthResponse,
-    summary="Estimate street-level flood depth overlay (deprecated; use POST /v1/street/depth)",
-    operation_id="estimate_street_depth_flood_compat",
-    deprecated=True,
-    dependencies=[Depends(enforce_workspace_rate_limit)],
-)
 def estimate_street_depth_flood(
     req: StreetDepthRequest,
     _workspace_id: str = Depends(get_workspace_id),

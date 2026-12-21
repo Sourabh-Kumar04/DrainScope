@@ -322,7 +322,7 @@ export default function CatchmentWorkspace() {
     fetchOverlay(SLUG, "drains", controller.signal).then(setDrains).catch((err: Error) => reportFailure("drains", err));
     fetchOverlay(SLUG, "parks", controller.signal).then(setParks).catch((err: Error) => reportFailure("parks", err));
     fetchOverlay(SLUG, "underpasses", controller.signal).then(setUnderpasses).catch((err: Error) => reportFailure("underpasses", err));
-    fetchOverlay(SLUG, "micro-drains", controller.signal).then(setMicroDrains).catch((err: Error) => reportFailure("micro-drains", err));
+    fetchOverlay(SLUG, "micro", controller.signal).then(setMicroDrains).catch((err: Error) => reportFailure("micro-drains", err));
     fetchFlowPaths(SLUG, controller.signal).then((r) => setFlowPaths(r.paths)).catch((err: Error) => reportFailure("flow paths", err));
     fetchValidation(SLUG, controller.signal).then(setValidation).catch((err: Error) => reportFailure("validation", err));
     fetchMethodology(SLUG, controller.signal).then(setMethodology).catch((err: Error) => reportFailure("methodology", err));
@@ -394,7 +394,11 @@ export default function CatchmentWorkspace() {
             if (!controller.signal.aborted) {
               hit = fullData.zones_geojson.features.find((f) => f.properties.zone_id === pendingZoneId)?.properties;
             }
-          } catch {}
+          } catch (fallbackErr) {
+            if (!controller.signal.aborted && !(fallbackErr instanceof Error && fallbackErr.name === "AbortError")) {
+              console.warn("Could not resolve pending zone outside viewport:", fallbackErr);
+            }
+          }
         }
         if (hit && !controller.signal.aborted) setSelectedZone(hit);
         if (!controller.signal.aborted) setPendingZoneId(null);
@@ -477,7 +481,11 @@ export default function CatchmentWorkspace() {
     if (basemap !== "dark") qs.set("style", basemap);
     const relativeUrl = `/map?${qs.toString()}`;
     const fullUrl = `${window.location.origin}${relativeUrl}`;
-    try { window.history.replaceState(null, "", relativeUrl); } catch {}
+    try {
+      window.history.replaceState(null, "", relativeUrl);
+    } catch {
+      // Ignore history restrictions in sandboxed/embedded frames.
+    }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(fullUrl).catch(() => {});
     }

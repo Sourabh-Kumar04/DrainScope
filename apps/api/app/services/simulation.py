@@ -1603,13 +1603,17 @@ class CatchmentEngine:
             int(req.projection_years),
             round(float(req.nbs_impervious_reduction_pct), 2),
             bool(req.park_detention_enabled),
+            round(float(req.drain_clog_pct), 1),
             bool(req.include_below_cutoff_zones),
             tuple(sorted(req.target_zone_ids or [])),
-            workspace_id,
         )
         cached_sim = self._sim_zones_cache.get(cache_key)
         if cached_sim is not None:
-            return cached_sim
+            if cached_sim.summary.workspace_id == workspace_id:
+                return cached_sim
+            return cached_sim.model_copy(
+                update={"summary": cached_sim.summary.model_copy(update={"workspace_id": workspace_id})}
+            )
 
         feats = self._load_zones(slug)
         feats = self._filter_zones_to_boundary(slug, feats)
@@ -1681,6 +1685,9 @@ class CatchmentEngine:
             runoff_n = min(1.0, max(0.0, sim_imp / 100.0))
 
             drain_def_eff = min(1.0, drain_def_n * float(proj["drain_decay"]))
+            clog_frac = max(0.0, min(1.0, float(req.drain_clog_pct) / 100.0))
+            if clog_frac > 0.0:
+                drain_def_eff = min(1.0, drain_def_eff + (1.0 - drain_def_eff) * clog_frac)
             park_area_sqm = float(p.get("park_area_sqm", 0.0))
             nearest_park_m = round(float(p.get("nearest_park_m", 999.0)), 1)
             if (
@@ -1849,6 +1856,7 @@ class CatchmentEngine:
             projection_years=req.projection_years,
             nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
             park_detention_enabled=req.park_detention_enabled,
+            drain_clog_pct=round(float(req.drain_clog_pct), 1),
             data_attribution=self._get_data_attribution(slug),
         )
         resp = OrganicZonesResponse(
@@ -2077,6 +2085,9 @@ class CatchmentEngine:
         drain_def_eff = np.minimum(
             1.0, base["drain_def_n"].to_numpy(copy=True) * float(proj["drain_decay"])
         )
+        clog_frac = max(0.0, min(1.0, float(req.drain_clog_pct) / 100.0))
+        if clog_frac > 0.0:
+            drain_def_eff = np.minimum(1.0, drain_def_eff + (1.0 - drain_def_eff) * clog_frac)
         if req.park_detention_enabled:
             eligible_park = (
                 mask.to_numpy()
@@ -2152,6 +2163,7 @@ class CatchmentEngine:
             projection_years=req.projection_years,
             nbs_impervious_reduction_pct=req.nbs_impervious_reduction_pct,
             park_detention_enabled=req.park_detention_enabled,
+            drain_clog_pct=round(float(req.drain_clog_pct), 1),
             data_attribution=self._get_data_attribution(slug),
         )
         return CatchmentResponse(summary=summary, hexes=hexes)
@@ -2878,6 +2890,32 @@ class CatchmentEngine:
                 "nearby OSM highway/drain classes and municipal naming only."
             ),
         )
+
+    def is_point_in_sar_mask(self, slug: str, lng: float, lat: float) -> tuple[bool, bool]:
+        """Return (sar_mask_available, overlap_detected) using polygon containment or 400m point fallback."""
+        try:
+            sar_features = self.get_sar_flood_mask_geojson(slug).features
+        except (FileNotFoundError, ValueError):
+            return False, False
+        if not sar_features:
+            return False, False
+        for feat in sar_features:
+            geom = (feat or {}).get("geometry") or {}
+            gtype = geom.get("type")
+            if gtype in {"Polygon", "MultiPolygon"}:
+                if _point_in_geom(lng, lat, geom):
+                    return True, True
+            elif gtype == "Point":
+                coords = geom.get("coordinates")
+                if (
+                    isinstance(coords, (list, tuple))
+                    and len(coords) >= 2
+                    and isinstance(coords[0], (int, float))
+                    and isinstance(coords[1], (int, float))
+                    and _haversine_m([lng, lat], [float(coords[0]), float(coords[1])]) <= 400.0
+                ):
+                    return True, True
+        return True, False
 
     def get_sar_flood_mask_geojson(self, slug: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)

@@ -79,6 +79,7 @@ class CatchmentSummary(BaseModel):
     projection_years: ProjectionYear = 0
     nbs_impervious_reduction_pct: float
     park_detention_enabled: bool
+    drain_clog_pct: float = 0.0
     data_attribution: str = "Source products could not be verified; consult the catchment provenance documentation."
 
 
@@ -106,6 +107,12 @@ class SimulationRequest(BaseModel):
     park_detention_enabled: bool = Field(
         default=False,
         description="Apply detention credit for zones within 350m of a mapped >=0.25 ha park.",
+    )
+    drain_clog_pct: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=100.0,
+        description="Optional catchment-wide storm drain blockage percentage (0-100%).",
     )
     include_below_cutoff_zones: bool = Field(
         default=False,

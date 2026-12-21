@@ -1,13 +1,11 @@
 import type {
   AblationReportResponse,
-  BasinRegistryEntry,
   CalibrateWeightsRequest,
   CalibrateWeightsResponse,
   CatchmentAlertsResponse,
   CatchmentForecastResponse,
   CatchmentHexResponse,
   CatchmentMeta,
-  DataSourceCitation,
   FieldIncidentCreatePayload,
   FieldIncidentRecord,
   FlowPathsResponse,
@@ -263,14 +261,13 @@ export async function screenPortfolioSites(
 }
 
 const OVERLAY_PATH_MAP: Record<
-  "drains" | "parks" | "underpasses" | "incidents" | "micro-drains" | "micro" | "sar-flood-mask" | "sar",
+  "drains" | "parks" | "underpasses" | "incidents" | "micro" | "sar-flood-mask" | "sar",
   string
 > = {
   drains: "/drains",
   parks: "/parks",
   underpasses: "/underpasses",
   incidents: "/incidents",
-  "micro-drains": "/micro",
   micro: "/micro",
   "sar-flood-mask": "/sar",
   sar: "/sar",
@@ -344,17 +341,6 @@ export async function fetchMethodology(slug: string, signal?: AbortSignal): Prom
   });
 }
 
-export async function fetchDataSources(slug: string, signal?: AbortSignal): Promise<DataSourceCitation[]> {
-  if (signal) {
-    const res = await fetch(catchmentPath(slug, "/sources"), { signal });
-    return handleJson<DataSourceCitation[]>(res);
-  }
-  return cachedGet(`data-sources:${slug}`, async () => {
-    const res = await fetch(catchmentPath(slug, "/sources"));
-    return handleJson<DataSourceCitation[]>(res);
-  });
-}
-
 export async function fetchFlowPaths(slug: string, signal?: AbortSignal): Promise<FlowPathsResponse> {
   const res = await fetch(catchmentPath(slug, "/flows"), { signal });
   return handleJson<FlowPathsResponse>(res);
@@ -363,17 +349,6 @@ export async function fetchFlowPaths(slug: string, signal?: AbortSignal): Promis
 export async function fetchForecast(slug: string, signal?: AbortSignal): Promise<CatchmentForecastResponse> {
   const res = await fetch(catchmentPath(slug, "/forecast"), { signal });
   return handleJson<CatchmentForecastResponse>(res);
-}
-
-export async function fetchBasins(signal?: AbortSignal): Promise<BasinRegistryEntry[]> {
-  if (signal) {
-    const res = await fetch(`${API_BASE}/v1/basins`, { signal });
-    return handleJson<BasinRegistryEntry[]>(res);
-  }
-  return cachedGet("basins", async () => {
-    const res = await fetch(`${API_BASE}/v1/basins`);
-    return handleJson<BasinRegistryEntry[]>(res);
-  });
 }
 
 export async function fetchTerrainPatch(
@@ -675,10 +650,3 @@ export async function calibrateWeights(
   });
   return handleJson<CalibrateWeightsResponse>(res);
 }
-
-
-/**
- * Alias for fetchLocationInspection — matches the fetchInspectLocation name
- * used by some components and the task spec.
- */
-export const fetchInspectLocation = fetchLocationInspection;
