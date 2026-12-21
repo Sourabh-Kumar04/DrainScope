@@ -730,3 +730,19 @@ class CatchmentAlertsResponse(BaseModel):
     source: Literal["open_meteo_live", "fallback_monsoon_reference"]
     retrieved_at_utc: str
     monitored_underpasses: list[RainfallAlertItem] = Field(default_factory=list)
+
+
+class ZoneHistoryIncident(BaseModel):
+    name: str
+    distance_m: int
+    source: str
+    lat: float
+    lng: float
+
+
+class ZoneHistoryResponse(BaseModel):
+    catchment_slug: str
+    zone_id: str
+    nearby_incidents: list[ZoneHistoryIncident] = Field(default_factory=list)
+    sar_mask_available: bool = False
+    sar_overlap_detected: bool = False

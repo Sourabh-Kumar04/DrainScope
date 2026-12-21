@@ -785,3 +785,15 @@ def test_short_canonical_routes_and_legacy_deprecations(test_client):
         ("/v1/catchments/{slug}/zones/{zone_id}/simulate-2d", "post"),
     ):
         assert paths[legacy_path][method].get("deprecated") is True
+
+
+def test_zone_history_route(test_client):
+    client, _ = test_client
+    zones = client.post("/v1/catchments/barapullah/zones", json={"rainfall_mm_hr": 60.0}).json()
+    zid = zones["zones_geojson"]["features"][0]["properties"]["zone_id"]
+    r = client.get(f"/v1/catchments/barapullah/zones/{zid}/history")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["zone_id"] == zid
+    assert isinstance(body["nearby_incidents"], list)
+    assert client.get("/v1/catchments/barapullah/zones/MISSING-ZONE/history").status_code == 404

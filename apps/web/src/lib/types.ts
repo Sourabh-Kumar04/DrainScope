@@ -737,3 +737,19 @@ export interface CalibrateWeightsResponse {
   calibrated_lift_10_pct: number;
   hit_rate_top_20_pct: number;
 }
+
+export interface ZoneHistoryIncident {
+  name: string;
+  distance_m: number;
+  source: string;
+  lat: number;
+  lng: number;
+}
+
+export interface ZoneHistoryResponse {
+  catchment_slug: string;
+  zone_id: string;
+  nearby_incidents: ZoneHistoryIncident[];
+  sar_mask_available: boolean;
+  sar_overlap_detected: boolean;
+}

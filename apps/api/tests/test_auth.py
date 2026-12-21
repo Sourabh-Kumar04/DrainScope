@@ -177,6 +177,7 @@ def test_costly_catchment_routes_require_workspace_identity():
         "/{slug}/scenarios/compare",
         "/{slug}/export",
         "/{slug}/search",
+        "/{slug}/zones/{zone_id}/history",
     }
     catchment_routes = {
         route.path.removeprefix("/v1/catchments"): route

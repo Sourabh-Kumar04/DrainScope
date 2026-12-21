@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import logging
+import math
 import re
 from typing import Literal
 
@@ -26,6 +27,8 @@ from app.schemas import (
     SearchResponse,
     SearchResultItem,
     SimulationRequest,
+    ZoneHistoryIncident,
+    ZoneHistoryResponse,
 )
 from app.services.forecast_cache import get_shared_forecast
 from app.services.simulation import CatchmentEngine
@@ -431,4 +434,101 @@ async def get_catchment_alerts(
         source=forecast.source,
         retrieved_at_utc=forecast.retrieved_at_utc,
         monitored_underpasses=monitored,
+    )
+
+
+def _haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6_371_000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+@router.get(
+    "/{slug}/zones/{zone_id}/history",
+    response_model=ZoneHistoryResponse,
+    tags=["Incidents"],
+    summary="Get historical flood incidents and SAR overlap near a zone",
+    operation_id="get_zone_history",
+    dependencies=[Depends(enforce_workspace_rate_limit)],
+)
+async def get_zone_history(
+    slug: str,
+    zone_id: str,
+    radius_m: int = Query(default=1500, ge=250, le=5000),
+    engine: CatchmentEngine = Depends(get_engine),
+    workspace_id: str = Depends(get_workspace_id),
+):
+    try:
+        req = SimulationRequest()
+        res = await get_or_compute_simulation(
+            engine=engine,
+            slug=slug,
+            workspace_id=workspace_id,
+            request_payload=req.model_dump(mode="json"),
+            response_model=OrganicZonesResponse,
+            compute=lambda: engine.simulate_zones(slug, req, workspace_id=workspace_id),
+        )
+        incidents = engine.get_incidents_geojson(slug, workspace_id=workspace_id).features
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        logger.warning("Zone history data unavailable for slug=%s: %s", slug, exc)
+        raise HTTPException(status_code=503, detail=_DATA_UNAVAILABLE_DETAIL) from None
+
+    target_pt: tuple[float, float] | None = None
+    for feat in res.zones_geojson.features:
+        props = _props_dict(feat)
+        if str(props.get("zone_id") or "") == zone_id:
+            lat = props.get("centroid_lat")
+            lng = props.get("centroid_lng")
+            if isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
+                target_pt = (float(lat), float(lng))
+            else:
+                target_pt = _geometry_point(feat.get("geometry") if isinstance(feat, dict) else None)
+            break
+
+    if target_pt is None:
+        raise HTTPException(status_code=404, detail="Requested zone was not found.")
+
+    nearby: list[ZoneHistoryIncident] = []
+    for feat in incidents:
+        pt = _geometry_point(feat.get("geometry") if isinstance(feat, dict) else None)
+        if not pt:
+            continue
+        dist = _haversine_m(target_pt[0], target_pt[1], pt[0], pt[1])
+        if dist <= radius_m:
+            props = _props_dict(feat)
+            nearby.append(
+                ZoneHistoryIncident(
+                    name=str(props.get("name") or props.get("location") or "Recorded Incident"),
+                    distance_m=round(dist),
+                    source=str(props.get("source") or props.get("source_type") or "verified_record"),
+                    lat=round(pt[0], 6),
+                    lng=round(pt[1], 6),
+                )
+            )
+    nearby.sort(key=lambda item: item.distance_m)
+
+    sar_available = False
+    sar_overlap = False
+    try:
+        sar_features = engine.get_sar_flood_mask_geojson(slug).features
+        sar_available = len(sar_features) > 0
+        for feat in sar_features:
+            pt = _geometry_point(feat.get("geometry") if isinstance(feat, dict) else None)
+            if pt and _haversine_m(target_pt[0], target_pt[1], pt[0], pt[1]) <= 400:
+                sar_overlap = True
+                break
+    except (FileNotFoundError, ValueError):
+        sar_available = False
+
+    return ZoneHistoryResponse(
+        catchment_slug=slug,
+        zone_id=zone_id,
+        nearby_incidents=nearby[:12],
+        sar_mask_available=sar_available,
+        sar_overlap_detected=sar_overlap,
     )

@@ -173,6 +173,37 @@ function HotspotsRegisterPage() {
     }
   };
 
+  const handleExportChecklist = () => {
+    const top = rows.slice(0, 25);
+    const lines = [
+      `# DrainScope Pre-Monsoon Field Checklist (${activeCatchment?.display_name ?? slug})`,
+      `Scenario: ${rain} mm/hr · Horizon: ${yr === 0 ? "Now" : `+${yr}Y`} · Generated from ${rows.length.toLocaleString()} filtered zones`,
+      "",
+      "| # | Zone | Tier | Est. Depth | Onset | Nearest Drain | Underpass Dip | Park Relief | Coords |",
+      "| :- | :--- | :--- | :---: | :---: | :--- | :---: | :---: | :--- |",
+      ...top.map(
+        (z, i) =>
+          `| ${i + 1} | ${z.zone_id} | ${z.risk_tier} | ~${z.est_ponding_cm} cm | ≥${z.rain_to_flood_mm} mm/hr | ${z.nearest_drain_name} (${z.nearest_drain_m}m) | ${z.underpass_trap ? "Yes" : "No"} | ~${z.park_offset_pct}% | ${z.centroid_lat.toFixed(4)}, ${z.centroid_lng.toFixed(4)} |`,
+      ),
+      "",
+      "## Action Tasks",
+      ...top.map(
+        (z) =>
+          `- [ ] **${z.zone_id}** (${z.risk_tier}, ~${z.est_ponding_cm} cm) — Inspect grates & outfall at ${z.nearest_drain_name}${z.underpass_trap ? "; pre-stage mobile sump pump" : ""}.`,
+      ),
+    ];
+    try {
+      downloadFile(
+        `${slug}_checklist_${rain}mm_${yr}yr.md`,
+        lines.join("\n"),
+        "text/markdown;charset=utf-8",
+      );
+      setExportMessage("Field work-order checklist downloaded.");
+    } catch (err) {
+      setExportMessage(`Export failed: ${err instanceof Error ? err.message : "Browser could not create the download."}`);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
       <PageHeader
@@ -181,6 +212,16 @@ function HotspotsRegisterPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <button
+              type="button"
+              onClick={handleExportChecklist}
+              disabled={rows.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/25 hover:text-white disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Checklist .md
+            </button>
+            <button
+              type="button"
               onClick={handleExportCsv}
               disabled={rows.length === 0}
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white disabled:opacity-40"

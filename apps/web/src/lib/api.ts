@@ -30,6 +30,7 @@ import type {
   ValidationReport,
   ZoneBriefRequest,
   ZoneBriefResponse,
+  ZoneHistoryResponse,
 } from "./types";
 import { getApiAuthHeaders, getApiWorkspaceId } from "./api-auth";
 import { readSnapshot, writeSnapshot } from "./snapshot-cache";
@@ -645,6 +646,20 @@ export async function fetchAblationReport(
     headers: await getApiAuthHeaders(),
   });
   return handleJson<AblationReportResponse>(res);
+}
+
+export async function fetchZoneHistory(
+  slug: string,
+  zoneId: string,
+  radiusM = 1500,
+  signal?: AbortSignal,
+): Promise<ZoneHistoryResponse> {
+  const qs = new URLSearchParams({ radius_m: String(radiusM) });
+  const res = await fetch(
+    `${catchmentPath(slug, `/zones/${encodeURIComponent(zoneId)}/history`)}?${qs.toString()}`,
+    { signal, headers: await getApiAuthHeaders() },
+  );
+  return handleJson<ZoneHistoryResponse>(res);
 }
 
 export async function calibrateWeights(

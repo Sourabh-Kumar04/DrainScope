@@ -10,14 +10,16 @@ import {
   Check,
   ExternalLink,
   FileText,
+  History,
   Layers,
   MapPin,
+  Satellite,
   Share2,
   Trees,
 } from "lucide-react";
-import { simulateOrganicZones } from "@/lib/api";
+import { fetchZoneHistory, simulateOrganicZones } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
-import type { ProjectionYear, RiskTier, ZoneProperties } from "@/lib/types";
+import type { ProjectionYear, RiskTier, ZoneHistoryResponse, ZoneProperties } from "@/lib/types";
 import { FadeIn, SpotlightCard } from "@/components/ui/MotionPrimitives";
 import { PageHeader } from "@/components/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -53,6 +55,9 @@ function ZoneDossierInner() {
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [history, setHistory] = useState<ZoneHistoryResponse | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -95,6 +100,31 @@ function ZoneDossierInner() {
     }
     return zones[0];
   }, [zones, requestedId]);
+
+  useEffect(() => {
+    if (!slug || !activeZone) {
+      setHistory(null);
+      setHistoryError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setHistoryLoading(true);
+    setHistoryError(null);
+    fetchZoneHistory(slug, activeZone.zone_id, 1500, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setHistory(res);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && !(err instanceof Error && err.name === "AbortError")) {
+          setHistory(null);
+          setHistoryError(err instanceof Error ? err.message : "Could not load historical overlap.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHistoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [slug, activeZone]);
 
   const handleCopy = () => {
     if (!activeZone || typeof window === "undefined") return;
@@ -291,6 +321,72 @@ function ZoneDossierInner() {
               </dl>
             </SpotlightCard>
           </div>
+
+          <SpotlightCard className="p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-white">
+                <History className="h-4 w-4 text-amber-400" /> Historical Incidents &amp; SAR Overlap
+              </h2>
+              {history && !historyLoading && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                      history.sar_overlap_detected
+                        ? "border-rose-400/40 bg-rose-500/15 text-rose-300"
+                        : history.sar_mask_available
+                          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/[0.1] bg-white/[0.04] text-slate-400"
+                    }`}
+                  >
+                    <Satellite className="h-3 w-3" />
+                    {history.sar_overlap_detected
+                      ? "SAR Flood Overlap"
+                      : history.sar_mask_available
+                        ? "No SAR Overlap"
+                        : "SAR Mask Unavailable"}
+                  </span>
+                  <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-slate-300">
+                    {history.nearby_incidents.length} within 1.5 km
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {historyLoading && (
+              <div className="h-16 animate-pulse rounded-xl border border-white/[0.06] bg-slate-900/60" />
+            )}
+
+            {!historyLoading && historyError && (
+              <p className="text-xs text-rose-300">{historyError}</p>
+            )}
+
+            {!historyLoading && !historyError && history && history.nearby_incidents.length === 0 && (
+              <p className="text-xs text-slate-400">
+                No verified historical waterlogging incidents recorded within 1.5 km of this zone centroid.
+              </p>
+            )}
+
+            {!historyLoading && !historyError && history && history.nearby_incidents.length > 0 && (
+              <div className="divide-y divide-white/[0.06]">
+                {history.nearby_incidents.map((inc, idx) => (
+                  <div
+                    key={`${inc.name}-${inc.distance_m}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium text-white">{inc.name}</div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        {inc.source} · {inc.lat.toFixed(4)}°N, {inc.lng.toFixed(4)}°E
+                      </div>
+                    </div>
+                    <span className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-300">
+                      {Math.round(inc.distance_m)} m
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SpotlightCard>
 
           <SpotlightCard className="p-5">
             <h2 className="font-display mb-3 text-sm font-semibold text-white">Switch Top Priority Zone</h2>
