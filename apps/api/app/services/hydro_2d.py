@@ -11,8 +11,9 @@ Operates on a regular square terrain patch grid (default 20 m cells) using:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Sequence
+from typing import Literal
 
 import numpy as np
 
@@ -42,7 +43,7 @@ class Hydro2DConfig:
     snapshot_interval_sec: float | None = 900.0
 
     @classmethod
-    def from_catchment_config(cls, cfg: dict, **overrides) -> "Hydro2DConfig":
+    def from_catchment_config(cls, cfg: dict, **overrides) -> Hydro2DConfig:
         """Build Hydro2DConfig from a catchment's externalized {slug}_config.json."""
         sb = cfg.get("sandbox") or {}
         hy = cfg.get("hydrology") or {}

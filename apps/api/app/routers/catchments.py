@@ -49,8 +49,12 @@ from app.services.gemini_brief import BriefUnavailableError
 from app.services.pdf_brief import render_zone_brief_pdf
 from app.services.simulation import CatchmentEngine
 from app.services.simulation_cache import get_or_compute_simulation
-from app.services.viewport import filter_features_by_bbox, filter_hexes_by_bbox, parse_bbox
 from app.services.street_depth import compute_street_depth_flood_assets
+from app.services.viewport import (
+    filter_features_by_bbox,
+    filter_hexes_by_bbox,
+    parse_bbox,
+)
 
 router = APIRouter(prefix="/v1/catchments", tags=["Catchments"])
 logger = logging.getLogger(__name__)

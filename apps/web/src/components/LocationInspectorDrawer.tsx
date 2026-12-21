@@ -213,7 +213,7 @@ export default function LocationInspectorDrawer({
                     <button
                       type="button"
                       onClick={() => onOpen3DFluidSim(inspection.matched_zone_id!)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-sky-500/45 bg-sky-500/12 px-2.5 py-1 font-mono text-[10px] font-medium text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20 hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-400/55 bg-sky-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-100 transition hover:border-sky-300 hover:bg-sky-500/30 hover:text-white"
                     >
                       <Box className="h-3 w-3" /> 2D Physics 3D
                     </button>
@@ -222,7 +222,7 @@ export default function LocationInspectorDrawer({
                     <button
                       type="button"
                       onClick={() => onOpenStreet3D(inspection.matched_zone_id!)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-[10px] text-slate-200 transition hover:border-sky-500/50 hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white"
                     >
                       <Eye className="h-3 w-3" /> Street Flood 3D
                     </button>
@@ -231,7 +231,7 @@ export default function LocationInspectorDrawer({
                     <button
                       type="button"
                       onClick={() => onOpenBrief(inspection.matched_zone_id!)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] text-emerald-300 transition hover:border-emerald-400 hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/45 bg-indigo-500/18 px-2.5 py-1 font-mono text-[10px] font-semibold text-indigo-200 transition hover:border-indigo-300 hover:bg-indigo-500/28 hover:text-white"
                     >
                       <Sparkles className="h-3 w-3" /> Brief
                     </button>

@@ -565,7 +565,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       let elevM: number | null = null;
       try {
         const q = map.queryTerrainElevation(e.lngLat);
-        if (typeof q === "number" && Number.isFinite(q)) elevM = Math.round(q);
+        if (typeof q === "number" && Number.isFinite(q) && q > 5) elevM = Math.round(q);
       } catch {}
       setCursorElevM(elevM);
       const hit = queryPriority(e.point, 10);

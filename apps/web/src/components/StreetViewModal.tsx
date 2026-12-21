@@ -49,44 +49,48 @@ async function findNearestMapillaryImage(lat: number, lng: number, token: string
   try {
     const r = 0.0055;
     const bbox = `${(lng - r).toFixed(6)},${(lat - r).toFixed(6)},${(lng + r).toFixed(6)},${(lat + r).toFixed(6)}`;
-    const res = await fetchWithTimeout(
-      `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,is_pano,captured_at,geometry&bbox=${bbox}&limit=50`,
-      2200,
-    );
-    if (res.status === 401 || res.status === 403) {
-      throw new Error("Mapillary token rejected (401/403). Check NEXT_PUBLIC_MAPILLARY_TOKEN.");
-    }
-    if (res.ok) {
-      const items = ((await res.json()) as { data?: MapillaryCandidate[] }).data ?? [];
-      const scored = items
-        .map((item) => ({
-          item,
-          distM: item.geometry?.coordinates ? haversineMeters(lat, lng, item.geometry.coordinates[1], item.geometry.coordinates[0]) : 9999,
-        }))
-        .sort((a, b) => {
-          const panoDiff = Number(Boolean(b.item.is_pano)) - Number(Boolean(a.item.is_pano));
-          return panoDiff !== 0 && Math.abs(a.distM - b.distM) < 200 ? panoDiff : a.distM - b.distM;
-        });
-      if (scored[0]) {
-        return {
-          id: scored[0].item.id,
-          isPano: Boolean(scored[0].item.is_pano),
-          distM: Math.round(scored[0].distM),
-          capturedDate: scored[0].item.captured_at ? new Date(scored[0].item.captured_at).toISOString().slice(0, 10) : null,
-        };
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+
+    const [graphRes, fallbackRes] = await Promise.allSettled([
+      fetchWithTimeout(
+        `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,is_pano,captured_at,geometry&bbox=${bbox}&limit=50`,
+        1200,
+      ),
+      fetchWithTimeout(
+        `${apiBase}/v1/catchments/${encodeURIComponent(catchmentSlug)}/micro-drains`,
+        1200,
+      ),
+    ]);
+
+    if (graphRes.status === "fulfilled") {
+      const res = graphRes.value;
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("Mapillary token rejected (401/403). Check NEXT_PUBLIC_MAPILLARY_TOKEN.");
+      }
+      if (res.ok) {
+        const items = ((await res.json()) as { data?: MapillaryCandidate[] }).data ?? [];
+        const scored = items
+          .map((item) => ({
+            item,
+            distM: item.geometry?.coordinates ? haversineMeters(lat, lng, item.geometry.coordinates[1], item.geometry.coordinates[0]) : 9999,
+          }))
+          .sort((a, b) => {
+            const panoDiff = Number(Boolean(b.item.is_pano)) - Number(Boolean(a.item.is_pano));
+            return panoDiff !== 0 && Math.abs(a.distM - b.distM) < 200 ? panoDiff : a.distM - b.distM;
+          });
+        if (scored[0]) {
+          return {
+            id: scored[0].item.id,
+            isPano: Boolean(scored[0].item.is_pano),
+            distM: Math.round(scored[0].distM),
+            capturedDate: scored[0].item.captured_at ? new Date(scored[0].item.captured_at).toISOString().slice(0, 10) : null,
+          };
+        }
       }
     }
-  } catch (err) {
-    if (signal.aborted) throw err;
-    if (err instanceof Error && err.message.includes("401/403")) throw err;
-  }
 
-  // Fallback to nearest pre-verified catchment street corridor image
-  try {
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-    const res = await fetch(`${apiBase}/v1/catchments/${encodeURIComponent(catchmentSlug)}/micro-drains`, { signal });
-    if (res.ok) {
-      const fc = (await res.json()) as {
+    if (fallbackRes.status === "fulfilled" && fallbackRes.value.ok) {
+      const fc = (await fallbackRes.value.json()) as {
         features?: Array<{
           geometry?: { coordinates?: [number, number] };
           properties?: { image_id?: string; captured_date?: string };
@@ -102,8 +106,9 @@ async function findNearestMapillaryImage(lat: number, lng: number, token: string
         .sort((a, b) => a.distM - b.distM)[0];
       if (best) return { id: best.id, isPano: false, distM: best.distM, capturedDate: best.capturedDate };
     }
-  } catch {
-    // ignore fallback failure
+  } catch (err) {
+    if (signal.aborted) throw err;
+    if (err instanceof Error && err.message.includes("401/403")) throw err;
   }
   return null;
 }
@@ -331,7 +336,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
       const inner = new AbortController();
       const onAbort = () => inner.abort();
       ctrl.signal.addEventListener("abort", onAbort, { once: true });
-      const timer = setTimeout(() => inner.abort(), 4500);
+      const timer = setTimeout(() => inner.abort(), 2400);
       try {
         return await fetchStreetDepthFlood(activeImageId, token, inner.signal);
       } catch (err) {
@@ -460,7 +465,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           )}
 
           <div className="flex items-center gap-2">
-            <a href={googleStreetViewUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:bg-white/10">Google<ExternalLink className="h-3 w-3" /></a>
+            <a href={googleStreetViewUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1 text-[11px] font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white">Google<ExternalLink className="h-3 w-3" /></a>
             <button onClick={onClose} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
         </div>
@@ -546,7 +551,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 bg-[#0C121A] px-5 py-3">
           <div className="flex items-center gap-3">
-            <button onClick={() => setIsPlaying((v) => !v)} className="flex items-center gap-1.5 rounded-full bg-[#22C5E5] px-4 py-1.5 text-xs font-bold text-[#080B10] transition hover:brightness-105">
+            <button onClick={() => setIsPlaying((v) => !v)} className={`flex items-center gap-1.5 rounded-xl border px-4 py-1.5 text-xs font-bold transition ${isPlaying ? "border-amber-400/55 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30" : "border-sky-400/55 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950"}`}>
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               {isPlaying ? "Pause Flow" : "Play Flow"}
             </button>
@@ -567,7 +572,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           </div>
 
           {activeTab === "live_flood" && (
-            <button onClick={() => setNbsEnabled((v) => !v)} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition ${nbsEnabled ? "border-[#22C5E5]/60 bg-[#22C5E5]/15 text-[#67E8F9]" : "border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/10"}`}>
+            <button onClick={() => setNbsEnabled((v) => !v)} className={`flex items-center gap-2 rounded-xl border px-4 py-1.5 text-xs font-semibold transition ${nbsEnabled ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100" : "border-white/15 bg-white/[0.05] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200"}`}>
               <Trees className="h-3.5 w-3.5" />
               {nbsEnabled ? "Green & Park Relief Active (-48% depth)" : "Test Green & Park Relief"}
             </button>

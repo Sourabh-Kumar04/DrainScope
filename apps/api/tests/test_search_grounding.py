@@ -97,7 +97,6 @@ def test_gemini_429_fails_over_to_nvidia_with_serpapi(monkeypatch):
 
     def failing_gemini(api_key, model, system_instruction, prompt):
         calls["gemini"] += 1
-        return None
 
     def fake_serpapi(api_key, query):
         calls["serpapi"] += 1

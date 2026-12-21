@@ -10,7 +10,6 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from app.services.hydro_2d import Hydro2DConfig, run_hydro_2d
 from app.schemas import (
     AblationReport,
     BasinRegistryEntry,
@@ -28,6 +27,7 @@ from app.schemas import (
     FlowPathsResponse,
     GeoJSONFeatureCollection,
     HexFeature,
+    Hydro2DSnapshot,
     InspectedAuthority,
     InspectedIncidentRecord,
     InspectedProjection,
@@ -39,16 +39,16 @@ from app.schemas import (
     RiskTier,
     ScreenedSiteResult,
     ScreenRequest,
-    SimulationRequest,
-    StormReturnPeriod,
-    Hydro2DSnapshot,
     Simulate2DRequest,
     Simulate2DResponse,
+    SimulationRequest,
+    StormReturnPeriod,
     TerrainPatchResponse,
     ValidationReport,
     ZoneBriefRequest,
     ZoneBriefResponse,
 )
+from app.services.hydro_2d import Hydro2DConfig, run_hydro_2d
 from app.services.spatial import (
     geometry_bounds,
     load_polygon_geometries,
@@ -1016,14 +1016,14 @@ class CatchmentEngine:
                     zone_count = len(self._filter_zones_to_boundary(slug, self._load_zones(slug)))
                 else:
                     zone_count = len(json.loads(zones_path.read_text(encoding="utf-8")).get("features", []))
-            except Exception:
+            except (OSError, json.JSONDecodeError, ValueError, KeyError):
                 zone_count = 0
         parks_path = self.data_dir / f"{slug}_parks.geojson"
         park_count = 0
         if parks_path.is_file():
             try:
                 park_count = len(self._read_geojson_file(slug, "parks").features)
-            except Exception:
+            except (OSError, json.JSONDecodeError, ValueError, KeyError):
                 park_count = 0
         presets = cfg.get("rainfall_presets_mm_hr")
         if not (isinstance(presets, list) and presets):
@@ -3071,7 +3071,6 @@ class CatchmentEngine:
             )
             if raw_zone is not None:
                 zp = raw_zone.get("properties") or {}
-                cfg = self._load_config(slug)
                 w = self._wsi_weights(slug)
                 thresholds = self._tier_thresholds(slug)
                 hcfg = self._hydro_cfg(slug)
@@ -3418,8 +3417,8 @@ class CatchmentEngine:
                 source_name=str(source.get("title") or "Web source"),
                 url=str(source.get("url")),
                 note=(
-                    (str(source.get("snippet") or "")[:240]
-                     or "Retrieved for this hotspot brief.")
+                    str(source.get("snippet") or "")[:240]
+                     or "Retrieved for this hotspot brief."
                 ),
             )
             for source in web_sources

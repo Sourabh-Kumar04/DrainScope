@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 
 def parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:

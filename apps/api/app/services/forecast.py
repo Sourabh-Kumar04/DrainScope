@@ -5,8 +5,8 @@ import json
 import logging
 import threading
 import time
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 from app.config import get_settings
 from app.schemas import CatchmentForecastResponse, ForecastHourPoint
