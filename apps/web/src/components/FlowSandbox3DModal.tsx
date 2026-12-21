@@ -751,7 +751,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
         initial={{ opacity: 0, scale: 0.97, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-800/90 bg-[#06090F] shadow-2xl"
+        className="relative flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/[0.1] bg-[#06090F]/96 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_80px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -920,7 +920,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   onValueChange={setDrainClogPct}
                   ariaLabel="Drain blockage percent"
                 />
-                <p className="mt-1 text-[10px] text-slate-500">Cyan: drains · Green: swales · Rose: dips</p>
+                <p className="mt-1 text-[10px] text-slate-400">Cyan: drains · Green: swales · Rose: dips</p>
               </div>
             </div>
 

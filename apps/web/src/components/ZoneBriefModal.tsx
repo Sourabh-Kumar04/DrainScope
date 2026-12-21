@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Download, FileText, Loader2, Printer, X } from "lucide-react";
 import { motion } from "motion/react";
 import type { BriefSynthesisProvider, ProjectionYear, ZoneBriefResponse, ZoneProperties } from "@/lib/types";
-import { fetchZoneBrief } from "@/lib/api";
-import { getApiAuthHeaders } from "@/lib/api-auth";
+import { downloadZoneBriefPdf, fetchZoneBrief, resolveApiUrl } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
@@ -34,10 +33,9 @@ interface ZoneBriefModalProps {
   onClose: () => void;
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 const citationHref = (url?: string | null): string | undefined => {
   if (!url) return undefined;
-  if (url.startsWith("/v1/")) return `${API_BASE}${url}`;
+  if (url.startsWith("/v1/")) return resolveApiUrl(url);
   if (!/^https?:\/\//i.test(url)) return undefined;
   try {
     const parsed = new URL(url);
@@ -68,21 +66,7 @@ export default function ZoneBriefModal({
     if (!brief) return;
     setDownloadingPdf(true);
     try {
-      const res = await fetch(
-        `${API_BASE}/v1/catchments/${encodeURIComponent(activeSlug)}/zones/${encodeURIComponent(zone.zone_id)}/brief/pdf`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
-          body: JSON.stringify({
-            ...brief,
-            gemini_web_research_text: null,
-            gemini_search_suggestions_html: null,
-            web_research_sources: [],
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`PDF export failed (HTTP ${res.status})`);
-      const blob = await res.blob();
+      const blob = await downloadZoneBriefPdf(activeSlug, zone.zone_id, brief);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -140,9 +124,9 @@ export default function ZoneBriefModal({
         initial={{ opacity: 0, scale: 0.97, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="ds-print-sheet relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-800/90 bg-[#0B111A] p-6 text-[#E6EDF5] shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none"
+        className="ds-print-sheet relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#080E18]/96 p-6 text-[#E6EDF5] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_28px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black print:shadow-none"
       >
-        <div className="mb-5 flex items-center justify-between border-b border-[#263445] pb-4 print:hidden">
+        <div className="mb-5 flex items-center justify-between border-b border-white/[0.08] pb-4 print:hidden">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-[#22C5E5]" />
             <span className="text-xs font-semibold uppercase tracking-wider text-[#22C5E5]">
@@ -163,7 +147,7 @@ export default function ZoneBriefModal({
               type="button"
               onClick={() => window.print()}
               disabled={!brief}
-              className="flex items-center gap-1.5 rounded-md border border-[#263445] bg-[#151D29] px-2.5 py-1.5 text-xs font-medium text-[#E5E7EB] transition hover:border-[#22C5E5] disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-[#E5E7EB] transition hover:border-sky-400/50 hover:text-white disabled:opacity-50"
             >
               <Printer className="h-3.5 w-3.5" />
               Print
@@ -171,7 +155,8 @@ export default function ZoneBriefModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-[#263445] p-1.5 text-[#94A3B8] hover:text-white"
+              aria-label="Close brief modal"
+              className="rounded-lg border border-white/[0.1] bg-white/[0.04] p-1.5 text-slate-400 transition hover:border-sky-400/50 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -208,12 +193,12 @@ export default function ZoneBriefModal({
               ]}
             />
             {!brief.gemini_web_research_text && (
-              <span className="text-[10px] text-slate-500">Web research unavailable</span>
+              <span className="text-[10px] text-slate-400">Web research unavailable</span>
             )}
           </div>
 
           {view === "web" && brief.gemini_web_research_text ? (
-            <section aria-label="Gemini Google Search results" className="space-y-3 rounded border border-[#263445] bg-[#151D29] p-4">
+            <section aria-label="Gemini Google Search results" className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
               <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-[#E6EDF5]">
                 {brief.gemini_web_research_text}
               </pre>
@@ -223,7 +208,7 @@ export default function ZoneBriefModal({
                 srcDoc={brief.gemini_search_suggestions_html}
                 className="min-h-12 w-full border-0"
               />}
-              {brief.web_research_sources.length > 0 && <ul className="space-y-1 border-t border-[#263445] pt-2 text-xs">
+              {brief.web_research_sources.length > 0 && <ul className="space-y-1 border-t border-white/[0.08] pt-2 text-xs">
                 {brief.web_research_sources.map((source, i) => <li key={`${source.source_name}-${i}`}>
                   {citationHref(source.url) ? <a href={citationHref(source.url)} target="_blank" rel="noreferrer" className="text-[#7DD3FC] hover:underline">{source.source_name}</a> : source.source_name}
                 </li>)}
@@ -231,7 +216,7 @@ export default function ZoneBriefModal({
             </section>
           ) : (
           <div className="space-y-4">
-            <div className="flex items-start justify-between border-b border-[#263445] pb-3 print:border-slate-300">
+            <div className="flex items-start justify-between border-b border-white/[0.08] pb-3 print:border-slate-300">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-widest text-[#94A3B8] print:text-slate-600">
                   DrainScope · {brief.catchment_slug} screening area
@@ -247,7 +232,7 @@ export default function ZoneBriefModal({
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1">
-                <span className="rounded border border-[#263445] bg-[#151D29] px-2.5 py-1 font-mono text-[10px] text-[#94A3B8] print:border-slate-400 print:bg-slate-100 print:text-slate-800">
+                <span className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-[#94A3B8] print:border-slate-400 print:bg-slate-100 print:text-slate-800">
                   {brief.synthesis_mode.toUpperCase()}
                 </span>
                 {(() => {
@@ -271,25 +256,25 @@ export default function ZoneBriefModal({
             </p>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 font-mono tabular-nums">
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Est. Ponding</p>
                 <p className="mt-1 text-base font-bold text-white print:text-black">~{brief.est_ponding_cm} cm</p>
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">1-Hr Runoff</p>
                 <p className="mt-1 text-base font-bold text-white print:text-black">{brief.runoff_volume_kl.toLocaleString()} KL</p>
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Est. High-Risk Threshold</p>
                 <p className="mt-1 text-base font-bold text-[#22C5E5] print:text-sky-700">&ge;{brief.rain_to_flood_mm} mm/hr</p>
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Impervious Cover</p>
                 <p className="mt-1 text-base font-bold text-white print:text-black">{brief.impervious_pct}%</p>
               </div>
             </div>
 
-            <section className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+            <section className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Modeled High / Critical Screening Area</h3>
                 <span className="font-mono text-xs text-white print:text-black">{brief.high_risk_area_ha === null ? "Unavailable" : `${brief.high_risk_area_ha.toFixed(2)} ha`}</span>
@@ -298,7 +283,7 @@ export default function ZoneBriefModal({
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Waterlogging History</h3>
                 <p className="text-xs text-[#CBD5E1] print:text-slate-800">{brief.historical_summary}</p>
                 {brief.nearby_incidents.length > 0 && <ul className="mt-2 space-y-1 text-[11px] text-[#CBD5E1] print:text-slate-800">
@@ -307,18 +292,18 @@ export default function ZoneBriefModal({
                   </li>)}
                 </ul>}
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Possible Contributing Factors</h3>
                 <ul className="list-disc space-y-1 pl-4 text-xs text-[#CBD5E1] print:text-slate-800">
                   {brief.cause_assessment.map((cause, i) => <li key={i}>{cause}</li>)}
                 </ul>
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Temporary Repairs & Responsibility</h3>
                 <p className="text-xs text-[#CBD5E1] print:text-slate-800"><strong>Repairs:</strong> {brief.documented_temporary_fixes}</p>
                 <p className="mt-1 text-xs text-[#CBD5E1] print:text-slate-800"><strong>Responsible authority:</strong> {brief.responsible_authority}</p>
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#E5E7EB] print:text-black">Prevention Options</h3>
                 <ul className="list-disc space-y-1 pl-4 text-xs text-[#CBD5E1] print:text-slate-800">
                   {brief.prevention_actions.map((action, i) => <li key={i}>{action}</li>)}
@@ -327,14 +312,14 @@ export default function ZoneBriefModal({
             </section>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] print:text-slate-600">
                   Nearest Mapped Trunk Outfall
                 </p>
                 <p className="mt-1 font-semibold text-white print:text-black">{brief.nearest_drain_name}</p>
                 <p className="font-mono text-[11px] text-[#22C5E5] print:text-sky-700">{brief.nearest_drain_m} m distance</p>
               </div>
-              <div className="rounded border border-[#263445] bg-[#151D29] p-3 print:border-slate-300 print:bg-slate-50">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] print:text-slate-600">
                   Nearby NbS Detention Candidate
                 </p>
@@ -363,7 +348,7 @@ export default function ZoneBriefModal({
               <span className="font-semibold uppercase tracking-wider text-[#CBD5E1] print:text-black">Sources:</span>
               {brief.citations.map((citation, idx) => (
                 <span key={`${citation.source_name}-${citation.supports}`}>
-                  {idx > 0 && <span className="mr-2 text-slate-600">·</span>}
+                  {idx > 0 && <span className="mr-2 text-slate-400">·</span>}
                   {citationHref(citation.url) ? (
                     <a href={citationHref(citation.url)} target="_blank" rel="noreferrer" className="text-[#7DD3FC] hover:underline print:text-sky-800">{citation.source_name}</a>
                   ) : (

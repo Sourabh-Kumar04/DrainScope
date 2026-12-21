@@ -159,28 +159,50 @@ def test_production_compute_fails_closed_without_oidc(monkeypatch):
 
 
 def test_costly_catchment_routes_require_workspace_identity():
-    protected_paths = {
+    from app.routers.insights import router as insights_router
+    from app.routers.street import router as street_router
+
+    protected_catchment_paths = {
         "/{slug}/ablation",
         "/{slug}/calibrate",
         "/street/depth-flood",
         "/{slug}/incidents",
         "/{slug}/incidents/report",
+        "/{slug}/incidents/reports",
         "/{slug}/zones/{zone_id}/terrain-patch",
         "/{slug}/zones/{zone_id}/brief",
         "/{slug}/zones/{zone_id}/brief/pdf",
     }
-    routes = {
+    protected_insights_paths = {
+        "/{slug}/scenarios/compare",
+        "/{slug}/export",
+        "/{slug}/search",
+    }
+    catchment_routes = {
         route.path.removeprefix("/v1/catchments"): route
         for route in catchments_router.routes
     }
+    insights_routes = {
+        route.path.removeprefix("/v1/catchments"): route
+        for route in insights_router.routes
+    }
+    street_routes = {
+        route.path.removeprefix("/v1/street"): route
+        for route in street_router.routes
+    }
 
-    for path in protected_paths:
-        route = routes[path]
+    checks = [
+        *((path, catchment_routes[path]) for path in protected_catchment_paths),
+        *((path, insights_routes[path]) for path in protected_insights_paths),
+        ("/depth-flood", street_routes["/depth-flood"]),
+    ]
+    for path, route in checks:
         assert any(
             dependency.call
             in {
                 dependencies.get_workspace_id,
                 dependencies.get_workspace_principal,
+                dependencies.get_incident_reviewer,
             }
             for dependency in route.dependant.dependencies
         ), f"{path} must use verified workspace identity"

@@ -92,10 +92,10 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute right-0 top-12 z-30 flex w-[320px] flex-col rounded-bl-xl border-b border-l border-slate-800/90 bg-[#0B111A]/95 text-[#E5E7EB] shadow-2xl backdrop-blur-xl xl:w-[360px]"
+      className="absolute right-0 top-12 z-30 flex w-[320px] flex-col rounded-bl-2xl border-b border-l border-white/[0.1] bg-[#070C15]/94 text-[#E5E7EB] shadow-[inset_1px_0_0_rgba(255,255,255,0.06),-16px_16px_48px_rgba(0,0,0,0.75)] backdrop-blur-2xl xl:w-[360px]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#263445] px-4 py-3">
+      <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-white">{drain.id}</span>
@@ -106,7 +106,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
             Street-Mapped Inlet · Captured {drain.captured_date}
           </p>
           {age && (
-            <p className={`mt-1 text-[10px] ${age.isHistorical ? "text-amber-300" : "text-slate-500"}`}>
+            <p className={`mt-1 text-[10px] ${age.isHistorical ? "text-amber-300" : "text-slate-400"}`}>
               {age.label} old
             </p>
           )}
@@ -121,7 +121,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
       </div>
 
       {/* Street Photo + Exact SVG Detection Box */}
-      <div className="relative aspect-[16/10] w-full border-b border-[#263445] bg-[#0B1018]">
+      <div className="relative aspect-[16/10] w-full border-b border-white/[0.08] bg-[#050811]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imgSrc}
@@ -148,28 +148,28 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
       </div>
 
       {/* Tabular Telemetry Grid */}
-      <div className="grid grid-cols-3 divide-x divide-[#263445] border-b border-[#263445] bg-[#0B1018]">
+      <div className="grid grid-cols-3 divide-x divide-white/[0.08] border-b border-white/[0.08] bg-[#050811]/90">
         <div className="px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Status</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Status</p>
           <p className={`mt-0.5 flex items-center gap-1.5 text-[11px] font-medium ${meta.text}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
             {meta.label.split(" / ")[0]}
           </p>
         </div>
         <div className="px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Confidence</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Confidence</p>
           <p className="mt-0.5 font-mono text-xs tabular-nums text-white">
             {Math.round(drain.confidence * 100)}%
           </p>
         </div>
         <div className="px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Condition Score</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Condition Score</p>
           <p className="mt-0.5 font-mono text-xs tabular-nums text-white">
             {drain.condition_confidence == null ? "Not scored" : `${Math.round(drain.condition_confidence * 100)}%`}
           </p>
         </div>
         <div className="px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Est. Curb Dist</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Est. Curb Dist</p>
           <p className="mt-0.5 font-mono text-xs tabular-nums text-white">~{drain.est_dist_m} m</p>
         </div>
       </div>
@@ -185,7 +185,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           )}
         </div>
         <p className="text-[11px] leading-relaxed text-slate-400">{drain.condition_note}</p>
-        <div className="flex items-center justify-between border-t border-[#263445] pt-2.5 text-[11px] text-slate-500">
+        <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-slate-400">
           <span className="truncate pr-2">{drain.detector || "Offline CV Micro-Drain Inventory"}</span>
           <a
             href={mapillaryUrl}

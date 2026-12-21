@@ -249,7 +249,11 @@ export default function Portfolio3DChart({ sites }: { sites: ScreenedSiteResult[
   if (sites.length === 0) return null;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#06090F] shadow-2xl">
+    <div className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#06090F]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_50px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/30 to-transparent"
+      />
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-sky-400" />

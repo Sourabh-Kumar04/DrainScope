@@ -35,7 +35,7 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
         initial={{ opacity: 0, scale: 0.97, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-800/90 bg-[#0B111A] p-6 shadow-2xl"
+        className="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#080E18]/96 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_28px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-2.5">

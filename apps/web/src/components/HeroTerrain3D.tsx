@@ -266,7 +266,11 @@ export default function HeroTerrain3D({
   }, []);
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-3xl border border-white/[0.08] bg-[#050912]/90 shadow-2xl shadow-sky-950/30">
+    <div className="relative h-full w-full overflow-hidden rounded-3xl border border-white/[0.09] bg-[#050912]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_60px_rgba(2,6,23,0.75)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-10 top-0 z-10 h-px bg-gradient-to-r from-transparent via-sky-300/35 to-transparent"
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-sky-500/15 blur-[80px]"
@@ -285,8 +289,8 @@ export default function HeroTerrain3D({
       )}
 
       {/* Minimal Floating Top Corner Label */}
-      <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#050912]/80 px-3 py-1.5 font-mono text-[10px] text-slate-300 backdrop-blur-md">
-        <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+      <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#050912]/82 px-3 py-1.5 font-mono text-[10px] text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
         <span>LIVE 3D RELIEF · DRAG TO ORBIT</span>
       </div>
 

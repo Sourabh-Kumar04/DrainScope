@@ -10,6 +10,7 @@ import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useCatchment } from "@/lib/catchment-context";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AnimatedNumber, SpotlightCard } from "@/components/ui/MotionPrimitives";
+import { PageHeader } from "@/components/PageHeader";
 
 interface ParkRoiRow {
   parkName: string;
@@ -124,20 +125,21 @@ function AnalyticsRoiPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
+      <PageHeader
+        badge="Scenario Comparison"
+        badgeTone="emerald"
+        title="Park Relief & Scenario Impact"
+      />
       {error && (
-        <div role="alert" className="mb-4 rounded-lg border border-rose-500/30 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
+        <div role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-950/30 px-4 py-3 text-xs text-rose-200">
           Could not load scenario comparison: {error}
         </div>
       )}
-      <div className="border-b border-white/[0.07] pb-6">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">Scenario Comparison</p>
-        <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Park Relief &amp; Scenario Impact</h1>
-      </div>
 
       {/* Controls */}
       <div className="mt-5 flex flex-wrap items-center gap-4 border-b border-slate-800/80 pb-5">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[10px] uppercase text-slate-500">Rain</span>
+          <span className="font-mono text-[10px] uppercase text-slate-400">Rain</span>
           <SegmentedControl
             value={rain}
             onChange={setRain}
@@ -148,7 +150,7 @@ function AnalyticsRoiPage() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[10px] uppercase text-slate-500">Horizon</span>
+          <span className="font-mono text-[10px] uppercase text-slate-400">Horizon</span>
           <SegmentedControl
             value={stressYr}
             onChange={setStressYr}
@@ -159,7 +161,7 @@ function AnalyticsRoiPage() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[10px] uppercase text-slate-500">Relief</span>
+          <span className="font-mono text-[10px] uppercase text-slate-400">Relief</span>
           <SegmentedControl
             value={nbsPct}
             onChange={setNbsPct}
@@ -219,7 +221,7 @@ function AnalyticsRoiPage() {
             <SpotlightCard key={c.step} tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 backdrop-blur-xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="font-mono text-[10px] text-slate-500">{c.step} · </span>
+                  <span className="font-mono text-[10px] text-slate-400">{c.step} · </span>
                   <span className="text-xs font-semibold text-white">{c.title}</span>
                   <p className="mt-0.5 text-[11px] text-slate-400">{c.sub}</p>
                   {c.delta && <p className={`mt-1.5 font-mono text-[11px] font-semibold ${c.deltaTone}`}>{c.delta}</p>}
@@ -266,8 +268,12 @@ function AnalyticsRoiPage() {
       )}
 
       {/* Park Detention Table */}
-      <div className="mt-6 rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 shadow-2xl backdrop-blur-xl">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#223042] pb-4">
+      <div className="relative mt-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_20px_48px_-16px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/25 to-transparent"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
             <h2 className="text-sm font-semibold text-white">Adjacent Park Detention Candidates (&le;350m)</h2>
             <p className="mt-0.5 text-[11px] text-slate-400">
@@ -275,7 +281,7 @@ function AnalyticsRoiPage() {
             </p>
           </div>
 
-          <div className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs ${isCostValid ? "border-[#223042] bg-[#0B1017]" : "border-rose-500/60 bg-rose-950/30"}`}>
+          <div className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs ${isCostValid ? "border-white/[0.1] bg-[#060A12]" : "border-rose-500/60 bg-rose-950/30"}`}>
             <IndianRupee className="h-3.5 w-3.5 text-slate-400" />
             <span className="text-slate-400">Unit Cost:</span>
             <input
@@ -284,14 +290,14 @@ function AnalyticsRoiPage() {
               aria-invalid={!isCostValid}
               className="w-20 bg-transparent font-mono text-white outline-none"
             />
-            <span className="font-mono text-[11px] text-slate-500">/ KL</span>
+            <span className="font-mono text-[11px] text-slate-400">/ KL</span>
             <button type="button" onClick={() => setCostInput("3200")} className="ml-1 rounded-md border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-sky-200 transition hover:border-sky-400/50 hover:text-white">Reset</button>
           </div>
         </div>
 
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
+            <thead className="border-b border-white/[0.08] text-[10px] font-medium uppercase tracking-wider text-slate-400">
               <tr>
                 <th className="py-2.5 pr-4">Park (OSM)</th>
                 <th className="px-3 py-2.5"><button type="button" onClick={() => toggleSort("areaHa")} className="inline-flex items-center gap-1 hover:text-white">Area <ArrowUpDown className="h-3 w-3" /></button></th>
@@ -331,7 +337,7 @@ export default function AnalyticsRoiPageWithSuspense() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full items-center justify-center bg-[#0B1017] font-mono text-xs text-slate-400">
+        <div className="flex h-screen w-full items-center justify-center bg-[#04070D] font-mono text-xs text-slate-400">
           Loading Park Relief &amp; Impact…
         </div>
       }

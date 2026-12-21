@@ -470,7 +470,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     ) => {
       closePopup();
       const content = document.createElement("div");
-      content.style.cssText = "background:#111925;color:#E5E7EB;padding:8px 24px 8px 10px;border-radius:6px;font-size:11px;line-height:1.4;border:1px solid #263445;";
+      content.style.cssText = "background:rgba(7,11,18,0.94);backdrop-filter:blur(12px);color:#E5E7EB;padding:10px 26px 10px 12px;border-radius:12px;font-size:11px;line-height:1.45;border:1px solid rgba(255,255,255,0.12);box-shadow:0 16px 40px rgba(0,0,0,0.7);";
       const heading = document.createElement("div");
       heading.style.cssText = `font-weight:700;color:${accent};`;
       heading.textContent = title;
@@ -842,28 +842,28 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         <div className="pointer-events-none absolute bottom-[78px] left-3.5 z-20 hidden items-center gap-2 rounded-xl border border-sky-400/20 bg-[#06090F]/85 px-2.5 py-1 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
           <span className="text-sky-300">TERRAIN 3D</span>
-          <span className="text-slate-500">·</span>
+          <span className="text-slate-400">·</span>
           <span>{cursorElevM !== null ? `${cursorElevM} m ASL` : displayMode === "h3" ? "3D H3 COLUMNS" : "3D BUILDINGS + DEM"}</span>
         </div>
       )}
       {displayMode === "h3" && hexes.length === 0 && h3DataLoading && !h3DataError && (
-        <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-[#223042] bg-[#101722]/95 px-3 py-2 font-mono text-[10px] text-slate-200 shadow-lg">
+        <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/[0.1] bg-[#070B12]/95 px-3.5 py-2 font-mono text-[10px] text-slate-200 shadow-2xl backdrop-blur-xl">
           Loading H3 grid data…
         </div>
       )}
       {displayMode === "h3" && hexes.length === 0 && h3DataError && (
-        <div role="alert" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-rose-400/40 bg-[#251318]/95 px-3 py-2 text-center text-[10px] text-rose-100 shadow-lg">
+        <div role="alert" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-rose-400/40 bg-[#251318]/95 px-3.5 py-2.5 text-center text-[10px] text-rose-100 shadow-2xl backdrop-blur-xl">
           <p>H3 grid data failed to load: {h3DataError}</p>
           <p className="mt-1 text-rose-200/75">Switch to Zones, then retry H3 Grid.</p>
         </div>
       )}
       {displayMode === "h3" && hexes.length > 0 && !deckRuntime && !deckLoadError && (
-        <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-[#223042] bg-[#101722]/95 px-3 py-2 font-mono text-[10px] text-slate-200 shadow-lg">
+        <div role="status" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/[0.1] bg-[#070B12]/95 px-3.5 py-2 font-mono text-[10px] text-slate-200 shadow-2xl backdrop-blur-xl">
           Loading H3 grid renderer…
         </div>
       )}
       {displayMode === "h3" && deckLoadError && (
-        <div role="alert" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded border border-rose-400/40 bg-[#251318]/95 px-3 py-2 text-center text-[10px] text-rose-100 shadow-lg">
+        <div role="alert" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-rose-400/40 bg-[#251318]/95 px-3.5 py-2.5 text-center text-[10px] text-rose-100 shadow-2xl backdrop-blur-xl">
           <p>{deckLoadError}</p>
           <button type="button" onClick={() => setDeckLoadAttempt((attempt) => attempt + 1)} className="mt-1 underline underline-offset-2 hover:text-white">
             Retry H3 layer
@@ -871,12 +871,12 @@ export default function CatchmentMap(props: CatchmentMapProps) {
         </div>
       )}
       {hoverInfo && displayMode === "contours" && (
-        <div style={{ left: Math.min(hoverInfo.x + 14, 480), top: Math.max(16, hoverInfo.y + 14) }} className="pointer-events-auto absolute z-30 max-w-xs rounded-md border border-[#263445] bg-[#111925]/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+        <div style={{ left: Math.min(hoverInfo.x + 14, 480), top: Math.max(16, hoverInfo.y + 14) }} className="pointer-events-auto absolute z-30 max-w-xs rounded-xl border border-white/[0.12] bg-[#070B12]/94 px-3.5 py-2.5 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_40px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
           <div className="flex items-start justify-between gap-2">
             <p className="font-semibold text-white">
               {hoverInfo.zone.risk_tier} Flood Risk · <span className="font-mono text-[#22C5E5]">{hoverInfo.zone.zone_id}</span>
             </p>
-            <button type="button" aria-label="Close zone tooltip" onClick={() => setHoverInfo(null)} className="rounded px-1 text-[11px] leading-none text-[#94A3B8] hover:bg-[#151D29] hover:text-white">×</button>
+            <button type="button" aria-label="Close zone tooltip" onClick={() => setHoverInfo(null)} className="rounded-md px-1.5 py-0.5 text-[11px] leading-none text-slate-400 hover:bg-white/[0.08] hover:text-white">×</button>
           </div>
           <p className="mt-0.5 text-[11px] text-slate-300">{hoverInfo.zone.diagnosis_headline}</p>
           <p className="mt-1 font-mono text-[10px] tabular-nums text-slate-400">

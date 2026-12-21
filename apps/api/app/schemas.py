@@ -654,3 +654,79 @@ class LocationInspectionResponse(BaseModel):
     responsible_authority: InspectedAuthority | None = None
     recommended_solutions: list[InspectedSolution] = Field(default_factory=list)
     assessment_note: str
+
+
+class ScenarioCompareRequest(BaseModel):
+    baseline: SimulationRequest = Field(default_factory=SimulationRequest)
+    candidate: SimulationRequest = Field(default_factory=SimulationRequest)
+    top_k: int = Field(default=12, ge=1, le=50)
+
+
+class ScenarioZoneDiff(BaseModel):
+    zone_id: str
+    zone_name: str
+    baseline_wsi: float
+    candidate_wsi: float
+    delta_wsi: float
+    baseline_tier: RiskTier
+    candidate_tier: RiskTier
+    lat: float | None = None
+    lng: float | None = None
+
+
+class ScenarioCompareDelta(BaseModel):
+    critical_count_delta: int
+    high_count_delta: int
+    moderate_count_delta: int
+    low_count_delta: int
+    mean_wsi_delta: float
+    mean_ips_delta: float
+
+
+class ScenarioCompareResponse(BaseModel):
+    catchment_slug: str
+    baseline_summary: CatchmentSummary
+    candidate_summary: CatchmentSummary
+    delta: ScenarioCompareDelta
+    top_improved_zones: list[ScenarioZoneDiff] = Field(default_factory=list)
+    top_worsened_zones: list[ScenarioZoneDiff] = Field(default_factory=list)
+
+
+class SearchResultItem(BaseModel):
+    id: str
+    layer: Literal["underpass", "drain", "park", "incident"]
+    name: str
+    subtitle: str
+    lat: float
+    lng: float
+
+
+class SearchResponse(BaseModel):
+    catchment_slug: str
+    query: str
+    total: int
+    results: list[SearchResultItem] = Field(default_factory=list)
+
+
+class RainfallAlertItem(BaseModel):
+    id: str
+    name: str
+    severity: Literal["normal", "watch", "advisory", "warning"]
+    lat: float
+    lng: float
+    trigger_reason: str
+
+
+class CatchmentAlertsResponse(BaseModel):
+    catchment_slug: str
+    alert_level: Literal["normal", "watch", "advisory", "warning"]
+    headline: str
+    recommended_action: str
+    peak_1h_mm_hr: float
+    forecast_72h_total_mm: float
+    antecedent_72h_mm: float
+    moisture_regime: Literal["Dry", "Moderate", "Saturated"]
+    peak_timestamp_ist: str
+    source: Literal["open_meteo_live", "fallback_monsoon_reference"]
+    retrieved_at_utc: str
+    monitored_underpasses: list[RainfallAlertItem] = Field(default_factory=list)

@@ -24,11 +24,13 @@ export default function StormPlaybackBar({
   rainfallMmHr,
 }: StormPlaybackBarProps) {
   return (
-    <div className="absolute bottom-[82px] left-4 z-10 flex items-center gap-2.5 rounded-md border border-[#263445] bg-[#151D29] px-3 py-2 shadow-lg xl:bottom-4 xl:left-1/2 xl:z-20 xl:-translate-x-1/2 xl:gap-3 xl:px-3.5">
+    <div className="absolute bottom-[82px] left-4 z-10 flex items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#060B13]/92 px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-2xl xl:bottom-4 xl:left-1/2 xl:z-20 xl:-translate-x-1/2 xl:gap-3 xl:px-3.5">
       <button
+        type="button"
         onClick={onTogglePlay}
         title={isPlaying ? "Pause storm playback" : "Play 0–60 min storm rise"}
-        className="flex h-7 w-7 items-center justify-center rounded-md bg-[#22C5E5] text-[#0B1018] transition hover:brightness-110"
+        aria-label={isPlaying ? "Pause storm playback" : "Play 0–60 min storm rise"}
+        className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-400 text-slate-950 transition hover:brightness-110"
       >
         {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
       </button>
@@ -36,7 +38,7 @@ export default function StormPlaybackBar({
       <div className="flex w-[132px] xl:w-[190px] flex-col">
         <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
           <span className="font-semibold text-[#E5E7EB]">T+{Math.round(stormMinute)} min</span>
-          <span className="text-[#94A3B8]">
+          <span className="text-slate-400">
             {is3D ? "3D" : "2D"} · {rainfallMmHr} mm/hr
           </span>
         </div>
@@ -45,6 +47,7 @@ export default function StormPlaybackBar({
           min={0}
           max={60}
           step={1}
+          aria-label="Storm timeline minutes"
           value={Math.round(stormMinute)}
           onChange={(e) => onMinuteChange(Number(e.target.value))}
           className="w-full cursor-pointer"
@@ -52,21 +55,25 @@ export default function StormPlaybackBar({
       </div>
 
       <button
+        type="button"
         onClick={() => onMinuteChange(0)}
         title="Reset storm clock to T+0 min"
-        className="rounded p-1 text-[#94A3B8] transition hover:bg-[#111925] hover:text-white"
+        aria-label="Reset storm clock to T+0 min"
+        className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
       >
         <RotateCcw className="h-3.5 w-3.5" />
       </button>
 
-      <div className="h-4 w-px bg-[#263445]" />
+      <div className="h-4 w-px bg-white/[0.1]" />
 
       <button
+        type="button"
         onClick={onToggleFlow}
-        className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+        aria-pressed={showFlow}
+        className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
           showFlow
-            ? "border-[#22C5E5]/60 bg-[#22C5E5]/15 text-[#22C5E5]"
-            : "border-[#263445] bg-[#0B1018] text-[#94A3B8] hover:text-[#E5E7EB]"
+            ? "border-sky-400/55 bg-sky-400/15 text-sky-200"
+            : "border-white/[0.1] bg-white/[0.04] text-slate-300 hover:border-sky-400/40 hover:text-white"
         }`}
       >
         <Waves className="h-3.5 w-3.5" />

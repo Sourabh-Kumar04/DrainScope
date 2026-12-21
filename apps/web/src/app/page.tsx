@@ -4,11 +4,12 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Box, Crosshair, Layers, ShieldCheck, Trees } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Box, Layers, ShieldCheck, Trees } from "lucide-react";
 import { motion } from "motion/react";
 import { fetchValidation, simulateOrganicZones } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
 import ScrollToTop from "@/components/ScrollToTop";
+import { BrandMark } from "@/components/BrandMark";
 import type { CatchmentSummary } from "@/lib/types";
 import type { HeroBeacon } from "@/components/HeroTerrain3D";
 import { AnimatedNumber, FadeIn, PulseDot, SpotlightCard } from "@/components/ui/MotionPrimitives";
@@ -77,11 +78,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#04070D]/80 backdrop-blur-2xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-8">
           <div className="flex items-center gap-3.5">
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/10 text-sky-400">
-                <Crosshair className="h-4 w-4" />
-              </span>
-              <span className="font-mono text-xs font-bold tracking-[0.2em] text-white">DRAINSCOPE</span>
+            <Link href="/" className="transition hover:opacity-95">
+              <BrandMark size="md" />
             </Link>
             <span className="hidden items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 font-mono text-[10px] text-sky-300 sm:inline-flex">
               <PulseDot tone="cyan" />
@@ -110,11 +108,6 @@ export default function LandingPage() {
         <div className="grid items-center gap-12 lg:grid-cols-12">
           {/* Left Hero */}
           <FadeIn className="space-y-8 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 font-mono text-[10px] text-sky-300">
-              <PulseDot tone="cyan" />
-              <span>3D Urban Flood Studio · Delhi NCR</span>
-            </div>
-
             <div>
               <h1 className="bg-gradient-to-b from-white via-slate-100 to-slate-400 bg-clip-text text-4xl font-bold leading-[1.06] tracking-tight text-transparent sm:text-6xl">
                 3D flood physics across Delhi NCR.
@@ -175,7 +168,7 @@ export default function LandingPage() {
                 { label: "Basins", val: activeCatchment?.zone_count ?? 3140, dec: 0, tone: "text-amber-300" },
               ].map((s) => (
                 <div key={s.label} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3.5">
-                  <dt className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{s.label}</dt>
+                  <dt className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{s.label}</dt>
                   <dd className={`mt-1 font-mono text-xl font-bold ${s.tone}`}>
                     <AnimatedNumber value={s.val} decimals={s.dec} />
                   </dd>
@@ -185,7 +178,7 @@ export default function LandingPage() {
           </FadeIn>
 
           {/* Right Interactive 3D Canvas */}
-          <FadeIn delay={0.1} className="h-[420px] sm:h-[480px] lg:col-span-6 lg:h-[540px]">
+          <FadeIn delay={0.1} className="relative h-[420px] rounded-3xl p-px ring-1 ring-white/[0.09] shadow-[0_24px_60px_-20px_rgba(56,189,248,0.2)] sm:h-[480px] lg:col-span-6 lg:h-[540px]">
             <HeroTerrain3D rainfallMmHr={previewRain} onSelectBeacon={handleSelectBeacon} />
           </FadeIn>
         </div>
@@ -209,10 +202,10 @@ export default function LandingPage() {
                       </span>
                       <div>
                         <h2 className="text-sm font-semibold text-white">{card.title}</h2>
-                        <p className="font-mono text-[11px] text-slate-500">{card.tag}</p>
+                        <p className="font-mono text-[11px] text-slate-400">{card.tag}</p>
                       </div>
                     </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500 transition group-hover:text-sky-400" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-400" />
                   </div>
                 </SpotlightCard>
               </Link>
@@ -220,7 +213,18 @@ export default function LandingPage() {
           })}
         </FadeIn>
 
-        <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-6 font-mono text-[11px] text-slate-500">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-3.5 text-xs">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+            Engineering Tools
+          </span>
+          <div className="flex flex-wrap items-center gap-4 text-slate-300">
+            <Link href="/compare" className="transition hover:text-sky-300">Compare Scenarios →</Link>
+            <Link href="/alerts" className="transition hover:text-cyan-300">Live Alerts →</Link>
+            <Link href="/incidents" className="transition hover:text-amber-300">Field Incidents →</Link>
+          </div>
+        </div>
+
+        <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-6 font-mono text-[11px] text-slate-400">
           <span>Copernicus GLO-30 (±30m) · ESA WorldCover · OpenStreetMap · Open-Meteo</span>
           <span>Screening Studio · 3,600 km² Delhi NCR</span>
         </footer>

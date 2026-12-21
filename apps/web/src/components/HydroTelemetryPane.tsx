@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Box, Eye, FileText, RotateCcw, Trash2, Trees } from "lucide-react";
 import type { CatchmentSummary, ProjectionYear, SavedScenarioItem, ZoneProperties } from "@/lib/types";
-import { getApiAuthHeaders } from "@/lib/api-auth";
+import {
+  createWorkspaceScenario,
+  deleteWorkspaceScenario,
+  listWorkspaceScenarios,
+} from "@/lib/api";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Slider } from "@/components/ui/Slider";
 
@@ -34,8 +38,6 @@ interface HydroTelemetryPaneProps {
   onOpen3DSandbox: () => void;
   onOpenZoneBrief: () => void;
 }
-
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 const TIER_CLASS: Record<ZoneProperties["risk_tier"], string> = {
   Critical: "text-[#F87171]",
@@ -88,14 +90,8 @@ export default function HydroTelemetryPane({
     setDeletingId(null);
     if (workspaceId) void (async () => {
       try {
-        const response = await fetch(
-          `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios?catchment_slug=${encodeURIComponent(catchmentSlug)}`,
-          { signal: controller.signal, headers: await getApiAuthHeaders() },
-        );
-        if (!response.ok) throw new Error(`Scenario list request failed (${response.status})`);
-        const rows: unknown = await response.json();
-        if (!Array.isArray(rows)) throw new Error("Scenario list response was invalid.");
-        if (!controller.signal.aborted) setSavedList(rows as SavedScenarioItem[]);
+        const rows = await listWorkspaceScenarios(workspaceId, catchmentSlug, controller.signal);
+        if (!controller.signal.aborted) setSavedList(rows);
       } catch (error) {
         if (!controller.signal.aborted) {
           setStorageError(error instanceof Error ? error.message : "Scenario list request failed.");
@@ -115,21 +111,15 @@ export default function HydroTelemetryPane({
     setSaving(true);
     setStorageError(null);
     try {
-      const res = await fetch(`${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
-        body: JSON.stringify({
-          catchment_slug: catchmentSlug,
-          name,
-          rainfall_mm_hr: rainfallMmHr,
-          projection_years: projectionYears,
-          nbs_impervious_reduction_pct: nbsPct,
-          park_detention_enabled: parkDetention,
-          target_zone_id: zoneOnlyFix && activeZone ? activeZone.zone_id : null,
-        }),
+      const created = await createWorkspaceScenario(workspaceId, {
+        catchment_slug: catchmentSlug,
+        name,
+        rainfall_mm_hr: rainfallMmHr,
+        projection_years: projectionYears,
+        nbs_impervious_reduction_pct: nbsPct,
+        park_detention_enabled: parkDetention,
+        target_zone_id: zoneOnlyFix && activeZone ? activeZone.zone_id : null,
       });
-      if (!res.ok) throw new Error(`Scenario save failed (${res.status})`);
-      const created: SavedScenarioItem = await res.json();
       if (activeWorkspaceRef.current === requestWorkspace) {
         setSavedList((prev) => [created, ...prev].slice(0, 50));
         setScenarioName("");
@@ -149,11 +139,7 @@ export default function HydroTelemetryPane({
     setDeletingId(id);
     setStorageError(null);
     try {
-      const response = await fetch(
-        `${API_BASE}/v1/workspaces/${encodeURIComponent(workspaceId)}/scenarios/${encodeURIComponent(id)}`,
-        { method: "DELETE", headers: await getApiAuthHeaders() },
-      );
-      if (!response.ok) throw new Error(`Scenario delete failed (${response.status})`);
+      await deleteWorkspaceScenario(workspaceId, id);
       if (activeWorkspaceRef.current === requestWorkspace) {
         setSavedList((prev) => prev.filter((item) => item.id !== id));
       }
@@ -219,7 +205,7 @@ export default function HydroTelemetryPane({
 
   return (
     <aside className="flex h-auto flex-col gap-3 overflow-visible pr-0.5 lg:h-full lg:overflow-y-auto">
-      <section className="shrink-0 rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-3.5 backdrop-blur-xl">
+      <section className="shrink-0 rounded-2xl border border-white/[0.09] bg-[#070B12]/90 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
         <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300">
             Runoff &amp; Hyetograph
@@ -295,7 +281,7 @@ export default function HydroTelemetryPane({
           <path d={hydro.linePath} fill="none" stroke="#5BB4F8" strokeWidth="2" />
           <line x1={hydro.cursorX} y1="10" x2={hydro.cursorX} y2="132" stroke="#93C5FD" strokeWidth="1" strokeDasharray="3 3" />
           <circle cx={hydro.cursorPt.x} cy={hydro.cursorPt.y} r="3.5" fill="#E6EDF5" stroke="#5BB4F8" strokeWidth="2" />
-          <rect x="318" y="66" width="108" height="16" rx="3" fill="#0B1017" fillOpacity="0.88" stroke="#223042" strokeWidth="0.8" />
+          <rect x="318" y="66" width="108" height="16" rx="4" fill="#060A12" fillOpacity="0.9" stroke="rgba(255,255,255,0.16)" strokeWidth="0.8" />
           <text
             x="372"
             y="77"
@@ -309,7 +295,7 @@ export default function HydroTelemetryPane({
         </svg>
       </section>
 
-      <section className="shrink-0 rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-3.5 backdrop-blur-xl">
+      <section className="shrink-0 rounded-2xl border border-white/[0.09] bg-[#070B12]/90 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
           <div className="flex items-center gap-2">
             <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-300">
@@ -422,7 +408,7 @@ export default function HydroTelemetryPane({
             </div>
           </>
         ) : (
-          <p className="py-6 text-center font-mono text-xs text-slate-500">Loading terrain profile…</p>
+          <p className="py-6 text-center font-mono text-xs text-slate-400">Loading terrain profile…</p>
         )}
       </section>
 
@@ -554,21 +540,22 @@ export default function HydroTelemetryPane({
           </div>
 
           {savedOpen && (
-            <div className="mt-2 rounded border border-[#223042] bg-[#0B1017] p-2">
+            <div className="mt-2 rounded-xl border border-white/[0.09] bg-[#060A12]/90 p-2.5">
               {storageError && <p role="alert" className="mb-1.5 text-[10px] text-rose-300">{storageError}</p>}
               <div className="flex gap-1.5">
                 <input
                   type="text"
+                  aria-label="Scenario name"
                   value={scenarioName}
                   onChange={(e) => setScenarioName(e.target.value)}
                   placeholder="Save current scenario..."
-                  className="min-w-0 flex-1 rounded border border-[#223042] bg-[#101722] px-2 py-1 text-[11px] text-white outline-none focus:border-[#5BB4F8]"
+                  className="min-w-0 flex-1 rounded-lg border border-white/[0.1] bg-[#090F18] px-2.5 py-1 text-[11px] text-white placeholder:text-slate-400 outline-none focus:border-sky-400"
                 />
                 <button
                   type="button"
                   onClick={() => void handleSave()}
                   disabled={saving}
-                  className="rounded border border-[#5BB4F8]/50 bg-[#5BB4F8]/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-[#7DD3FC]"
+                  className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-200 transition hover:bg-sky-500/25"
                 >
                   {saving ? "…" : "Save"}
                 </button>
@@ -580,11 +567,11 @@ export default function HydroTelemetryPane({
                       <button
                         type="button"
                         onClick={() => onApplySavedScenario(s)}
-                        className="truncate text-left text-slate-300 hover:text-[#5BB4F8]"
+                        className="truncate text-left text-slate-300 hover:text-sky-300"
                       >
                         {s.name}
                       </button>
-                      <button type="button" onClick={() => void handleDelete(s.id)} disabled={deletingId === s.id} aria-label={`Delete saved scenario ${s.name}`} className="text-slate-500 hover:text-rose-400 disabled:opacity-50">
+                      <button type="button" onClick={() => void handleDelete(s.id)} disabled={deletingId === s.id} aria-label={`Delete saved scenario ${s.name}`} className="text-slate-400 hover:text-rose-400 disabled:opacity-50">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>

@@ -50,7 +50,7 @@ export default function BottomControlDeck({
   const moisturePct = Math.min(100, Math.max(8, Math.round(((forecast?.antecedent_72h_mm ?? 18) / 80) * 100)));
 
   return (
-    <footer className="grid shrink-0 grid-cols-1 gap-3 border-t border-slate-800/80 bg-[#070B12]/95 px-4 py-2.5 backdrop-blur-xl lg:grid-cols-12 lg:items-center">
+    <footer className="relative grid shrink-0 grid-cols-1 gap-3 border-t border-white/[0.08] bg-[#060A11]/92 px-4 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl lg:grid-cols-12 lg:items-center">
       {/* 0-60 min storm playback timeline */}
       <div className="flex items-center gap-2.5 lg:col-span-5">
         <button

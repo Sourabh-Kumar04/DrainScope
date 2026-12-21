@@ -652,10 +652,10 @@ def test_viewport_bbox_and_limit_filters_overlays(test_client):
 
 def test_basin_registry_endpoint_lists_configured_basins(test_client):
     client, _ = test_client
-    r = client.get("/v1/workspaces/basins/registry")
+    r = client.get("/v1/basins")
     assert r.status_code == 200
     entries = r.json()
-    assert entries and entries[0]["slug"] == "delhi-ncr"
+    assert entries and entries[0]["slug"] == "barapullah"
     assert entries[0]["status"] in {"active_pilot", "schema_ready"}
     assert entries[0]["city"]
     assert entries[0]["dem_source"]
@@ -686,3 +686,102 @@ def test_terrain_patch_returns_physics_parity_arrays(test_client):
     assert all(0.0 < v <= 0.35 for v in body["manning_n"])
     assert body["drain_capacity_mm_hr"] > 0.0
     assert body["storm_duration_sec"] >= 60.0
+
+
+def test_canonical_routes_and_cache_headers(test_client):
+    client, _ = test_client
+    r_basins = client.get("/v1/basins")
+    assert r_basins.status_code == 200
+    assert r_basins.headers.get("cache-control") == "public, max-age=300"
+
+    r_legacy_basins = client.get("/v1/workspaces/basins/registry")
+    assert r_legacy_basins.status_code == 200
+    assert r_legacy_basins.json() == r_basins.json()
+
+    r_drains = client.get("/v1/catchments/barapullah/drains")
+    assert r_drains.status_code == 200
+    assert r_drains.headers.get("cache-control") == "public, max-age=120"
+
+    schema = client.get("/openapi.json").json()
+    paths = schema["paths"]
+    assert "/v1/street/depth-flood" in paths
+    assert "/v1/basins" in paths
+    assert "post" in paths["/v1/catchments/{slug}/incidents/reports"]
+    assert paths["/v1/workspaces/basins/registry"]["get"].get("deprecated") is True
+    assert paths["/v1/catchments/street/depth-flood"]["post"].get("deprecated") is True
+    assert paths["/v1/catchments/{slug}/incidents/report"]["post"].get("deprecated") is True
+
+
+def test_new_insights_routes(test_client):
+    client, _ = test_client
+    r_cmp = client.post(
+        "/v1/catchments/barapullah/scenarios/compare",
+        json={
+            "baseline": {"rainfall_mm_hr": 60.0},
+            "candidate": {"rainfall_mm_hr": 60.0, "nbs_impervious_reduction_pct": 20.0},
+            "top_k": 5,
+        },
+    )
+    assert r_cmp.status_code == 200
+    cmp_body = r_cmp.json()
+    assert "delta" in cmp_body and "mean_wsi_delta" in cmp_body["delta"]
+
+    r_exp = client.get("/v1/catchments/barapullah/export?layer=underpasses&format=csv")
+    assert r_exp.status_code == 200
+    assert "text/csv" in r_exp.headers.get("content-type", "")
+    assert r_exp.headers.get("cache-control") == "private, no-store"
+    assert r_exp.headers.get("x-content-type-options") == "nosniff"
+
+    r_exp_geo = client.get("/v1/catchments/barapullah/export?layer=drains&format=geojson")
+    assert r_exp_geo.status_code == 200
+    assert r_exp_geo.json()["type"] == "FeatureCollection"
+
+    r_search = client.get("/v1/catchments/barapullah/search?q=barapullah")
+    assert r_search.status_code == 200
+    assert "results" in r_search.json()
+
+    r_alerts = client.get("/v1/catchments/barapullah/alerts")
+    assert r_alerts.status_code == 200
+    assert r_alerts.json()["alert_level"] in {"normal", "watch", "advisory", "warning"}
+
+
+def test_short_canonical_routes_and_legacy_deprecations(test_client):
+    client, _ = test_client
+    r_cmp = client.post(
+        "/v1/catchments/barapullah/compare",
+        json={"baseline": {"rainfall_mm_hr": 60.0}, "candidate": {"rainfall_mm_hr": 80.0}},
+    )
+    assert r_cmp.status_code == 200
+    assert client.get("/v1/catchments/barapullah/sources").status_code == 200
+    assert client.get("/v1/catchments/barapullah/flows").status_code == 200
+    assert client.get("/v1/catchments/barapullah/micro").status_code == 200
+
+    paths = client.get("/openapi.json").json()["paths"]
+    for short_path in (
+        "/v1/street/depth",
+        "/v1/catchments/{slug}/compare",
+        "/v1/catchments/{slug}/zones",
+        "/v1/catchments/{slug}/reports",
+        "/v1/catchments/{slug}/reports/{report_id}/review",
+        "/v1/catchments/{slug}/sources",
+        "/v1/catchments/{slug}/sar",
+        "/v1/catchments/{slug}/flows",
+        "/v1/catchments/{slug}/micro",
+        "/v1/catchments/{slug}/zones/{zone_id}/terrain",
+        "/v1/catchments/{slug}/zones/{zone_id}/sim-2d",
+    ):
+        assert short_path in paths, f"Missing short route {short_path}"
+
+    for legacy_path, method in (
+        ("/v1/street/depth-flood", "post"),
+        ("/v1/catchments/{slug}/scenarios/compare", "post"),
+        ("/v1/catchments/{slug}/zones/simulate", "post"),
+        ("/v1/catchments/{slug}/incidents/reports", "get"),
+        ("/v1/catchments/{slug}/data-sources", "get"),
+        ("/v1/catchments/{slug}/sar-flood-mask", "get"),
+        ("/v1/catchments/{slug}/flow-paths", "get"),
+        ("/v1/catchments/{slug}/micro-drains", "get"),
+        ("/v1/catchments/{slug}/zones/{zone_id}/terrain-patch", "get"),
+        ("/v1/catchments/{slug}/zones/{zone_id}/simulate-2d", "post"),
+    ):
+        assert paths[legacy_path][method].get("deprecated") is True

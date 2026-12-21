@@ -5,7 +5,7 @@ import { Viewer } from "mapillary-js";
 import "mapillary-js/dist/mapillary.css";
 import { CloudRain, Columns2, Compass, ExternalLink, Eye, KeyRound, Loader2, MapPin, Pause, Play, Sparkles, Trees, X } from "lucide-react";
 import { motion } from "motion/react";
-import { fetchStreetDepthFlood } from "@/lib/api";
+import { fetchStreetDepthFlood, resolveApiUrl } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
 import type { StreetDepthResponse, ZoneProperties } from "@/lib/types";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -49,15 +49,13 @@ async function findNearestMapillaryImage(lat: number, lng: number, token: string
   try {
     const r = 0.0055;
     const bbox = `${(lng - r).toFixed(6)},${(lat - r).toFixed(6)},${(lng + r).toFixed(6)},${(lat + r).toFixed(6)}`;
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
     const [graphRes, fallbackRes] = await Promise.allSettled([
       fetchWithTimeout(
         `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,is_pano,captured_at,geometry&bbox=${bbox}&limit=50`,
         1200,
       ),
       fetchWithTimeout(
-        `${apiBase}/v1/catchments/${encodeURIComponent(catchmentSlug)}/micro-drains`,
+        resolveApiUrl(`/v1/catchments/${encodeURIComponent(catchmentSlug)}/micro`),
         1200,
       ),
     ]);

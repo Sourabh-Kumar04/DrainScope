@@ -22,10 +22,14 @@ export default function KpiStrip({ summary, loading }: KpiStripProps) {
 
   return (
     <div
-      className={`inline-flex items-center divide-x divide-slate-800/80 rounded-xl border border-slate-800/90 bg-[#070B12]/88 px-1 py-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl transition-opacity ${
+      className={`relative inline-flex items-center divide-x divide-white/[0.08] overflow-hidden rounded-xl border border-white/[0.09] bg-[#060B13]/88 px-1 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_44px_-12px_rgba(0,0,0,0.72)] backdrop-blur-2xl transition-opacity ${
         loading ? "opacity-65" : "opacity-100"
       }`}
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/30 to-transparent"
+      />
       <div className="flex items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3">
         <span className="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" />
         <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">Critical</span>

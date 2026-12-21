@@ -147,9 +147,9 @@ export default function LocationInspectorDrawer({
       initial={isMobile ? { y: "100%", opacity: 0.9 } : { x: 360, opacity: 0.9 }}
       animate={isMobile ? { y: 0, opacity: 1 } : { x: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 360, damping: 34 }}
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-800/90 bg-[#070B12]/98 text-slate-100 shadow-2xl shadow-black/80 backdrop-blur-xl max-md:inset-x-0 max-md:top-auto max-md:max-h-[82vh] max-md:rounded-t-2xl max-md:border-l-0 max-md:border-t"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-white/[0.09] bg-[#070B12]/96 text-slate-100 shadow-[inset_1px_0_0_rgba(255,255,255,0.06),-16px_0_48px_rgba(0,0,0,0.8)] backdrop-blur-2xl max-md:inset-x-0 max-md:top-auto max-md:max-h-[82vh] max-md:rounded-t-2xl max-md:border-l-0 max-md:border-t"
     >
-      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#223042] px-4 py-3">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-3">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5BB4F8]">
             <MapPin className="h-3 w-3" /> Location Inspector
@@ -166,7 +166,7 @@ export default function LocationInspectorDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close location inspector"
-          className="rounded border border-[#223042] bg-[#0B1017] p-1.5 text-[#94A3B8] transition hover:text-white"
+          className="rounded-lg border border-white/[0.1] bg-white/[0.04] p-1.5 text-slate-400 transition hover:border-sky-400/50 hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>
@@ -178,8 +178,8 @@ export default function LocationInspectorDrawer({
             {[0, 1, 2, 3, 4].map((row) => (
               <div key={row} className="space-y-1.5">
                 <div className="h-3 w-1/3 animate-pulse rounded bg-[#1B2736]" />
-                <div className="h-6 w-full animate-pulse rounded bg-[#151D29]" />
-                <div className="h-6 w-4/5 animate-pulse rounded bg-[#151D29]" />
+                <div className="h-6 w-full animate-pulse rounded-lg bg-white/[0.06]" />
+                <div className="h-6 w-4/5 animate-pulse rounded-lg bg-white/[0.06]" />
               </div>
             ))}
           </div>
@@ -251,7 +251,7 @@ export default function LocationInspectorDrawer({
                   {inspection.nearby_incidents.map((incident, idx) => {
                     const observed = formatObserved(incident.observed_at_utc);
                     return (
-                      <li key={`${incident.name}-${idx}`} className="rounded border border-[#1D2A3B] bg-[#0B1017] px-2.5 py-2">
+                      <li key={`${incident.name}-${idx}`} className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="text-[11px] font-semibold text-white">{incident.name}</span>
                           <span className="font-mono text-[10px] text-[#7D92AA]">{incident.distance_m} m</span>

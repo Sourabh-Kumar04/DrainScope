@@ -561,4 +561,179 @@ export interface SavedScenarioItem {
   nbs_impervious_reduction_pct: number;
   park_detention_enabled: boolean;
   target_zone_id?: string | null;
+  created_at_utc?: string;
+}
+
+export interface CatchmentForecastResponse {
+  catchment_slug: string;
+  location_label: string;
+  source: "open_meteo_live" | "fallback_monsoon_reference";
+  retrieved_at_utc: string;
+  cache_age_seconds: number;
+  antecedent_72h_mm: number;
+  moisture_regime: "Dry" | "Moderate" | "Saturated";
+  forecast_72h_total_mm: number;
+  peak_1h_mm_hr: number;
+  recommended_sim_rain_mm_hr: number;
+  peak_timestamp_ist: string;
+  hourly_preview: Array<{
+    time_ist: string;
+    precip_mm: number;
+    soil_moisture?: number | null;
+  }>;
+}
+
+export interface BasinRegistryEntry {
+  slug: string;
+  name: string;
+  city: string;
+  area_km2: number;
+  status: "active_pilot" | "schema_ready" | "active";
+  dem_source: string;
+  notes: string;
+}
+
+export interface ScenarioZoneDiff {
+  zone_id: string;
+  zone_name: string;
+  baseline_wsi: number;
+  candidate_wsi: number;
+  delta_wsi: number;
+  baseline_tier: RiskTier;
+  candidate_tier: RiskTier;
+  lat?: number | null;
+  lng?: number | null;
+}
+
+export interface ScenarioCompareDelta {
+  critical_count_delta: number;
+  high_count_delta: number;
+  moderate_count_delta: number;
+  low_count_delta: number;
+  mean_wsi_delta: number;
+  mean_ips_delta: number;
+}
+
+export interface ScenarioCompareResponse {
+  catchment_slug: string;
+  baseline_summary: CatchmentSummary;
+  candidate_summary: CatchmentSummary;
+  delta: ScenarioCompareDelta;
+  top_improved_zones: ScenarioZoneDiff[];
+  top_worsened_zones: ScenarioZoneDiff[];
+}
+
+export interface SearchResultItem {
+  id: string;
+  layer: "underpass" | "drain" | "park" | "incident";
+  name: string;
+  subtitle: string;
+  lat: number;
+  lng: number;
+}
+
+export interface SearchResponse {
+  catchment_slug: string;
+  query: string;
+  total: number;
+  results: SearchResultItem[];
+}
+
+export interface RainfallAlertItem {
+  id: string;
+  name: string;
+  severity: "normal" | "watch" | "advisory" | "warning";
+  lat: number;
+  lng: number;
+  trigger_reason: string;
+}
+
+export interface CatchmentAlertsResponse {
+  catchment_slug: string;
+  alert_level: "normal" | "watch" | "advisory" | "warning";
+  headline: string;
+  recommended_action: string;
+  peak_1h_mm_hr: number;
+  forecast_72h_total_mm: number;
+  antecedent_72h_mm: number;
+  moisture_regime: "Dry" | "Moderate" | "Saturated";
+  peak_timestamp_ist: string;
+  source: "open_meteo_live" | "fallback_monsoon_reference";
+  retrieved_at_utc: string;
+  monitored_underpasses: RainfallAlertItem[];
+}
+
+export type IncidentReviewStatus = "pending" | "approved" | "rejected";
+
+export interface FieldIncidentCreatePayload {
+  location: string;
+  lat: number;
+  lng: number;
+  observed_depth_cm: number;
+  driver_tag: string;
+  reporter_note?: string;
+  source_type?: "field_observation" | "official_record" | "media_report" | "other";
+  source_reference?: string;
+  image_url?: string;
+  image_credit?: string;
+  observed_at_utc?: string | null;
+  consent_to_calibration?: boolean;
+}
+
+export interface FieldIncidentRecord extends FieldIncidentCreatePayload {
+  id: string;
+  catchment_slug: string;
+  workspace_id: string;
+  reported_at_utc: string;
+  review_status: IncidentReviewStatus;
+  reviewed_at_utc?: string | null;
+  reviewed_by?: string | null;
+  reporter_note: string;
+  source_type: "field_observation" | "official_record" | "media_report" | "other";
+  source_reference: string;
+  image_url: string;
+  image_credit: string;
+  observed_at_utc: string | null;
+  consent_to_calibration: boolean;
+}
+
+export interface AblationFactorRow {
+  removed_factor: string;
+  nominal_weight: string;
+  ablated_roc_auc: number;
+  delta_roc_auc: number;
+  ablated_lift_10_pct: number;
+}
+
+export interface AblationSpatialBlock {
+  quadrant: string;
+  cell_count: number;
+  positive_cells: number;
+  roc_auc: number;
+  lift_top_10_pct: number;
+}
+
+export interface AblationReportResponse {
+  baseline_roc_auc: number;
+  baseline_pr_auc: number;
+  baseline_lift_10_pct: number;
+  incident_count: number;
+  total_cells: number;
+  ablations: AblationFactorRow[];
+  spatial_blocks: AblationSpatialBlock[];
+}
+
+export interface CalibrateWeightsRequest {
+  w_terrain: number;
+  w_impervious: number;
+  w_drain_gap: number;
+  w_underpass: number;
+}
+
+export interface CalibrateWeightsResponse {
+  calibrated_roc_auc: number;
+  delta_roc_auc: number;
+  calibrated_pr_auc: number;
+  calibrated_lift_10_pct: number;
+  hit_rate_top_20_pct: number;
 }

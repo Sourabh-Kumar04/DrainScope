@@ -11,6 +11,7 @@ import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { useCatchment } from "@/lib/catchment-context";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AnimatedNumber, SpotlightCard } from "@/components/ui/MotionPrimitives";
+import { PageHeader } from "@/components/PageHeader";
 
 type SortKey = "ips_score" | "wsi_score" | "est_ponding_cm" | "rain_to_flood_mm" | "nearest_drain_m" | "park_offset_pct";
 
@@ -174,33 +175,30 @@ function HotspotsRegisterPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-6">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">
-            {`${activeCatchment?.display_name ?? slug} Register`}
-          </p>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Waterlogging Hotspots</h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          <button
-            onClick={handleExportCsv}
-            disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5" />
-            CSV ({rows.length.toLocaleString()})
-          </button>
-          <button
-            onClick={handleExportGeoJson}
-            disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/18 px-3.5 py-2 font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/28 hover:text-white disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5" />
-            GeoJSON
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        badge={`${activeCatchment?.display_name ?? slug} Register`}
+        title="Waterlogging Hotspots"
+        actions={
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+            <button
+              onClick={handleExportCsv}
+              disabled={rows.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3.5 py-2 font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV ({rows.length.toLocaleString()})
+            </button>
+            <button
+              onClick={handleExportGeoJson}
+              disabled={rows.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/18 px-3.5 py-2 font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/28 hover:text-white disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              GeoJSON
+            </button>
+          </div>
+        }
+      />
       {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
       {/* 3D KPI Cards Strip */}
@@ -210,7 +208,7 @@ function HotspotsRegisterPage() {
           <dd className="mt-1 text-xl font-semibold tabular-nums text-white">
             {loading ? "—" : <AnimatedNumber value={kpis.hotspots} />}
           </dd>
-          <dd className="text-[10px] text-slate-500">{loading ? "" : `${kpis.total.toLocaleString()} severity zones`}</dd>
+          <dd className="text-[10px] text-slate-400">{loading ? "" : `${kpis.total.toLocaleString()} severity zones`}</dd>
         </SpotlightCard>
         <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>
@@ -235,13 +233,13 @@ function HotspotsRegisterPage() {
       {/* Filter & Scenario Bar */}
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[260px] flex-1">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search zone, hotspot, drain, or park…"
-            className="w-full rounded-lg border border-slate-800 bg-[#0B111A] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-400"
+            className="w-full rounded-xl border border-white/[0.1] bg-[#090F18]/90 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-400 outline-none focus:border-sky-400"
           />
         </div>
 
@@ -284,9 +282,9 @@ function HotspotsRegisterPage() {
       </div>
 
       {/* Table */}
-      <div className="mt-5 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B12]/90 shadow-2xl backdrop-blur-xl">
+      <div className="relative mt-5 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B12]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_20px_48px_-16px_rgba(0,0,0,0.65)] backdrop-blur-xl">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
+          <thead className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#090F1A]/95 text-[10px] font-medium uppercase tracking-wider text-slate-400 backdrop-blur-md">
             <tr>
               <th className="px-4 py-3">Zone</th>
               <th className="px-3 py-3">Tier</th>
@@ -331,11 +329,13 @@ function HotspotsRegisterPage() {
                 </td>
               </tr>
             ) : loading ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-10 text-center font-mono text-slate-400">
-                  Loading zones…
-                </td>
-              </tr>
+              Array.from({ length: 6 }).map((_, i) => (
+                <tr key={i} className="animate-pulse">
+                  <td colSpan={9} className="px-4 py-3.5">
+                    <div className="h-4 w-full rounded bg-slate-800/60" />
+                  </td>
+                </tr>
+              ))
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
@@ -346,7 +346,12 @@ function HotspotsRegisterPage() {
               visibleRows.map((z) => (
                 <tr key={z.zone_id} className="transition hover:bg-white/[0.025]">
                   <td className="px-4 py-3">
-                    <p className="font-mono font-semibold text-white">{z.zone_id}</p>
+                    <Link
+                      href={`/zone?id=${encodeURIComponent(z.zone_id)}&rain=${rain}&yr=${yr}`}
+                      className="font-mono font-semibold text-white underline-offset-2 hover:text-sky-300 hover:underline"
+                    >
+                      {z.zone_id}
+                    </Link>
                     <p className="font-mono text-[10px] text-[#7DD3FC]">{z.hotspot_id ?? "Hotspot group unavailable"}</p>
                     <p className="max-w-[300px] text-[11px] text-slate-400">{z.contour_band} band · {z.diagnosis_headline}</p>
                   </td>
@@ -355,7 +360,12 @@ function HotspotsRegisterPage() {
                       {z.risk_tier}
                     </span>
                   </td>
-                  <td className="px-3 py-3 font-mono font-semibold tabular-nums text-white">{Math.round(z.ips_score * 100)}</td>
+                  <td className="px-3 py-3 font-mono font-semibold tabular-nums text-white">
+                    <div>{Math.round(z.ips_score * 100)}</div>
+                    <div className="mt-1 h-1 w-12 overflow-hidden rounded-full bg-white/[0.07]">
+                      <div className="h-full rounded-full bg-sky-400/80" style={{ width: `${Math.min(100, Math.round(z.ips_score * 100))}%` }} />
+                    </div>
+                  </td>
                   <td className="px-3 py-3 font-mono tabular-nums text-slate-200">{Math.round(z.wsi_score * 100)}</td>
                   <td className="px-3 py-3 font-mono tabular-nums text-rose-300">
                     <div>~{z.est_ponding_cm} cm</div>
@@ -421,7 +431,7 @@ export default function HotspotsRegisterPageWithSuspense() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full items-center justify-center bg-[#0B1017] font-mono text-xs text-slate-400">
+        <div className="flex h-screen w-full items-center justify-center bg-[#04070D] font-mono text-xs text-slate-400">
           Loading Hotspots Register…
         </div>
       }

@@ -11,6 +11,7 @@ import type { PortfolioScreenResponse, RiskTier, ScreenSiteInput } from "@/lib/t
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Slider } from "@/components/ui/Slider";
 import { SpotlightCard } from "@/components/ui/MotionPrimitives";
+import { PageHeader } from "@/components/PageHeader";
 import Portfolio3DChart from "@/components/Portfolio3DChart";
 
 const MAX_CSV_CHARACTERS = 50_000;
@@ -229,10 +230,19 @@ function SiteScreenerPage() {
     }
   };
 
-  const QUICK_LANDMARKS: Array<[string, string]> = (activeCatchment?.landmarks ?? []).slice(0, 6).map((l) => [
-    l.label.replace(/\s*\/\s*/g, " ").split(" ").slice(0, 2).join(" "),
-    `${l.label.replace(/,/g, " ")},${l.lat.toFixed(4)},${l.lng.toFixed(4)}`,
-  ]);
+  const DEFAULT_LANDMARKS: Array<[string, string]> = [
+    ["Minto Bridge", "Minto Bridge Underpass,28.6341,77.2248"],
+    ["ITO Crossing", "ITO Crossing,28.6289,77.2410"],
+    ["Pul Prahladpur", "Pul Prahladpur Underpass,28.5008,77.2896"],
+    ["Zakhira", "Zakhira Underpass,28.6657,77.1591"],
+  ];
+  const QUICK_LANDMARKS: Array<[string, string]> =
+    (activeCatchment?.landmarks?.length ?? 0) > 0
+      ? (activeCatchment?.landmarks ?? []).slice(0, 6).map((l) => [
+          l.label.replace(/\s*\/\s*/g, " ").split(" ").slice(0, 2).join(" "),
+          `${l.label.replace(/,/g, " ")},${l.lat.toFixed(4)},${l.lng.toFixed(4)}`,
+        ])
+      : DEFAULT_LANDMARKS;
 
   const liveRowCount = parsedCsv.rowCount;
 
@@ -247,24 +257,21 @@ function SiteScreenerPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-6">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sky-400">
-            Portfolio Screening
-          </p>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white">Site Flood Check</h1>
-        </div>
-
-        {result && (
-          <button
-            onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-4 py-2 font-mono text-xs font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Screened CSV
-          </button>
-        )}
-      </div>
+      <PageHeader
+        badge="Portfolio Screening"
+        title="Site Flood Check"
+        actions={
+          result ? (
+            <button
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-4 py-2 font-mono text-xs font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Screened CSV
+            </button>
+          ) : undefined
+        }
+      />
       {exportMessage && <p role={exportMessage.startsWith("Export failed:") ? "alert" : "status"} className={`mt-2 text-xs ${exportMessage.startsWith("Export failed:") ? "text-rose-300" : "text-emerald-300"}`}>{exportMessage}</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -307,7 +314,7 @@ function SiteScreenerPage() {
               setError(null);
               setParseWarnings([]);
             }}
-            className="w-full rounded-lg border border-[#223042] bg-[#0B1017] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-600 outline-none focus:border-[#5BB4F8]"
+            className="w-full rounded-xl border border-white/[0.1] bg-[#060A12] p-3 font-mono text-xs leading-relaxed text-slate-200 placeholder:text-slate-500 outline-none focus:border-sky-400"
           />
           {csvInputError && <p role="alert" className="mt-2 text-xs text-rose-300">{csvInputError}</p>}
 
@@ -410,9 +417,9 @@ function SiteScreenerPage() {
 
           <Portfolio3DChart sites={result.sites} />
 
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B12]/90 shadow-2xl backdrop-blur-xl">
+          <div className="relative overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B12]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_20px_48px_-16px_rgba(0,0,0,0.65)] backdrop-blur-xl">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#223042] text-[10px] font-medium uppercase tracking-wider text-slate-400">
+              <thead className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#090F1A]/95 text-[10px] font-medium uppercase tracking-wider text-slate-400 backdrop-blur-md">
                 <tr>
                   <th className="px-4 py-3">Site</th>
                   <th className="px-3 py-3">Score</th>
@@ -429,9 +436,14 @@ function SiteScreenerPage() {
                   <tr key={`${s.name}-${idx}`} className="transition hover:bg-white/[0.025]">
                     <td className="px-4 py-3">
                       <p className="font-medium text-white">{s.name}</p>
-                      <p className="font-mono text-[10px] text-slate-500">{s.lat.toFixed(4)}, {s.lng.toFixed(4)}</p>
+                      <p className="font-mono text-[10px] text-slate-400">{s.lat.toFixed(4)}, {s.lng.toFixed(4)}</p>
                     </td>
-                    <td className="px-3 py-3 font-mono text-sm font-semibold tabular-nums text-white">{s.screening_score_100}</td>
+                    <td className="px-3 py-3 font-mono text-sm font-semibold tabular-nums text-white">
+                      <div>{s.screening_score_100}</div>
+                      <div className="mt-1 h-1 w-12 overflow-hidden rounded-full bg-white/[0.07]">
+                        <div className="h-full rounded-full bg-cyan-400/80" style={{ width: `${Math.min(100, s.screening_score_100)}%` }} />
+                      </div>
+                    </td>
                     <td className="px-3 py-3">
                       <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${TIER_PILL[s.risk_tier]}`}>
                         {s.risk_tier}
@@ -457,7 +469,7 @@ function SiteScreenerPage() {
                           <ExternalLink className="h-3 w-3" />
                         </Link>
                       ) : (
-                        <span className="text-[11px] text-slate-500">Outside pockets</span>
+                        <span className="text-[11px] text-slate-400">Outside pockets</span>
                       )}
                     </td>
                   </tr>
@@ -475,7 +487,7 @@ export default function SiteScreenerPageWithSuspense() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full items-center justify-center bg-[#0B1017] font-mono text-xs text-slate-400">
+        <div className="flex h-screen w-full items-center justify-center bg-[#04070D] font-mono text-xs text-slate-400">
           Loading Site Screener…
         </div>
       }

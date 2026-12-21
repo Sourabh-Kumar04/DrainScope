@@ -16,6 +16,7 @@ import {
 import {
   fetchBoundary,
   fetchFlowPaths,
+  fetchForecast,
   fetchMethodology,
   fetchOverlay,
   fetchValidation,
@@ -54,8 +55,6 @@ const StreetViewModal = dynamic(() => import("./StreetViewModal"), { ssr: false 
 const FlowSandbox3DModal = dynamic(() => import("./FlowSandbox3DModal"), { ssr: false });
 const ZoneBriefModal = dynamic(() => import("./ZoneBriefModal"), { ssr: false });
 const LocationInspectorDrawer = dynamic(() => import("./LocationInspectorDrawer"), { ssr: false });
-
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 function parseYear(raw: string | null): ProjectionYear {
   const n = Number(raw);
@@ -252,8 +251,7 @@ export default function CatchmentWorkspace() {
   useEffect(() => {
     if (!SLUG) return;
     const controller = new AbortController();
-    fetch(`${API_BASE}/v1/catchments/${encodeURIComponent(SLUG)}/sar-flood-mask`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchOverlay(SLUG, "sar-flood-mask", controller.signal)
       .then((fc: GenericFeatureCollection | null) => {
         if (controller.signal.aborted) return;
         const has = Boolean(fc && fc.features && fc.features.length > 0);
@@ -333,9 +331,7 @@ export default function CatchmentWorkspace() {
       if (forecastInFlight || controller.signal.aborted) return;
       forecastInFlight = true;
       try {
-        const response = await fetch(`${API_BASE}/v1/catchments/${SLUG}/forecast`, { signal: controller.signal });
-        if (!response.ok) throw new Error(`Forecast request failed (${response.status})`);
-        const data = await response.json() as CatchmentForecastInfo;
+        const data = await fetchForecast(SLUG, controller.signal) as CatchmentForecastInfo;
         if (!controller.signal.aborted) {
           setForecast(data);
           setLayerErrors((prev) => prev.filter((layer) => layer !== "forecast"));
@@ -461,6 +457,10 @@ export default function CatchmentWorkspace() {
     else params.delete("zone");
     if (basemap !== "dark") params.set("style", basemap);
     else params.delete("style");
+    params.delete("lat");
+    params.delete("lng");
+    params.delete("zoom");
+    params.delete("label");
     const next = `${window.location.pathname}?${params.toString()}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", next);
@@ -469,7 +469,6 @@ export default function CatchmentWorkspace() {
 
   const handleCopyShareLink = () => {
     const qs = new URLSearchParams();
-    qs.set("catchment", SLUG);
     qs.set("rain", String(rainfallMmHr));
     qs.set("yr", String(projectionYears));
     qs.set("nbs", String(nbsPct));
@@ -574,7 +573,7 @@ export default function CatchmentWorkspace() {
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto bg-[#04070D] lg:overflow-hidden">
       <div className="grid shrink-0 grid-cols-1 gap-3 p-3 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:grid-cols-12">
-        <div className="relative h-[460px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#06090F] shadow-2xl lg:col-span-8 lg:h-auto lg:min-h-[380px]">
+        <div className="relative h-[460px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#06090F] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_20px_50px_rgba(0,0,0,0.65)] lg:col-span-8 lg:h-auto lg:min-h-[380px]">
           <CatchmentMap
             boundary={boundary}
             defaultCenter={activeCatchment?.center_wgs84}
@@ -625,7 +624,7 @@ export default function CatchmentWorkspace() {
           {/* Top-Left Floating Map Telemetry HUD */}
           <div className="pointer-events-none absolute left-3 top-14 z-20 flex flex-col items-start gap-2 sm:left-3.5 sm:top-3.5">
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-              <div className="rounded-xl border border-white/[0.08] bg-[#06090F]/85 px-3 py-1.5 font-mono text-[10px] shadow-xl backdrop-blur-xl">
+              <div className="rounded-xl border border-white/[0.09] bg-[#060B13]/88 px-3 py-1.5 font-mono text-[10px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-2xl">
                 {selectedZone ? (
                   <span className="text-white">
                     <strong className="text-sky-400">{selectedZone.zone_id}</strong> · {selectedZone.centroid_lat.toFixed(4)}°N, {selectedZone.centroid_lng.toFixed(4)}°E
@@ -669,7 +668,7 @@ export default function CatchmentWorkspace() {
 
           {/* Top-Right Floating Map Toolbar (Streamlined) + 1-Click Map Versions */}
           <div className="pointer-events-none absolute right-3.5 top-3.5 z-30 flex flex-col items-end gap-2">
-            <div className="pointer-events-auto relative z-40 flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#06090F]/90 p-1.5 shadow-2xl backdrop-blur-xl">
+            <div className="pointer-events-auto relative z-40 flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#060B13]/90 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
               <div className="relative hidden w-44 xl:block">
                 <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs focus-within:border-sky-400/70">
                   <Search className="h-3.5 w-3.5 shrink-0 text-sky-400" />
@@ -896,14 +895,14 @@ export default function CatchmentWorkspace() {
                         {ZONE_RAMP_SWATCH.node}
                         <span className="truncate">Severity (Low → Critical)</span>
                       </span>
-                      <span className="shrink-0 font-mono text-[9px] text-slate-500">ramp</span>
+                      <span className="shrink-0 font-mono text-[9px] text-slate-400">ramp</span>
                     </div>
                     <div className="mb-1 flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-2 py-1">
                       <span className="flex min-w-0 items-center gap-2 text-[10px] text-slate-300">
                       {DRAIN_DEFICIT_SWATCH.node}
                       <span className="truncate">Drain-deficit (&gt;150 m gap)</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[9px] text-slate-500">driver</span>
+                    <span className="shrink-0 font-mono text-[9px] text-slate-400">driver</span>
                   </div>
                   {supportingLayers.map((item) => {
                     const statusText =
@@ -940,11 +939,11 @@ export default function CatchmentWorkspace() {
                           </span>
                           {item.label}
                         </span>
-                        <span className={`ml-7 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-500"}`}>
+                        <span className={`ml-7 font-mono text-[9px] ${item.failed ? "text-rose-300" : "text-slate-400"}`}>
                           {statusText}
                         </span>
                       </span>
-                      <span className={`font-mono text-[10px] ${item.active ? "text-sky-400" : "text-slate-500"}`}>
+                      <span className={`font-mono text-[10px] ${item.active ? "text-sky-400" : "text-slate-400"}`}>
                         {item.available && item.count !== undefined ? item.active ? "ON" : "OFF" : "—"}
                       </span>
                     </button>
@@ -1134,17 +1133,17 @@ export default function CatchmentWorkspace() {
       )}
 
       {copiedLink && (
-        <div role="status" className="fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded border border-[#5BB4F8] bg-[#101722] px-4 py-2 font-mono text-xs text-white shadow-2xl">
+        <div role="status" className="fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-sky-400/50 bg-[#070B12]/95 px-4 py-2 font-mono text-xs text-white shadow-2xl backdrop-blur-xl">
           Scenario URL copied to clipboard
         </div>
       )}
       {error && (
-        <div className="fixed left-1/2 top-24 z-50 max-w-lg -translate-x-1/2 rounded border border-rose-500/40 bg-[#251318] px-4 py-2 text-xs text-rose-200 shadow-lg">
+        <div role="alert" className="fixed left-6 top-[116px] z-40 max-w-sm rounded-xl border border-rose-500/40 bg-[#251318]/95 px-4 py-2 text-xs text-rose-200 shadow-2xl backdrop-blur-xl">
           {error}
         </div>
       )}
       {layerErrors.length > 0 && (
-        <div role="status" className="fixed bottom-4 right-4 z-40 max-w-md rounded border border-amber-500/40 bg-[#211b12] px-4 py-2 text-xs text-amber-200 shadow-lg">
+        <div role="status" className="fixed bottom-16 right-4 z-40 max-w-md rounded-xl border border-amber-500/40 bg-[#211b12]/95 px-4 py-2 text-xs text-amber-200 shadow-2xl backdrop-blur-xl">
           Some supporting data did not load: {layerErrors.join(", ")}.
         </div>
       )}

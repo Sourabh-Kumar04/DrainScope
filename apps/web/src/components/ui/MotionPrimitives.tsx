@@ -106,11 +106,15 @@ export function SpotlightCard({
         onMouseLeave?.(e);
       }}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070C14]/88 shadow-[0_14px_38px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-colors hover:border-sky-400/35",
+        "group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#070C14]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_44px_-16px_rgba(0,0,0,0.68)] backdrop-blur-xl transition-all duration-300 hover:border-sky-400/35",
         className,
       )}
       {...props}
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/25 to-transparent"
+      />
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"

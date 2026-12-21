@@ -45,7 +45,7 @@ export default function ScrollToTop({ containerRef }: ScrollToTopProps) {
       onClick={scrollUp}
       aria-label="Scroll back to top"
       title="Back to top"
-      className="fixed bottom-5 right-5 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0B111B]/90 text-[#22D3EE] shadow-xl backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-[#22D3EE] hover:bg-[#131C2B]"
+      className="fixed bottom-5 right-5 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.14] bg-[#070C15]/90 text-sky-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_30px_rgba(0,0,0,0.6)] backdrop-blur-2xl transition hover:-translate-y-0.5 hover:border-sky-400/60 hover:bg-[#0D1625] hover:text-white"
     >
       <ArrowUp className="h-4 w-4" />
     </button>

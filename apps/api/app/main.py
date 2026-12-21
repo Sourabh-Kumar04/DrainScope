@@ -7,7 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.dependencies import get_engine
+from app.routers.basins import router as basins_router
 from app.routers.catchments import router as catchments_router
+from app.routers.insights import router as insights_router
+from app.routers.street import router as street_router
 from app.routers.workspaces import get_scenario_store
 from app.routers.workspaces import router as workspaces_router
 from app.schemas import HealthResponse, ReadinessResponse
@@ -43,13 +46,37 @@ async def lifespan(_app: FastAPI):
             await close_rate_limit_store(settings.rate_limit_redis_url)
 
 
-app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
+OPENAPI_TAGS = [
+    {"name": "System", "description": "Health and readiness probes."},
+    {"name": "Basins", "description": "River basin registry metadata."},
+    {"name": "Catchments", "description": "Catchment metadata, boundary, validation, methodology, and forecasts."},
+    {"name": "Simulation", "description": "Organic zone, H3 grid, portfolio screening, 2D shallow-water, and point inspection."},
+    {"name": "Overlays", "description": "GeoJSON infrastructure, park detention, SAR flood mask, and flow-path layers."},
+    {"name": "Incidents", "description": "Field flood incident reporting, review queues, and verified incident overlays."},
+    {"name": "Briefs", "description": "Executive engineering briefs and PDF exports."},
+    {"name": "Street", "description": "Street-level depth and flood-mask synthesis."},
+    {"name": "Workspaces", "description": "Tenant-scoped saved simulation scenarios."},
+]
+
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    lifespan=lifespan,
+    openapi_tags=OPENAPI_TAGS,
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=[
+        "X-Process-Time-Ms",
+        "RateLimit-Limit",
+        "RateLimit-Remaining",
+        "RateLimit-Reset",
+        "Retry-After",
+    ],
 )
 
 
@@ -59,14 +86,18 @@ async def timing_middleware(request: Request, call_next):
     response = await call_next(request)
     ms = (time.perf_counter() - t0) * 1000
     response.headers["X-Process-Time-Ms"] = f"{ms:.1f}"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
     logger.info("method=%s path=%s status=%s latency_ms=%.1f", request.method, request.url.path, response.status_code, ms)
     return response
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 def health():
-    engine = get_engine()
-    catchments = [c.slug for c in engine.list_catchments()]
+    try:
+        catchments = [c.slug for c in get_engine().list_catchments()]
+    except Exception as exc:  # noqa: BLE001 - health probe reports degraded instead of 500.
+        logger.warning("Health check failed error=%s", type(exc).__name__)
+        catchments = []
     return HealthResponse(
         status="ok" if catchments else "degraded",
         version=settings.app_version,
@@ -117,5 +148,8 @@ async def readiness(response: Response):
     )
 
 
+app.include_router(basins_router)
 app.include_router(catchments_router)
+app.include_router(insights_router)
+app.include_router(street_router)
 app.include_router(workspaces_router)

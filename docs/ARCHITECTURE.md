@@ -65,7 +65,21 @@ For catchment membership, a config may set `catchment_boundary_filename` to a lo
 | `GET` | `/v1/catchments/{slug}/data-sources` | Source citations, product years, available retrieval/source timestamps, filenames, checksums, and caveats from the served provenance manifest |
 | `POST` | `/v1/catchments/{slug}/zones/{zone_id}/brief` | Deterministic hotspot telemetry, nearby incident records, modeled high-risk threshold and screening-area comparison; optional Gemini Google Search synthesis with returned web citations |
 | `POST` | `/v1/catchments/{slug}/zones/{zone_id}/brief/pdf` | Render the returned brief as PDF without repeating model computation or web search |
-| `POST` | `/v1/catchments/street/depth-flood` | Fetches Mapillary frame and computes ground-plane height mask (`Depth-Anything-V2-Small` or NumPy fallback) |
+| `GET` | `/v1/basins` | Canonical river basin registry metadata |
+| `POST` | `/v1/street/depth` | Fetches Mapillary frame and computes ground-plane height mask (`Depth-Anything-V2-Small` or NumPy fallback) |
+| `POST` | `/v1/catchments/{slug}/zones` | Short canonical organic zone simulation route (`/zones/simulate` deprecated alias) |
+| `POST` | `/v1/catchments/{slug}/compare` | Compare two simulation scenarios and return delta counts/scores (`/scenarios/compare` deprecated alias) |
+| `GET` / `POST` | `/v1/catchments/{slug}/reports` | List or submit field flood incident reports (`/incidents/reports` deprecated alias) |
+| `POST` | `/v1/catchments/{slug}/reports/{report_id}/review` | Approve or reject a field incident report (`/incidents/{report_id}/review` deprecated alias) |
+| `GET` | `/v1/catchments/{slug}/sources` | Data source citations (`/data-sources` deprecated alias) |
+| `GET` | `/v1/catchments/{slug}/sar` | Sentinel-1 SAR flood mask GeoJSON (`/sar-flood-mask` deprecated alias) |
+| `GET` | `/v1/catchments/{slug}/flows` | Hydrological flow paths (`/flow-paths` deprecated alias) |
+| `GET` | `/v1/catchments/{slug}/micro` | Street-scale micro-drains GeoJSON (`/micro-drains` deprecated alias) |
+| `GET` | `/v1/catchments/{slug}/zones/{zone_id}/terrain` | 48×48 elevation terrain patch (`/terrain-patch` deprecated alias) |
+| `POST` | `/v1/catchments/{slug}/zones/{zone_id}/sim-2d` | 2D shallow-water physics simulation (`/simulate-2d` deprecated alias) |
+| `GET` | `/v1/catchments/{slug}/export` | Download baseline zones, drains, parks, underpasses, or incidents as GeoJSON or CSV (formula-sanitized) |
+| `GET` | `/v1/catchments/{slug}/search` | Tenant-scoped search across underpasses, drains, parks, and incidents |
+| `GET` | `/v1/catchments/{slug}/alerts` | Live rainfall threshold alerts combining forecast and underpasses |
 
 ---
 

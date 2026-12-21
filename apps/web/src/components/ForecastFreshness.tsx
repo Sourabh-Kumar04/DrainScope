@@ -31,7 +31,7 @@ export default function ForecastFreshness({ source, retrievedAtUtc, cacheAgeSeco
   const label = source === "open_meteo_live" ? "Open-Meteo response retrieved" : "Seasonal reference response";
 
   return (
-    <span title={`DrainScope response retrieval time (UTC): ${retrievedAtUtc}. This is not the weather model run time.`} className={staleLiveResponse ? "text-amber-300" : "text-slate-500"}>
+    <span title={`DrainScope response retrieval time (UTC): ${retrievedAtUtc}. This is not the weather model run time.`} className={staleLiveResponse ? "text-amber-300" : "text-slate-400"}>
       {label} {formatAge(ageSeconds)} ago
       {staleLiveResponse && " · stale; automatic refresh is enabled"}
     </span>
