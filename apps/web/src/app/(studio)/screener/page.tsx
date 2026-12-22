@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Crosshair, Download, ExternalLink, Play } from "lucide-react";
 import { screenPortfolioSites } from "@/lib/api";
@@ -163,7 +163,12 @@ function SiteScreenerPage() {
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [runSeq, setRunSeq] = useState(0);
+  const runAbortRef = useRef<AbortController | null>(null);
   const parsedCsv = useMemo(() => parseSitesCsv(csvText), [csvText]);
+
+  useEffect(() => () => {
+    runAbortRef.current?.abort();
+  }, []);
 
   const handleRun = async () => {
     if (csvInputError) {
@@ -182,23 +187,32 @@ function SiteScreenerPage() {
       setError("No valid rows found. Use format: Site Name,lat,lng.");
       return;
     }
+    runAbortRef.current?.abort();
+    const controller = new AbortController();
+    runAbortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await screenPortfolioSites(slug, {
-        sites,
-        rainfall_mm_hr: rain,
-        projection_years: yr,
-        nbs_impervious_reduction_pct: nbsPct,
-        park_detention_enabled: nbsPct > 0,
-      });
+      const res = await screenPortfolioSites(
+        slug,
+        {
+          sites,
+          rainfall_mm_hr: rain,
+          projection_years: yr,
+          nbs_impervious_reduction_pct: nbsPct,
+          park_detention_enabled: nbsPct > 0,
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
       setResult({ ...res, sites: res.sites.map((item) => ({ ...item })) });
       setRunSeq((n) => n + 1);
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
       setResult(null);
       setError(err instanceof Error ? err.message : "Screening failed");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 

@@ -169,9 +169,15 @@ def run_hydro_2d(
     perimeter[:, -1] = True
     sqrt_b_slope = float(np.sqrt(max(cfg.boundary_slope, 1e-6)))
 
-    # Precompute face roughness
+    # Precompute face roughness inverses and reusable workspace buffers
     n_x = 0.5 * (n_grid[:, :-1] + n_grid[:, 1:])
     n_y = 0.5 * (n_grid[:-1, :] + n_grid[1:, :])
+    inv_n_x = 1.0 / n_x
+    inv_n_y = 1.0 / n_y
+    inv_min_n = 1.0 / float(np.min(n_grid))
+    inv_dx = 1.0 / dx
+    has_drains = bool(drain_rate_m_s > 0.0 and np.any(drains))
+    total_out = np.zeros((ny, nx), dtype=np.float64)
 
     # State variables
     h = np.zeros((ny, nx), dtype=np.float64)
@@ -192,11 +198,11 @@ def run_hydro_2d(
     while t < cfg.duration_sec - 1e-9:
         # Adaptive CFL time step bounded by [dt_min, dt_max]
         wse = bed + h
-        sx_max = float(np.max(np.abs(wse[:, :-1] - wse[:, 1:]))) / dx
-        sy_max = float(np.max(np.abs(wse[:-1, :] - wse[1:, :]))) / dx
+        sx_max = float(np.max(np.abs(wse[:, :-1] - wse[:, 1:]))) * inv_dx
+        sy_max = float(np.max(np.abs(wse[:-1, :] - wse[1:, :]))) * inv_dx
         s_max = max(sx_max, sy_max, 1e-6)
         h_max = float(np.max(h))
-        v_est = (1.0 / float(np.min(n_grid))) * (max(h_max, 1e-4) ** (2.0 / 3.0)) * (s_max ** 0.5)
+        v_est = inv_min_n * (max(h_max, 1e-4) ** (2.0 / 3.0)) * (s_max ** 0.5)
         dt_cfl = 0.35 * dx / max(v_est, 0.25)
         dt = min(max(dt_cfl, cfg.dt_min_sec), cfg.dt_max_sec, cfg.duration_sec - t)
 
@@ -215,7 +221,7 @@ def run_hydro_2d(
         total_infil_m3 += float(np.sum(infil)) * cell_area
 
         # 3. OSM drain conveyance sink
-        if drain_rate_m_s > 0.0 and np.any(drains):
+        if has_drains:
             drained = np.where(drains, np.minimum(h, drain_rate_m_s * dt), 0.0)
             h -= drained
             total_drained_m3 += float(np.sum(drained)) * cell_area
@@ -232,19 +238,19 @@ def run_hydro_2d(
         # X-direction faces (left -> right positive)
         dw_x = wse[:, :-1] - wse[:, 1:]
         h_up_x = np.where(dw_x >= 0.0, h[:, :-1], h[:, 1:])
-        q_x_mag = (1.0 / n_x) * np.power(np.maximum(h_up_x, 0.0), 5.0 / 3.0) * np.sqrt(np.abs(dw_x) / dx)
-        dh_x_mag = np.minimum(q_x_mag * (dt / dx), 0.25 * np.abs(dw_x))
+        q_x_mag = inv_n_x * np.power(np.maximum(h_up_x, 0.0), 5.0 / 3.0) * np.sqrt(np.abs(dw_x) * inv_dx)
+        dh_x_mag = np.minimum(q_x_mag * (dt * inv_dx), 0.25 * np.abs(dw_x))
         dh_x = np.where(dw_x >= 0.0, dh_x_mag, -dh_x_mag)
 
         # Y-direction faces (top -> bottom positive)
         dw_y = wse[:-1, :] - wse[1:, :]
         h_up_y = np.where(dw_y >= 0.0, h[:-1, :], h[1:, :])
-        q_y_mag = (1.0 / n_y) * np.power(np.maximum(h_up_y, 0.0), 5.0 / 3.0) * np.sqrt(np.abs(dw_y) / dx)
-        dh_y_mag = np.minimum(q_y_mag * (dt / dx), 0.25 * np.abs(dw_y))
+        q_y_mag = inv_n_y * np.power(np.maximum(h_up_y, 0.0), 5.0 / 3.0) * np.sqrt(np.abs(dw_y) * inv_dx)
+        dh_y_mag = np.minimum(q_y_mag * (dt * inv_dx), 0.25 * np.abs(dw_y))
         dh_y = np.where(dw_y >= 0.0, dh_y_mag, -dh_y_mag)
 
         # Limit total outgoing volume per cell to <= 0.9 * h
-        total_out = np.zeros((ny, nx), dtype=np.float64)
+        total_out.fill(0.0)
         total_out[:, :-1] += np.maximum(dh_x, 0.0)
         total_out[:, 1:] += np.maximum(-dh_x, 0.0)
         total_out[:-1, :] += np.maximum(dh_y, 0.0)

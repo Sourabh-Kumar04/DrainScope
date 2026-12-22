@@ -579,7 +579,9 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     });
 
     for (const ev of ["dragstart", "zoomstart"] as const) map.on(ev, () => setHoverInfo(null));
-    map.getCanvas().addEventListener("mouseleave", () => setHoverInfo(null));
+    const canvas = map.getCanvas();
+    const onCanvasLeave = () => setHoverInfo(null);
+    canvas.addEventListener("mouseleave", onCanvasLeave);
     mapRef.current = map;
 
     const ro = new ResizeObserver(() => { try { map.resize(); } catch { /* best-effort MapLibre lifecycle guard */ } });
@@ -588,6 +590,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
     window.addEventListener("keydown", onEsc);
     return () => {
       ro.disconnect();
+      canvas.removeEventListener("mouseleave", onCanvasLeave);
       window.removeEventListener("keydown", onEsc);
       if (overlayRef.current) {
         try { map.removeControl(overlayRef.current as unknown as maplibregl.IControl); } catch { /* best-effort MapLibre lifecycle guard */ }

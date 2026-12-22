@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import re
+from collections import OrderedDict
 from pathlib import Path
 
 import duckdb
@@ -544,7 +545,7 @@ class CatchmentEngine:
         self._authority_cache: dict[
             str, tuple[FileSignature, list[tuple[tuple[float, float, float, float], dict, dict]]]
         ] = {}
-        self._sim_zones_cache: dict[tuple, OrganicZonesResponse] = {}
+        self._sim_zones_cache: OrderedDict[tuple, OrganicZonesResponse] = OrderedDict()
 
     def _load_config(self, slug: str) -> dict:
         slug = _validate_slug(slug)
@@ -1609,6 +1610,7 @@ class CatchmentEngine:
         )
         cached_sim = self._sim_zones_cache.get(cache_key)
         if cached_sim is not None:
+            self._sim_zones_cache.move_to_end(cache_key)
             if cached_sim.summary.workspace_id == workspace_id:
                 return cached_sim
             return cached_sim.model_copy(
@@ -1865,9 +1867,9 @@ class CatchmentEngine:
             zones_geojson=GeoJSONFeatureCollection(features=out_features),
         )
         if len(self._sim_zones_cache) >= 16:
-            oldest = next(iter(self._sim_zones_cache))
-            self._sim_zones_cache.pop(oldest, None)
+            self._sim_zones_cache.popitem(last=False)
         self._sim_zones_cache[cache_key] = resp
+        self._sim_zones_cache.move_to_end(cache_key)
         return resp
 
     def screen_sites(
