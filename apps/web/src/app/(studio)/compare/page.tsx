@@ -40,7 +40,7 @@ function TierDistributionBar({ label, summary }: { label: string; summary: Catch
       <div className="mb-1.5 flex items-center justify-between text-[11px]">
         <span className="font-mono uppercase tracking-wider text-slate-300">{label}</span>
         <span className="font-mono text-slate-400">
-          Mean WSI <strong className="text-white">{summary.mean_wsi.toFixed(1)}</strong> · {summary.total_hexes.toLocaleString()} cells
+          Mean WSI <strong className="text-white">{summary.mean_wsi.toFixed(2)}</strong> · {summary.total_hexes.toLocaleString()} cells
         </span>
       </div>
       <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-900 ring-1 ring-white/10">
@@ -403,8 +403,8 @@ export default function ComparePage() {
                 {result.delta.mean_wsi_delta > 0 ? "+" : ""}
                 {result.delta.mean_wsi_delta.toFixed(2)}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-slate-500">
-                {result.baseline_summary.mean_wsi.toFixed(1)} → {result.candidate_summary.mean_wsi.toFixed(1)}
+              <div className="mt-1 font-mono text-[11px] text-slate-400">
+                {result.baseline_summary.mean_wsi.toFixed(2)} → {result.candidate_summary.mean_wsi.toFixed(2)}
               </div>
             </SpotlightCard>
             <SpotlightCard className="p-4">
@@ -413,7 +413,7 @@ export default function ComparePage() {
                 {result.delta.critical_count_delta > 0 ? "+" : ""}
                 {result.delta.critical_count_delta.toLocaleString()}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-slate-500">
+              <div className="mt-1 font-mono text-[11px] text-slate-400">
                 {result.baseline_summary.critical_count.toLocaleString()} → {result.candidate_summary.critical_count.toLocaleString()}
               </div>
             </SpotlightCard>
@@ -423,7 +423,7 @@ export default function ComparePage() {
                 {result.delta.high_count_delta > 0 ? "+" : ""}
                 {result.delta.high_count_delta.toLocaleString()}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-slate-500">
+              <div className="mt-1 font-mono text-[11px] text-slate-400">
                 {result.baseline_summary.high_count.toLocaleString()} → {result.candidate_summary.high_count.toLocaleString()}
               </div>
             </SpotlightCard>
@@ -433,8 +433,8 @@ export default function ComparePage() {
                 {result.delta.mean_ips_delta > 0 ? "+" : ""}
                 {result.delta.mean_ips_delta.toFixed(2)}
               </div>
-              <div className="mt-1 font-mono text-[11px] text-slate-500">
-                {result.baseline_summary.mean_ips.toFixed(1)} → {result.candidate_summary.mean_ips.toFixed(1)}
+              <div className="mt-1 font-mono text-[11px] text-slate-400">
+                {result.baseline_summary.mean_ips.toFixed(2)} → {result.candidate_summary.mean_ips.toFixed(2)}
               </div>
             </SpotlightCard>
           </div>
