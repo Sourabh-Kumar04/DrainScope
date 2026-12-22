@@ -247,7 +247,7 @@ function ZoneDossierInner() {
                 ~{activeZone.est_ponding_cm} <span className="font-mono text-xs font-normal text-slate-400">cm</span>
               </div>
               <div className="mt-1 font-mono text-[11px] text-slate-400">
-                Onset &ge;{activeZone.rain_to_flood_mm} mm/hr
+                Onset {activeZone.rain_to_flood_mm >= 150 ? ">150" : `≥${activeZone.rain_to_flood_mm}`} mm/hr
               </div>
             </SpotlightCard>
             <SpotlightCard className="p-4">

@@ -446,7 +446,9 @@ export default function HydroTelemetryPane({
                     <td className="px-3.5 py-2 font-semibold text-white">{z.zone_id}</td>
                     <td className={`px-2.5 py-2 font-semibold ${TIER_CLASS[z.risk_tier]}`}>{z.risk_tier}</td>
                     <td className="px-2.5 py-2 tabular-nums text-rose-300">~{z.est_ponding_cm} cm</td>
-                    <td className="px-3.5 py-2 text-right tabular-nums text-sky-400">&ge;{z.rain_to_flood_mm}mm</td>
+                    <td className="px-3.5 py-2 text-right tabular-nums text-sky-400">
+                      {z.rain_to_flood_mm >= 150 ? ">150" : `≥${z.rain_to_flood_mm}`}mm
+                    </td>
                   </tr>
                 );
               })}

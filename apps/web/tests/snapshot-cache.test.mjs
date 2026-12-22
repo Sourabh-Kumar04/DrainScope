@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import path from "node:path";
 
@@ -98,4 +98,28 @@ test("studio pages exist for all advertised routes", () => {
     const content = readFileSync(path.join(appDir, rel), "utf8");
     assert.ok(content.length > 0, `Expected non-empty route file ${rel}`);
   }
+});
+
+test("all TSX buttons specify an explicit type attribute", () => {
+  const srcRoot = path.resolve(import.meta.dirname, "../src");
+  const walk = (dir) =>
+    readdirSync(dir).flatMap((name) => {
+      const full = path.join(dir, name);
+      return statSync(full).isDirectory() ? walk(full) : full.endsWith(".tsx") ? [full] : [];
+    });
+  for (const file of walk(srcRoot)) {
+    const content = readFileSync(file, "utf8");
+    for (const match of content.matchAll(/<button\b[^>]*>/gs)) {
+      assert.match(match[0], /\btype=/, `Missing type= on <button> in ${path.relative(srcRoot, file)}`);
+    }
+  }
+});
+
+test("landing and about pages avoid misleading Spatial AUC / Basins labels", () => {
+  const landing = readFileSync(path.resolve(import.meta.dirname, "../src/app/page.tsx"), "utf8");
+  const about = readFileSync(path.resolve(import.meta.dirname, "../src/app/(studio)/about/page.tsx"), "utf8");
+  assert.equal(/Spatial AUC/i.test(landing), false, "Landing must not label in-sample ROC-AUC as Spatial AUC");
+  assert.equal(/label:\s*"Basins"/.test(landing), false, "Landing must label flood zones as Flood Zones, not Basins");
+  assert.match(about, /pr_auc/, "/about must display baseline PR-AUC");
+  assert.equal(/calibrated_roc_auc\.toFixed\(3\)\}\*/.test(about), false, "/about headline must not be rewritten by calibration");
 });

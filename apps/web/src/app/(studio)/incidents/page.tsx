@@ -150,7 +150,7 @@ export default function IncidentsPage() {
           </>
         }
         title="Field Incidents"
-        description="Log verified street waterlogging observations and review pending submissions before publishing them to the live map."
+        description="Submit street waterlogging observations and review pending submissions before publishing them to the live map."
       />
 
       <div className="grid gap-6 lg:grid-cols-12">

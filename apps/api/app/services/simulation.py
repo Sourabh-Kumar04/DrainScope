@@ -1732,7 +1732,8 @@ class CatchmentEngine:
             sink_max_m = _clean_sink_m(p.get("sink_max_m", 0.0))
             underpass_trap = bool(p.get("underpass_trap", False))
             area_ha = float(p.get("area_ha", 0.5))
-            park_name = str(p.get("park_name", "None mapped"))
+            raw_park_name = str(p.get("park_name", "None mapped"))
+            park_name = "Retention Pond" if raw_park_name == "water=pond" else raw_park_name
 
             runoff_c = 0.25 + 0.65 * runoff_n
             area_sqm = area_ha * 10000.0
@@ -1990,7 +1991,7 @@ class CatchmentEngine:
                     )
                 )
             else:
-                # Inside Barapullah catchment but outside all >=0.38 pooling pockets
+                # Inside active catchment but outside all >=0.38 pooling pockets
                 nd = _nearest_anchor([site.lng, site.lat], drain_anchors)
                 npark = _nearest_anchor([site.lng, site.lat], park_anchors)
                 d_drain = (

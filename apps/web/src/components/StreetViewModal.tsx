@@ -469,7 +469,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
 
           <div className="flex items-center gap-2">
             <a href={googleStreetViewUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1 text-[11px] font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white">Google<ExternalLink className="h-3 w-3" /></a>
-            <button onClick={onClose} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={onClose} aria-label="Close street view" className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
         </div>
 
@@ -516,7 +516,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           {status === "ready" && activeTab === "explore_360" && (
             <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/15 bg-[#0C121A]/92 px-4 py-2 text-xs text-slate-200 backdrop-blur-md">
               <span>Navigate along the street, then run Depth-Anything-V2 on this angle:</span>
-              <button onClick={() => setActiveTab("live_flood")} className="rounded-full bg-[#22C5E5] px-3 py-1 text-[11px] font-bold text-[#080B10]">Simulate Flood Here</button>
+              <button type="button" onClick={() => setActiveTab("live_flood")} className="rounded-full bg-[#22C5E5] px-3 py-1 text-[11px] font-bold text-[#080B10]">Simulate Flood Here</button>
             </div>
           )}
 
@@ -554,7 +554,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 bg-[#0C121A] px-5 py-3">
           <div className="flex items-center gap-3">
-            <button onClick={() => setIsPlaying((v) => !v)} className={`flex items-center gap-1.5 rounded-xl border px-4 py-1.5 text-xs font-bold transition ${isPlaying ? "border-amber-400/55 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30" : "border-sky-400/55 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950"}`}>
+            <button type="button" onClick={() => setIsPlaying((v) => !v)} className={`flex items-center gap-1.5 rounded-xl border px-4 py-1.5 text-xs font-bold transition ${isPlaying ? "border-amber-400/55 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30" : "border-sky-400/55 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950"}`}>
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               {isPlaying ? "Pause Flow" : "Play Flow"}
             </button>
@@ -575,7 +575,7 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
           </div>
 
           {activeTab === "live_flood" && (
-            <button onClick={() => setNbsEnabled((v) => !v)} className={`flex items-center gap-2 rounded-xl border px-4 py-1.5 text-xs font-semibold transition ${nbsEnabled ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100" : "border-white/15 bg-white/[0.05] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200"}`}>
+            <button type="button" onClick={() => setNbsEnabled((v) => !v)} className={`flex items-center gap-2 rounded-xl border px-4 py-1.5 text-xs font-semibold transition ${nbsEnabled ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100" : "border-white/15 bg-white/[0.05] text-slate-200 hover:border-emerald-400/45 hover:text-emerald-200"}`}>
               <Trees className="h-3.5 w-3.5" />
               {nbsEnabled ? "Green & Park Relief Active (-48% depth)" : "Test Green & Park Relief"}
             </button>

@@ -113,7 +113,7 @@ export default function LandingPage() {
                 3D flood physics across Delhi NCR.
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">
-                Real-time 30m terrain relief, 2D shallow-water solver, and click-anywhere street diagnostics.
+                Interactive 30m terrain relief, 2D shallow-water solver, and click-anywhere street diagnostics.
               </p>
             </div>
 

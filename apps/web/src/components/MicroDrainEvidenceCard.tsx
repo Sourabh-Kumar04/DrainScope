@@ -112,6 +112,7 @@ export default function MicroDrainEvidenceCard({ drain, onClose }: MicroDrainEvi
           )}
         </div>
         <button
+          type="button"
           onClick={onClose}
           aria-label="Close inlet inspector"
           className="rounded p-1 text-slate-400 transition hover:bg-[#1C2330] hover:text-white"

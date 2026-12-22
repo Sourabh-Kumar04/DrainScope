@@ -104,7 +104,7 @@ export default function ZoneBriefModal({
       } catch (err) {
         if (!controller.signal.aborted) {
           // The provider chain fails loud: surface the API sentence verbatim and never
-          // substitute deterministic fallback prose.
+          // Backend falls back to an honest deterministic_local brief when no LLM provider responds.
           setError(err instanceof Error ? err.message : BRIEF_UNAVAILABLE_MESSAGE);
         }
       } finally {
@@ -267,7 +267,9 @@ export default function ZoneBriefModal({
               </div>
               <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Est. High-Risk Threshold</p>
-                <p className="mt-1 text-base font-bold text-[#22C5E5] print:text-sky-700">&ge;{brief.rain_to_flood_mm} mm/hr</p>
+                <p className="mt-1 text-base font-bold text-[#22C5E5] print:text-sky-700">
+                  {brief.rain_to_flood_mm >= 150 ? ">150 mm/hr" : `≥${brief.rain_to_flood_mm} mm/hr`}
+                </p>
               </div>
               <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 print:border-slate-300 print:bg-slate-50">
                 <p className="font-sans text-[10px] text-[#94A3B8] print:text-slate-600">Impervious Cover</p>
@@ -324,7 +326,9 @@ export default function ZoneBriefModal({
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] print:text-slate-600">
                   Nearby NbS Detention Candidate
                 </p>
-                <p className="mt-1 font-semibold text-white print:text-black">{brief.park_name}</p>
+                <p className="mt-1 font-semibold text-white print:text-black">
+                  {brief.park_name === "water=pond" ? "Retention Pond" : brief.park_name}
+                </p>
                 <p className="font-mono text-[11px] text-emerald-400 print:text-emerald-700">
                   {brief.park_capacity_kl > 0 ? `~${brief.park_capacity_kl.toLocaleString()} KL storage` : "No >=0.25 ha park mapped <=350m"}
                 </p>

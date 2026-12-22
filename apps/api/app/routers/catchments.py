@@ -166,8 +166,8 @@ def get_catchment_boundary(
         return engine.get_boundary_geojson(slug)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND_DETAIL) from None
 
 
 @router.get(

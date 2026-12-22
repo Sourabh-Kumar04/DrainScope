@@ -262,7 +262,7 @@ function SiteScreenerPage() {
         title="Site Flood Check"
         actions={
           result ? (
-            <button
+            <button type="button"
               onClick={handleExport}
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-4 py-2 font-mono text-xs font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25 hover:text-white"
             >
@@ -383,7 +383,7 @@ function SiteScreenerPage() {
             </div>
           </div>
 
-          <button
+          <button type="button"
             onClick={handleRun}
             disabled={loading || Boolean(csvInputError)}
             className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 via-cyan-400 to-teal-300 py-2.5 text-xs font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.28)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"

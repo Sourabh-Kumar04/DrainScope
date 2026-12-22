@@ -73,16 +73,16 @@ export default function MethodologyModal({ methodology, validation, onClose }: M
             {validation?.roc_auc != null && (
               <div className="mt-2.5 grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-4">
                 <div>
-                  <span className="text-slate-400">ROC-AUC:</span>{" "}
-                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.roc_auc}</strong>
+                  <span className="text-slate-400">{validation.validated ? "Holdout ROC-AUC:" : "In-Sample ROC-AUC:"}</span>{" "}
+                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.roc_auc.toFixed(3)}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400">PR-AUC:</span>{" "}
-                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.pr_auc}</strong>
+                  <span className="text-slate-400">{validation.validated ? "Holdout PR-AUC:" : "In-Sample PR-AUC:"}</span>{" "}
+                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.pr_auc != null ? validation.pr_auc.toFixed(3) : "—"}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400">Top 10% Gain:</span>{" "}
-                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.lift_top_10_pct}x</strong>
+                  <span className="text-slate-400">Top 10% Lift:</span>{" "}
+                  <strong className={validation.validated ? "text-emerald-300" : "text-amber-300"}>{validation.lift_top_10_pct != null ? `${validation.lift_top_10_pct.toFixed(2)}x` : "—"}</strong>
                 </div>
                 <div>
                   <span className="text-slate-400">Incidents:</span>{" "}

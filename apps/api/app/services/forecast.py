@@ -1,4 +1,4 @@
-# Live 72-hour South Delhi precipitation & antecedent moisture outlook via Open-Meteo.
+# Live 72-hour catchment precipitation & antecedent moisture outlook via Open-Meteo.
 
 import datetime
 import json

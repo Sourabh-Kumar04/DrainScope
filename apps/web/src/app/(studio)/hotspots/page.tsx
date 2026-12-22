@@ -189,7 +189,7 @@ function HotspotsRegisterPage() {
       "| :- | :--- | :--- | :---: | :---: | :--- | :---: | :---: | :--- |",
       ...top.map(
         (z, i) =>
-          `| ${i + 1} | ${z.zone_id} | ${z.risk_tier} | ~${z.est_ponding_cm} cm | ≥${z.rain_to_flood_mm} mm/hr | ${z.nearest_drain_name} (${z.nearest_drain_m}m) | ${z.underpass_trap ? "Yes" : "No"} | ~${z.park_offset_pct}% | ${z.centroid_lat.toFixed(4)}, ${z.centroid_lng.toFixed(4)} |`,
+          `| ${i + 1} | ${z.zone_id} | ${z.risk_tier} | ~${z.est_ponding_cm} cm | ${z.rain_to_flood_mm >= 150 ? ">150" : `≥${z.rain_to_flood_mm}`} mm/hr | ${z.nearest_drain_name} (${z.nearest_drain_m}m) | ${z.underpass_trap ? "Yes" : "No"} | ~${z.park_offset_pct}% | ${z.centroid_lat.toFixed(4)}, ${z.centroid_lng.toFixed(4)} |`,
       ),
       "",
       "## Action Tasks",
@@ -235,7 +235,7 @@ function HotspotsRegisterPage() {
               <Download className="h-3.5 w-3.5" />
               CSV ({rows.length.toLocaleString()})
             </button>
-            <button
+            <button type="button"
               onClick={handleExportGeoJson}
               disabled={rows.length === 0}
               className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/45 bg-sky-500/18 px-3.5 py-2 font-semibold text-sky-200 transition hover:border-sky-300 hover:bg-sky-500/28 hover:text-white disabled:opacity-40"
@@ -336,32 +336,32 @@ function HotspotsRegisterPage() {
               <th className="px-4 py-3">Zone</th>
               <th className="px-3 py-3">Tier</th>
               <th aria-sort={ariaSortFor("ips_score")} className="px-3 py-3">
-                <button onClick={() => toggleSort("ips_score")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("ips_score")} className="inline-flex items-center gap-1 hover:text-white">
                   Priority <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th aria-sort={ariaSortFor("wsi_score")} className="px-3 py-3">
-                <button onClick={() => toggleSort("wsi_score")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("wsi_score")} className="inline-flex items-center gap-1 hover:text-white">
                   Susceptibility <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th aria-sort={ariaSortFor("est_ponding_cm")} className="px-3 py-3">
-                <button onClick={() => toggleSort("est_ponding_cm")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("est_ponding_cm")} className="inline-flex items-center gap-1 hover:text-white">
                   Depth <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th aria-sort={ariaSortFor("rain_to_flood_mm")} className="px-3 py-3">
-                <button onClick={() => toggleSort("rain_to_flood_mm")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("rain_to_flood_mm")} className="inline-flex items-center gap-1 hover:text-white">
                   Onset <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th aria-sort={ariaSortFor("nearest_drain_m")} className="px-3 py-3">
-                <button onClick={() => toggleSort("nearest_drain_m")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("nearest_drain_m")} className="inline-flex items-center gap-1 hover:text-white">
                   Nearest Drain <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
               <th aria-sort={ariaSortFor("park_offset_pct")} className="px-3 py-3">
-                <button onClick={() => toggleSort("park_offset_pct")} className="inline-flex items-center gap-1 hover:text-white">
+                <button type="button" onClick={() => toggleSort("park_offset_pct")} className="inline-flex items-center gap-1 hover:text-white">
                   Park Relief <ArrowUpDown className="h-3 w-3" />
                 </button>
               </th>
@@ -423,7 +423,9 @@ function HotspotsRegisterPage() {
                       />
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">&ge;{z.rain_to_flood_mm} mm/hr</td>
+                  <td className="whitespace-nowrap px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">
+                    {z.rain_to_flood_mm >= 150 ? ">150 mm/hr" : `≥${z.rain_to_flood_mm} mm/hr`}
+                  </td>
                   <td className="px-3 py-3">
                     <p className="text-slate-200">{z.nearest_drain_name}</p>
                     <p className="font-mono text-[10px] tabular-nums text-slate-400">{z.nearest_drain_m} m</p>

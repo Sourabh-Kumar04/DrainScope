@@ -201,7 +201,7 @@ export default function ComparePage() {
           </>
         }
         title="Compare Scenarios"
-        description="Measure exact risk-tier shifts, mean WSI deltas, and top-impacted zones between two storm and intervention states."
+        description="Measure modeled risk-tier shifts, mean WSI deltas, and top-impacted zones between two storm and intervention states."
         actions={
           <>
             <button

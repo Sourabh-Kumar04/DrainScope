@@ -91,7 +91,7 @@ function AnalyticsRoiPage() {
 
   const topParks = useMemo<ParkRoiRow[]>(() => {
     const map = new Map<string, { areaSqm: number; capKl: number; zones: number; sampleZoneId: string }>();
-    const EXCLUDED_NAMES = new Set(["none mapped", "public park", "unnamed park"]);
+    const EXCLUDED_NAMES = new Set(["none mapped", "public park", "unnamed park", "retention pond", "water=pond"]);
     for (const z of zones) {
       const pname = (z.park_name || "").trim();
       const lower = pname.toLowerCase();
@@ -99,7 +99,7 @@ function AnalyticsRoiPage() {
       if (z.park_capacity_kl <= 0 || z.nearest_park_m > 350) continue;
       const prev = map.get(pname);
       if (prev) prev.zones += 1;
-      else map.set(z.park_name, { areaSqm: z.park_area_sqm, capKl: z.park_capacity_kl, zones: 1, sampleZoneId: z.zone_id });
+      else map.set(pname, { areaSqm: z.park_area_sqm, capKl: z.park_capacity_kl, zones: 1, sampleZoneId: z.zone_id });
     }
     return [...map.entries()]
       .map(([parkName, info]) => ({

@@ -799,7 +799,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                 ),
               }))}
             />
-            <button onClick={onClose} aria-label="Close 3D simulator" className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={onClose} aria-label="Close 3D simulator" className="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
           </div>
         </div>
 
@@ -857,7 +857,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
           <div className="flex w-[286px] shrink-0 flex-col justify-between border-l border-white/10 bg-[#0B111B] p-4">
             <div className="space-y-4">
               <div className="flex gap-2">
-                <button
+                <button type="button"
                   disabled={webglUnavailable}
                   onClick={() => setIsPlaying((v) => !v)}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
@@ -869,7 +869,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   {isPlaying ? "Pause" : "Resume"}
                 </button>
-                <button disabled={webglUnavailable} onClick={() => setResetNonce((n) => n + 1)} title="Reset simulation" className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-500/22 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={webglUnavailable} onClick={() => setResetNonce((n) => n + 1)} title="Reset simulation" className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-500/22 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" /></button>
               </div>
 
               <div>
@@ -882,7 +882,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   ] as const).map((t) => {
                     const Icon = t.icon;
                     return (
-                      <button key={t.id} disabled={webglUnavailable} onClick={() => setToolMode(t.id)} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${toolMode === t.id ? t.activeCls : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.08]"}`}>
+                      <button type="button" key={t.id} disabled={webglUnavailable} onClick={() => setToolMode(t.id)} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${toolMode === t.id ? t.activeCls : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.08]"}`}>
                         <Icon className="h-3.5 w-3.5 shrink-0" />
                         <span>{t.label}</span>
                       </button>
@@ -931,7 +931,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
               <p className="mb-2 flex items-center gap-1.5 font-bold uppercase tracking-wider text-cyan-300">
                 <BarChart3 className="h-3 w-3" />Backend Solver
               </p>
-              <button
+              <button type="button"
                 onClick={() => {
                   if (!patch) return;
                   setBackendSolverLoading(true);
