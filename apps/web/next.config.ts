@@ -4,11 +4,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   async redirects() {
     return [
-      { source: "/workspace", destination: "/map", permanent: false },
-      { source: "/workspace/hotspots", destination: "/hotspots", permanent: false },
-      { source: "/workspace/screener", destination: "/screener", permanent: false },
-      { source: "/workspace/analytics", destination: "/impact", permanent: false },
-      { source: "/methodology", destination: "/about", permanent: false },
+      { source: "/workspace", destination: "/map?from=legacy", permanent: false },
+      { source: "/workspace/hotspots", destination: "/hotspots?from=legacy", permanent: false },
+      { source: "/workspace/screener", destination: "/screener?from=legacy", permanent: false },
+      { source: "/workspace/analytics", destination: "/impact?from=legacy", permanent: false },
+      { source: "/methodology", destination: "/about?from=legacy", permanent: false },
     ];
   },
   reactStrictMode: true,

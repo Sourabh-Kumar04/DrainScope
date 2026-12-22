@@ -542,6 +542,9 @@ export default function HydroTelemetryPane({
           {savedOpen && (
             <div className="mt-2 rounded-xl border border-white/[0.09] bg-[#060A12]/90 p-2.5">
               {storageError && <p role="alert" className="mb-1.5 text-[10px] text-rose-300">{storageError}</p>}
+              <p className="mb-1.5 font-mono text-[10px] text-slate-400">
+                Workspace-scoped storage (durable when PostgreSQL is configured; ephemeral on SQLite serverless restarts).
+              </p>
               <div className="flex gap-1.5">
                 <input
                   type="text"

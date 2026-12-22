@@ -285,16 +285,98 @@ def _query_hash(telemetry: dict[str, Any], research_query: str) -> str:
     return hashlib.sha256(digest_src.encode("utf-8")).hexdigest()
 
 
+def build_deterministic_brief(telemetry: dict[str, Any]) -> dict[str, Any]:
+    """Build an honest, non-fabricated brief solely from local model telemetry."""
+    zone_id = str(telemetry.get("zone_id") or "Zone")
+    tier = str(telemetry.get("risk_tier") or "Moderate")
+    headline = str(telemetry.get("headline") or f"{zone_id} screening assessment")
+    scenario = str(telemetry.get("scenario") or "60 mm/hr")
+    ponding_cm = telemetry.get("est_ponding_cm")
+    runoff_kl = telemetry.get("runoff_volume_kl")
+    onset_mm = telemetry.get("rain_to_flood_mm")
+    imp_pct = telemetry.get("impervious_pct")
+    drain_name = str(telemetry.get("nearest_drain_name") or "nearest mapped drain")
+    drain_m = telemetry.get("nearest_drain_m")
+    park_name = str(telemetry.get("park_name") or "None mapped")
+    park_kl = telemetry.get("park_capacity_kl")
+    incidents = list(telemetry.get("nearby_incidents") or [])
+    drivers = list(telemetry.get("modeled_cause_indicators") or [])
+    det_actions = [str(a) for a in (telemetry.get("deterministic_actions") or []) if str(a).strip()]
+
+    summary_parts = [f"{zone_id} screens as {tier} under {scenario} ({headline})."]
+    if ponding_cm is not None and runoff_kl is not None:
+        summary_parts.append(
+            f"Estimated ponding is ~{ponding_cm} cm with ~{runoff_kl} KL 1-hour runoff"
+            + (f" (onset threshold ≥{onset_mm} mm/hr)." if onset_mm is not None else ".")
+        )
+    if imp_pct is not None and drain_m is not None:
+        summary_parts.append(
+            f"Surface cover is ~{imp_pct}% impervious, ~{drain_m} m from {drain_name}."
+        )
+    summary_parts.append(
+        "Generated deterministically from local model telemetry (no live LLM or web research provider responded)."
+    )
+
+    if incidents:
+        names = ", ".join(str(i.get("name") or "Recorded point") for i in incidents[:4])
+        hist_summary = (
+            f"{len(incidents)} nearby historical record(s) found within the configured search radius "
+            f"({names}). Event dates and repair records are not included in the local snapshot."
+        )
+    else:
+        hist_summary = (
+            "No verified historical waterlogging records were matched within the configured search radius."
+        )
+
+    cause_assessment = [
+        f"{d.get('label', 'Model driver')}: ~{d.get('pct', 0)}% relative contribution."
+        for d in drivers[:5]
+        if isinstance(d, dict)
+    ] or [f"Primary modeled indicator: {headline}."]
+
+    field_checklist = [
+        f"Inspect kerbside storm grates and inlet throats within 150 m toward {drain_name}.",
+        "Verify road cross-fall, depression depth, and temporary pump staging clearance before peak monsoon.",
+        "Confirm whether recent desilting or construction barricades alter surface flow paths.",
+        "Log observed ponding depth (cm), timestamp, and photo evidence via /incidents.",
+    ]
+
+    prevention_actions = det_actions or [
+        f"Prioritize pre-monsoon desilting along the outfall corridor to {drain_name}.",
+        (
+            f"Evaluate detention retrofit capacity near {park_name} (~{park_kl} KL conceptual storage)."
+            if park_kl and park_name != "None mapped"
+            else "Evaluate permeable paving, kerb-cut bioswales, and localized silt traps upstream."
+        ),
+    ]
+
+    return {
+        "executive_summary": " ".join(summary_parts),
+        "field_checklist": field_checklist,
+        "cause_assessment": cause_assessment,
+        "prevention_actions": prevention_actions,
+        "historical_summary": hist_summary,
+        "documented_temporary_fixes": "Not available without live grounded web research or municipal logs.",
+        "responsible_authority": "Verify jurisdiction via /map click-anywhere authority lookup (not inferred offline).",
+        "web_sources": [],
+        "search_suggestions_html": "",
+        "grounded_result_text": "",
+        "provider": "deterministic_local",
+        "cached": False,
+    }
+
+
 def synthesize_zone_brief(
     telemetry: dict[str, Any],
     store: Any | None = None,
     settings: Any | None = None,
+    *,
+    allow_deterministic_fallback: bool = True,
 ) -> dict[str, Any]:
-    """Run the Gemini -> NVIDIA NIM/SerpAPI synthesis chain with caching.
+    """Run Gemini -> NVIDIA NIM/SerpAPI synthesis with honest local fallback.
 
-    Raises ``BriefUnavailableError`` when every configured provider fails or is
-    unconfigured; callers must surface that as a loud error instead of inventing
-    deterministic fallback prose.
+    Falls back to ``build_deterministic_brief(telemetry)`` when live providers
+    are unconfigured or fail unless ``allow_deterministic_fallback=False``.
     """
     if settings is None:
         from app.config import get_settings
@@ -351,6 +433,14 @@ def synthesize_zone_brief(
             result["grounded_result_text"] = result.get("executive_summary", "")
             _persist(store, slug, hotspot_id, query_hash, result, settings)
             return result
+
+    if allow_deterministic_fallback:
+        logger.info(
+            "Falling back to deterministic local brief for zone=%s (attempts=%s)",
+            hotspot_id,
+            ",".join(attempts) or "none",
+        )
+        return build_deterministic_brief(telemetry)
 
     raise BriefUnavailableError(
         "No brief provider succeeded"

@@ -47,7 +47,13 @@ function HotspotsRegisterPage() {
     setError(null);
     simulateOrganicZones(
       slug,
-      { rainfall_mm_hr: requestRain, projection_years: requestYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false },
+      {
+        rainfall_mm_hr: requestRain,
+        projection_years: requestYr,
+        nbs_impervious_reduction_pct: 0,
+        park_detention_enabled: false,
+        include_below_cutoff_zones: true,
+      },
       controller.signal
     )
       .then((res) => { setZonesFc(res.zones_geojson); setZoneSummary(res.summary); })

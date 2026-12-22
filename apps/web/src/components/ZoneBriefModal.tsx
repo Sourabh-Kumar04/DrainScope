@@ -13,6 +13,7 @@ const PROVIDER_LABELS: Record<BriefSynthesisProvider, string> = {
   nvidia_serpapi_grounded: "NVIDIA NIM + SerpAPI",
   nvidia_grounded: "NVIDIA NIM",
   cached: "Cached research",
+  deterministic_local: "Local telemetry (no live LLM)",
 };
 
 const BRIEF_UNAVAILABLE_MESSAGE = "Brief is not available due to server-side error";

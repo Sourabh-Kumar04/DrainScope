@@ -160,7 +160,21 @@ def test_all_providers_unconfigured_raises_fail_loud():
             TELEMETRY,
             store=RecordingStore(),
             settings=FakeSettings(),
+            allow_deterministic_fallback=False,
         )
+
+
+def test_all_providers_unconfigured_returns_deterministic_local_brief():
+    result = synthesize_zone_brief(
+        TELEMETRY,
+        store=RecordingStore(),
+        settings=FakeSettings(),
+    )
+    assert result["provider"] == "deterministic_local"
+    assert result["web_sources"] == []
+    assert "deterministic" in result["executive_summary"].lower()
+    assert len(result["field_checklist"]) >= 1
+    assert len(result["prevention_actions"]) >= 1
 
 
 def test_all_providers_failing_raises_fail_loud(monkeypatch):
@@ -179,6 +193,7 @@ def test_all_providers_failing_raises_fail_loud(monkeypatch):
             TELEMETRY,
             store=RecordingStore(),
             settings=FakeSettings(gemini_key="gemini-key", nvidia_key="nv-key"),
+            allow_deterministic_fallback=False,
         )
 
 

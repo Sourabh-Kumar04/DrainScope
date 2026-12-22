@@ -163,14 +163,19 @@ export default function LandingPage() {
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
                 { label: "H3 Cells", val: activeCatchment?.hex_count ?? 41154, dec: 0, tone: "text-white" },
-                { label: "Spatial AUC", val: validation?.roc_auc ?? 0.758, dec: 3, tone: "text-sky-400" },
+                {
+                  label: validation?.validated ? "Holdout AUC" : "In-Sample AUC",
+                  val: validation?.roc_auc ?? null,
+                  dec: 3,
+                  tone: "text-sky-400",
+                },
                 { label: "Parks", val: activeCatchment?.park_count ?? 4971, dec: 0, tone: "text-emerald-400" },
-                { label: "Basins", val: activeCatchment?.zone_count ?? 3140, dec: 0, tone: "text-amber-300" },
+                { label: "Flood Zones", val: activeCatchment?.zone_count ?? 3140, dec: 0, tone: "text-amber-300" },
               ].map((s) => (
                 <div key={s.label} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3.5">
                   <dt className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{s.label}</dt>
                   <dd className={`mt-1 font-mono text-xl font-bold ${s.tone}`}>
-                    <AnimatedNumber value={s.val} decimals={s.dec} />
+                    {s.val != null ? <AnimatedNumber value={s.val} decimals={s.dec} /> : "—"}
                   </dd>
                 </div>
               ))}
@@ -186,7 +191,7 @@ export default function LandingPage() {
         {/* Airy Bento Capabilities Row */}
         <FadeIn delay={0.16} className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: Box, title: "2D / 3D Solver", tag: "WebGL + Manning", href: "/map" },
+            { icon: Box, title: "2D Solver + 3D Map", tag: "WebGL + Manning", href: "/map" },
             { icon: Layers, title: "Click-Anywhere Pin", tag: "DEM + Authority", href: "/map" },
             { icon: Trees, title: "Park Detention", tag: "NbS Costing", href: "/impact" },
             { icon: ShieldCheck, title: "Spatial Audit", tag: "Ablation & ROC", href: "/about" },

@@ -310,11 +310,12 @@ export default function AboutDataPage() {
       {dataError && <p role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">Validation data could not be loaded: {dataError}</p>}
 
       {validation?.roc_auc != null && (
-        <dl className="mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-5">
+        <dl className="mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-3 lg:grid-cols-6">
           {[
-            [validation.validated ? "Holdout AUC" : "In-Sample AUC", calResult ? `${calResult.calibrated_roc_auc.toFixed(3)}*` : String(validation.roc_auc), "text-[#5BB4F8]"],
-            ["Top-10% Lift", `${calResult ? calResult.calibrated_lift_10_pct.toFixed(2) : validation.lift_top_10_pct}×`, "text-emerald-400"],
-            ["Top-20% Hit Rate", `${calResult ? calResult.hit_rate_top_20_pct : validation.hit_rate_top_20_pct}%`, "text-white"],
+            [validation.validated ? "Holdout ROC-AUC" : "In-Sample ROC-AUC", validation.roc_auc.toFixed(3), "text-[#5BB4F8]"],
+            [validation.validated ? "Holdout PR-AUC" : "In-Sample PR-AUC", validation.pr_auc != null ? validation.pr_auc.toFixed(3) : "—", "text-sky-300"],
+            ["Top-10% Lift", validation.lift_top_10_pct != null ? `${validation.lift_top_10_pct}×` : "—", "text-emerald-400"],
+            ["Top-20% Hit Rate", validation.hit_rate_top_20_pct != null ? `${validation.hit_rate_top_20_pct}%` : "—", "text-white"],
             ["Incident Points", String(validation.incident_points_in_aoi), "text-amber-300"],
             ["Total Cells", validation.total_cells.toLocaleString(), "text-slate-300"],
           ].map(([lbl, val, cls]) => (
@@ -326,7 +327,10 @@ export default function AboutDataPage() {
         </dl>
       )}
       {validation?.source_name && (
-        <p className="mt-2 text-[11px] text-slate-400">Source: {validation.source_name}</p>
+        <p className="mt-2 text-[11px] text-slate-400">
+          Source: {validation.source_name}
+          {!validation.validated ? " · Exploratory in-sample fit (no spatial/temporal holdout). Calibration previews stay inside the Weight Calibration tab." : ""}
+        </p>
       )}
 
       <div className="mt-5 pb-3">

@@ -1,7 +1,6 @@
 import datetime
 import os
 import sqlite3
-import time
 from pathlib import Path
 
 from app.schemas import FieldIncidentCreate, SavedScenarioCreate
@@ -73,9 +72,9 @@ def test_backup_is_verified_and_expired_files_are_pruned(tmp_path: Path):
     expired_backup = backup_dir / "drainscope-workspaces-20200101T000000Z.sqlite3"
     backup_dir.mkdir()
     expired_backup.write_bytes(b"expired")
-    old_mtime = time.time() - 40 * 24 * 60 * 60
-    os.utime(expired_backup, (old_mtime, old_mtime))
     now = datetime.datetime(2026, 12, 12, tzinfo=datetime.UTC)
+    old_mtime = now.timestamp() - 40 * 24 * 60 * 60
+    os.utime(expired_backup, (old_mtime, old_mtime))
 
     backup_path, removed = backup_database(db_path, backup_dir, keep_days=30, now=now)
 

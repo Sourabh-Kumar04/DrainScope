@@ -490,24 +490,24 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
 
           {status === "ready" && activeTab === "live_flood" && !depthLoading && (
             <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-2xl border border-white/15 bg-[#0C121A]/88 px-4 py-3 backdrop-blur-md">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Depth-Masked Road Flood Level</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Conceptual Road Flood Overlay</p>
               <div className="mt-0.5 flex items-baseline gap-2">
-                <span className="font-mono text-2xl font-black text-[#22C5E5]">{currentDepthCm} cm</span>
+                <span className="font-mono text-2xl font-black text-[#22C5E5]">~{currentDepthCm} cm</span>
                 <span className="text-xs font-semibold text-rose-300">{severityLabel}</span>
               </div>
-              <p className="mt-1 text-[10px] text-slate-400">Water occluded by pillars &amp; vehicles · Planar reflections active</p>
+              <p className="mt-1 text-[10px] text-slate-400">Relative monocular shader from zone screening estimate — not metric survey depth</p>
             </div>
           )}
 
           {status === "ready" && activeTab === "split_nbs" && !depthLoading && (
             <>
               <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-xl border border-rose-400/40 bg-[#0C121A]/90 px-3.5 py-2 backdrop-blur-md">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-300">Before (Current)</p>
-                <p className="font-mono text-lg font-black text-white">{floodedDepthCm} cm</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-300">Before (Conceptual)</p>
+                <p className="font-mono text-lg font-black text-white">~{floodedDepthCm} cm</p>
               </div>
               <div className="pointer-events-none absolute right-4 top-4 z-20 rounded-xl border border-[#22C5E5]/40 bg-[#0C121A]/90 px-3.5 py-2 text-right backdrop-blur-md">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#22C5E5]">After NbS Relief</p>
-                <p className="font-mono text-lg font-black text-white">{nbsDepthCm} cm</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#22C5E5]">After NbS (Conceptual)</p>
+                <p className="font-mono text-lg font-black text-white">~{nbsDepthCm} cm</p>
               </div>
               <div style={{ left: `${splitX * 100}%` }} className="pointer-events-none absolute top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#22C5E5] bg-[#080B10]/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#22C5E5] shadow-xl">&harr; DRAG</div>
             </>

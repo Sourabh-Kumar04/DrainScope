@@ -291,6 +291,7 @@ export interface SimulationParams {
   nbs_impervious_reduction_pct: number;
   park_detention_enabled: boolean;
   drain_clog_pct?: number;
+  include_below_cutoff_zones?: boolean;
   target_zone_ids?: string[] | null;
 }
 
@@ -466,7 +467,8 @@ export type BriefSynthesisProvider =
   | "gemini_grounded"
   | "nvidia_serpapi_grounded"
   | "nvidia_grounded"
-  | "cached";
+  | "cached"
+  | "deterministic_local";
 
 export interface BriefCitationRecord {
   supports: string;

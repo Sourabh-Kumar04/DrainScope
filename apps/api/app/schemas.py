@@ -406,18 +406,20 @@ class ZoneBriefResponse(BaseModel):
         "nvidia_serpapi_grounded",
         "nvidia_grounded",
         "cached",
+        "deterministic_local",
     ]
     synthesis_provider: Literal[
         "gemini_grounded",
         "nvidia_serpapi_grounded",
         "nvidia_grounded",
         "cached",
+        "deterministic_local",
     ] | None = None
     web_research_cached: bool = False
 
 
 class SavedScenarioCreate(BaseModel):
-    catchment_slug: str = Field(default="barapullah", min_length=2, max_length=64)
+    catchment_slug: str = Field(default="delhi-ncr", min_length=2, max_length=64)
     name: str = Field(min_length=1, max_length=80)
     rainfall_mm_hr: float = Field(default=60.0, ge=10.0, le=150.0)
     projection_years: ProjectionYear = Field(default=0)

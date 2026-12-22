@@ -764,7 +764,9 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   3D Runoff &amp; Ponding Sim · <span className="font-mono text-[#22D3EE]">{zone.zone_id}</span>
                 </h2>
                 <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                  {patch ? `${patch.grid_size}×${patch.grid_size} Diffusive Manning · Real Map` : "Loading patch…"}
+                  {patch
+                    ? `${patch.grid_size}×${patch.grid_size} (${Math.round(patch.grid_size * patch.cell_size_m)}×${Math.round(patch.grid_size * patch.cell_size_m)} m · ${patch.cell_size_m} m/cell) · Screening Solver`
+                    : "Loading patch…"}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">

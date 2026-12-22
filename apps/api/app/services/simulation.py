@@ -3496,6 +3496,13 @@ class CatchmentEngine:
             web_research_sources=web_citations,
             citations=self._get_brief_citations(slug),
             provenance_disclaimer=(
+                (
+                    "Deterministic local screening brief generated from model telemetry only "
+                    "(no live LLM or web-search provider responded; no external web claims added). "
+                )
+                if provider == "deterministic_local"
+                else ""
+            ) + (
                 "Screening brief derived from configured 30m DEM inputs, ESA WorldCover (10m), and OSM features. "
                 "Where included, the GIS provenance manifest identifies source rasters and their checksums. "
                 "Depths and runoff volumes are deterministic model estimates (+/-30m spatial tolerance) for pre-monsoon field verification."

@@ -426,6 +426,7 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       style: resolveBasemapStyle(basemapInitRef.current),
       center: liveRef.current.defaultCenter ?? [77.2248, 28.625],
       zoom: liveRef.current.defaultZoom ?? 13.4,
+      minZoom: 8.5,
       maxZoom: 17,
       pitch: liveRef.current.is3D ? 56 : 0,
       bearing: liveRef.current.is3D ? -24 : 0,
