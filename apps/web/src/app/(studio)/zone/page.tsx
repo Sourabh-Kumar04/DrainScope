@@ -71,6 +71,7 @@ function ZoneDossierInner() {
         projection_years: yr,
         nbs_impervious_reduction_pct: 0,
         park_detention_enabled: false,
+        include_below_cutoff_zones: true,
       },
       controller.signal,
     )
@@ -92,6 +93,11 @@ function ZoneDossierInner() {
       });
     return () => controller.abort();
   }, [slug, rain, yr]);
+
+  const zoneNotFound = useMemo(() => {
+    if (!requestedId || zones.length === 0) return false;
+    return !zones.some((z) => z.zone_id === requestedId);
+  }, [zones, requestedId]);
 
   const activeZone = useMemo(() => {
     if (zones.length === 0) return null;
@@ -217,6 +223,15 @@ function ZoneDossierInner() {
         <SpotlightCard role="alert" className="mb-6 p-5 text-sm text-rose-300">
           {error}
         </SpotlightCard>
+      )}
+
+      {!loading && zoneNotFound && (
+        <div
+          role="status"
+          className="mb-6 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+        >
+          Zone <strong className="font-mono text-white">{requestedId}</strong> was not found in the active dataset — showing the highest-priority zone instead.
+        </div>
       )}
 
       {loading && (

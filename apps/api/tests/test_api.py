@@ -802,6 +802,18 @@ def test_zone_history_route(test_client):
     assert client.get("/v1/catchments/barapullah/zones/MISSING-ZONE/history").status_code == 404
 
 
+def test_zone_history_finds_below_cutoff_zone(test_client):
+    client, _ = test_client
+    zones = client.post(
+        "/v1/catchments/barapullah/zones",
+        json={"rainfall_mm_hr": 10.0, "include_below_cutoff_zones": True},
+    ).json()
+    zid = zones["zones_geojson"]["features"][0]["properties"]["zone_id"]
+    r = client.get(f"/v1/catchments/barapullah/zones/{zid}/history")
+    assert r.status_code == 200
+    assert r.json()["zone_id"] == zid
+
+
 def test_drain_clog_pct_increases_mean_wsi(test_client):
     client, _ = test_client
     base = client.post(

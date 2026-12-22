@@ -453,7 +453,7 @@ async def get_zone_history(
     workspace_id: str = Depends(get_workspace_id),
 ):
     try:
-        req = SimulationRequest()
+        req = SimulationRequest(include_below_cutoff_zones=True)
         res = await get_or_compute_simulation(
             engine=engine,
             slug=slug,

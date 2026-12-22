@@ -85,7 +85,7 @@ def geometry_bounds(geometries: list[dict[str, Any]]) -> tuple[float, float, flo
     points = [point for geom in geometries for point in _geometry_points(geom)]
     if not points:
         raise ValueError("Catchment boundary has no coordinates")
-    lngs, lats = zip(*points)
+    lngs, lats = zip(*points, strict=True)
     return min(lngs), min(lats), max(lngs), max(lats)
 
 

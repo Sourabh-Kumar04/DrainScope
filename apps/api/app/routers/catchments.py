@@ -444,10 +444,14 @@ async def get_baseline_hexes(
             compute=lambda: engine.simulate(slug, req, workspace_id=workspace_id),
         )
         if parsed_bbox is None and limit is None:
-            return res
+            return Response(
+                content=res.model_dump_json(),
+                media_type="application/json",
+                headers={"Cache-Control": "private, max-age=30"},
+            )
         return res.model_copy(update={"hexes": filter_hexes_by_bbox(res.hexes, parsed_bbox, limit=limit)})
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         logger.warning("Catchment data asset unavailable for slug=%s: %s", slug, exc)
         raise HTTPException(status_code=503, detail=_DATA_UNAVAILABLE_DETAIL) from None
@@ -480,7 +484,11 @@ async def simulate_catchment(
             compute=lambda: engine.simulate(slug, req, workspace_id=workspace_id),
         )
         if parsed_bbox is None and limit is None:
-            return res
+            return Response(
+                content=res.model_dump_json(),
+                media_type="application/json",
+                headers={"Cache-Control": "private, max-age=30"},
+            )
         return res.model_copy(update={"hexes": filter_hexes_by_bbox(res.hexes, parsed_bbox, limit=limit)})
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

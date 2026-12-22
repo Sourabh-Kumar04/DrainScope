@@ -138,7 +138,13 @@ function stableStringify(value: unknown): string {
 }
 
 function zonesCacheKey(slug: string, params: SimulationParams): string {
-  return `${slug}:${stableStringify(params)}`;
+  const normalized = {
+    ...params,
+    drain_clog_pct: params.drain_clog_pct ?? 0,
+    include_below_cutoff_zones: Boolean(params.include_below_cutoff_zones),
+    target_zone_ids: params.target_zone_ids ? [...new Set(params.target_zone_ids)].sort() : null,
+  };
+  return `${slug}:${stableStringify(normalized)}`;
 }
 
 function subscribeToZonesRequest(
@@ -307,7 +313,7 @@ async function cachedGet<T>(key: string, fetcher: () => Promise<T>): Promise<T> 
     .catch((err) => {
       const offline = readSnapshot<T>(key);
       if (offline !== null) {
-        staticCache.set(key, { at: Date.now(), data: offline });
+        // Return cached offline snapshot without pinning it in memory for the full TTL.
         return offline;
       }
       throw err;

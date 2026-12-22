@@ -3262,15 +3262,15 @@ class CatchmentEngine:
                     rationale="Physical driver: runoff concentrates along the arterial edge near the mapped trunk drain.",
                 )
             )
-        for action in actions[:2]:
-            solutions.append(
-                InspectedSolution(
-                    kind="nbs" if "bioswale" in action.lower() or "permeable" in action.lower() else "engineering",
-                    title=action[:80],
-                    detail=action,
-                    rationale="Zone-ranked deterministic intervention from screening drivers.",
-                )
+        solutions.extend(
+            InspectedSolution(
+                kind="nbs" if "bioswale" in action.lower() or "permeable" in action.lower() else "engineering",
+                title=action[:80],
+                detail=action,
+                rationale="Zone-ranked deterministic intervention from screening drivers.",
             )
+            for action in actions[:2]
+        )
 
         return LocationInspectionResponse(
             catchment_slug=slug,
