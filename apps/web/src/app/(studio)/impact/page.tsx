@@ -281,9 +281,12 @@ function AnalyticsRoiPage() {
             </p>
           </div>
 
-          <div className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs ${isCostValid ? "border-white/[0.1] bg-[#060A12]" : "border-rose-500/60 bg-rose-950/30"}`}>
+          <div
+            title="Planning assumption (₹/KL); editable for local tender rates"
+            className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs ${isCostValid ? "border-white/[0.1] bg-[#060A12]" : "border-rose-500/60 bg-rose-950/30"}`}
+          >
             <IndianRupee className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-slate-400">Unit Cost:</span>
+            <span className="text-slate-400">Assumed Unit Cost:</span>
             <input
               type="text" inputMode="numeric" value={costInput}
               onChange={(e) => setCostInput(e.target.value)}
