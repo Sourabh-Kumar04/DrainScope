@@ -384,6 +384,7 @@ export default function CatchmentWorkspace() {
       drain_clog_pct: requestDrainClogPct,
       park_detention_enabled: requestParkDetention,
       target_zone_ids: requestTargetZoneId ? [requestTargetZoneId] : null,
+      include_below_cutoff_zones: true,
     };
 
     const applyZones = async (data: Awaited<ReturnType<typeof simulateOrganicZones>>) => {

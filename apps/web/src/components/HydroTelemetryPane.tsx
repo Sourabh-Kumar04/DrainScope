@@ -403,7 +403,11 @@ export default function HydroTelemetryPane({
               </div>
               <div className="px-2">
                 <p className="font-sans text-[9px] text-slate-400">Drain</p>
-                <p className="truncate font-semibold text-slate-200">{activeZone.nearest_drain_m} m</p>
+                <p className="truncate font-semibold text-slate-200">
+                  {activeZone.nearest_drain_m >= 2000
+                    ? `${(activeZone.nearest_drain_m / 1000).toFixed(1)} km (distant)`
+                    : `${activeZone.nearest_drain_m} m`}
+                </p>
               </div>
               <div className="pl-2">
                 <p className="font-sans text-[9px] text-slate-400">Dip</p>

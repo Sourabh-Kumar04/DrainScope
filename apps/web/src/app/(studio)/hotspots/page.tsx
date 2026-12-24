@@ -432,7 +432,11 @@ function HotspotsRegisterPage() {
                   </td>
                   <td className="px-3 py-3">
                     <p className="text-slate-200">{z.nearest_drain_name}</p>
-                    <p className="font-mono text-[10px] tabular-nums text-slate-400">{z.nearest_drain_m} m</p>
+                    <p className="font-mono text-[10px] tabular-nums text-slate-400">
+                      {z.nearest_drain_m >= 2000
+                        ? `${(z.nearest_drain_m / 1000).toFixed(1)} km (distant)`
+                        : `${z.nearest_drain_m} m`}
+                    </p>
                   </td>
                   <td className="px-3 py-3">
                     <p className="max-w-[160px] truncate text-slate-200">{z.park_name === "water=pond" ? "Retention Pond" : z.park_name}</p>

@@ -319,7 +319,11 @@ function ZoneDossierInner() {
                 </div>
                 <div className="flex justify-between border-b border-white/[0.06] pb-2">
                   <dt className="text-slate-400">Distance to Outfall</dt>
-                  <dd className="font-mono text-sky-300">{activeZone.nearest_drain_m} m</dd>
+                  <dd className="font-mono text-sky-300">
+                    {activeZone.nearest_drain_m >= 2000
+                      ? `${(activeZone.nearest_drain_m / 1000).toFixed(1)} km (distant)`
+                      : `${activeZone.nearest_drain_m} m`}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-slate-400">Underpass Dip</dt>
