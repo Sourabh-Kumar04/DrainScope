@@ -81,7 +81,17 @@ def parse_ascii_grid(text: str) -> list[list[float]]:
     #   ---------------------------------------------
     #   precipitation.precipitation[i][j] = v, v, ...;
     data_section = text.split("-" * 20, 1)[-1]
-    numbers = re.findall(r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?|NaN", data_section)
+    row_chunks: list[str] = []
+    for raw_line in data_section.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("Dataset"):
+            continue
+        if "=" in line:
+            line = line.split("=", 1)[1]
+        elif line.startswith("/") or ("[" in line and "," in line):
+            line = line.split(",", 1)[1]
+        row_chunks.append(line)
+    numbers = re.findall(r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?|NaN", "\n".join(row_chunks))
     values: list[float] = []
     for token in numbers:
         try:
@@ -118,10 +128,13 @@ def fetch_imerg_series(
     instead of writing partial or fabricated hyetographs.
     """
     imerg_cfg = defaults.get("imerg") or {}
-    base_url = str(imerg_cfg.get("base_url") or "https://gpm1.gesdisc.eosdis.nasa.gov/opendap/GPM_L3/GPM_3IMERGHHL.07")
+    base_url = str(
+        imerg_cfg.get("base_url")
+        or "https://opendap.earthdata.nasa.gov/collections/C2723754845-GES_DISC/granules/GPM_3IMERGHHL.07%3A"
+    )
     file_pattern = str(
         imerg_cfg.get("file_pattern")
-        or "3B-HHR-L.MS.MRG.3IMERG.{date}-S{start_seconds}-E{end_seconds}.{index:04d}.V07B.nc4"
+        or "3B-HHR-L.MS.MRG.3IMERG.{date}-S{start_hhmmss}-E{end_hhmmss}.{minute_of_day:04d}.V07B.HDF5"
     )
     grid_resolution = float(imerg_cfg.get("grid_resolution_deg") or 0.1)
     variable = str(imerg_cfg.get("variable") or "precipitation")
@@ -133,19 +146,29 @@ def fetch_imerg_series(
     last = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=UTC)
     while day <= last and len(series) < step_limit:
         date_str = day.strftime("%Y%m%d")
+        doy_str = day.strftime("%j")
         for step in range(48):
             if len(series) >= step_limit:
                 break
             start_seconds = step * HALF_HOUR_SECONDS
             end_seconds = start_seconds + HALF_HOUR_SECONDS - 1
+            start_dt = day + timedelta(seconds=start_seconds)
+            end_dt = day + timedelta(seconds=end_seconds)
             filename = file_pattern.format(
                 date=date_str,
+                start_hhmmss=start_dt.strftime("%H%M%S"),
+                end_hhmmss=end_dt.strftime("%H%M%S"),
+                minute_of_day=step * 30,
                 start_seconds=f"{start_seconds:06d}",
                 end_seconds=f"{end_seconds:06d}",
                 index=step,
             )
-            granule_url = f"{base_url}/{day.strftime('%Y')}/{day.strftime('%m')}/{day.strftime('%d')}/{filename}"
-            constraint = f".ascii?{variable}[{lat_lo}:{lat_hi}][{lon_lo}:{lon_hi}]"
+            if base_url.endswith("%3A"):
+                granule_url = f"{base_url}{filename}"
+                constraint = f".ascii?{variable}%5B0:0%5D%5B{lon_lo}:{lon_hi}%5D%5B{lat_lo}:{lat_hi}%5D"
+            else:
+                granule_url = f"{base_url}/{day.strftime('%Y')}/{doy_str}/{filename}"
+                constraint = f".ascii?{variable}%5B0:0%5D%5B{lon_lo}:{lon_hi}%5D%5B{lat_lo}:{lat_hi}%5D"
             try:
                 payload = _http_get_text(granule_url + constraint)
             except Exception as exc:  # noqa: BLE001 - transport failures must fail loudly.

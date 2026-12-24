@@ -1,0 +1,51 @@
+{
+  "catchment": "delhi-ncr",
+  "generated_at_utc": "2026-12-24T07:03:56.263361+00:00",
+  "files": [
+    {
+      "path": "../../apps/api/data/delhi-ncr_config.json",
+      "sha256": "3f4af3beb2d544e34893ec0d2206f9780fe749767c4dec68f703b71c5b7e8ffb",
+      "source": "config-derived storm_to_mm mapping refreshed from the IDF table"
+    },
+    {
+      "path": "data/raw/delhi-ncr_rainfall_hyetographs.json",
+      "sha256": "ef9a85d48f4d70b3028e102da1038cfb185c76f5b38e98974104de92fc6e03b2",
+      "source": "NASA GPM IMERG v07 half-hourly late-run precipitation (GPM_3IMERGHHL.07)"
+    },
+    {
+      "path": "data/raw/delhi-ncr_rainfall_idf.json",
+      "sha256": "e1890c52f3cd38cce5745f66bf8de461a644a7b07fd4f4e2b99a00a13c4a2ed5",
+      "source": "IMD Safdarjung 1-hr return-period intensity table (https://imdpune.gov.in/)"
+    }
+  ],
+  "events": [
+    {
+      "label": "yamuna_2023",
+      "start": "2023-07-08",
+      "end": "2023-07-20",
+      "fetched_steps": 48,
+      "peak_1h_mm_hr": 5.736
+    },
+    {
+      "label": "delhi_2024_june",
+      "start": "2024-06-28",
+      "end": "2024-06-29",
+      "fetched_steps": 48,
+      "peak_1h_mm_hr": 11.111
+    }
+  ],
+  "idf": {
+    "slug": "delhi-ncr",
+    "station": "IMD Safdarjung",
+    "return_periods_mm_hr": {
+      "2yr": 35.0,
+      "5yr": 60.0,
+      "10yr": 100.0
+    },
+    "source_url": "https://imdpune.gov.in/"
+  },
+  "sources": [
+    "NASA GPM IMERG v07 half-hourly late-run precipitation (GPM_3IMERGHHL.07)",
+    "IMD Safdarjung 1-hr return-period intensity table (https://imdpune.gov.in/)"
+  ]
+}

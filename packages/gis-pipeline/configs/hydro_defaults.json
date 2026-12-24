@@ -5,8 +5,8 @@
   "nominatim_delay_sec": 1.1,
   "imerg": {
     "dataset": "GPM_3IMERGHHL.07",
-    "base_url": "https://gpm1.gesdisc.eosdis.nasa.gov/opendap/GPM_L3/GPM_3IMERGHHL.07",
-    "file_pattern": "3B-HHR-L.MS.MRG.3IMERG.{date}-S{start_seconds}-E{end_seconds}.{index:04d}.V07B.nc4",
+    "base_url": "https://opendap.earthdata.nasa.gov/collections/C2723754845-GES_DISC/granules/GPM_3IMERGHHL.07%3A",
+    "file_pattern": "3B-HHR-L.MS.MRG.3IMERG.{date}-S{start_hhmmss}-E{end_hhmmss}.{minute_of_day:04d}.V07B.HDF5",
     "variable": "precipitation",
     "grid_resolution_deg": 0.1,
     "half_hour_seconds": 1800

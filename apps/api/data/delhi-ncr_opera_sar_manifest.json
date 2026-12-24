@@ -1,0 +1,137 @@
+{
+  "catchment": "delhi-ncr",
+  "bbox_wgs84": [
+    76.84,
+    28.32,
+    77.58,
+    28.88
+  ],
+  "temporal_window": [
+    "2023-07-08",
+    "2023-07-20"
+  ],
+  "retrieved_utc": "2026-12-24T06:47:38.579406+00:00",
+  "granule_count": 10,
+  "granules": [
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RFM_20230708T052651Z_20230712T204118Z_S2A_30_v1.0",
+      "time_start": "2023-07-08T05:41:12.066Z",
+      "time_end": "2023-07-08T05:41:12.066Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230708T052651Z_20230712T204118Z_S2A_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230708T052651Z_20230712T204118Z_S2A_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230708T052651Z_20230712T204118Z_S2A_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230708T052651Z_20230712T204118Z_S2A_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RGM_20230710T051659Z_20230805T021243Z_S2B_30_v1.0",
+      "time_start": "2023-07-10T05:31:12.907Z",
+      "time_end": "2023-07-10T05:31:12.907Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230710T051659Z_20230805T021243Z_S2B_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230710T051659Z_20230805T021243Z_S2B_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230710T051659Z_20230805T021243Z_S2B_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230710T051659Z_20230805T021243Z_S2B_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RFM_20230711T053651Z_20230714T045629Z_S2A_30_v1.0",
+      "time_start": "2023-07-11T05:51:00.527Z",
+      "time_end": "2023-07-11T05:51:00.527Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230711T053651Z_20230714T045629Z_S2A_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230711T053651Z_20230714T045629Z_S2A_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230711T053651Z_20230714T045629Z_S2A_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230711T053651Z_20230714T045629Z_S2A_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RFM_20230712T051833Z_20230714T160928Z_L8_30_v1.0",
+      "time_start": "2023-07-12T05:18:33.100Z",
+      "time_end": "2023-07-12T05:18:33.100Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230712T051833Z_20230714T160928Z_L8_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230712T051833Z_20230714T160928Z_L8_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230712T051833Z_20230714T160928Z_L8_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230712T051833Z_20230714T160928Z_L8_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RGM_20230712T051833Z_20230714T161038Z_L8_30_v1.0",
+      "time_start": "2023-07-12T05:18:33.100Z",
+      "time_end": "2023-07-12T05:18:33.100Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230712T051833Z_20230714T161038Z_L8_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230712T051833Z_20230714T161038Z_L8_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230712T051833Z_20230714T161038Z_L8_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230712T051833Z_20230714T161038Z_L8_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RGM_20230713T052649Z_20230715T170330Z_S2B_30_v1.0",
+      "time_start": "2023-07-13T05:41:08.208Z",
+      "time_end": "2023-07-13T05:41:08.208Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230713T052649Z_20230715T170330Z_S2B_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230713T052649Z_20230715T170330Z_S2B_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230713T052649Z_20230715T170330Z_S2B_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230713T052649Z_20230715T170330Z_S2B_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RFM_20230713T052649Z_20230715T170315Z_S2B_30_v1.0",
+      "time_start": "2023-07-13T05:41:11.479Z",
+      "time_end": "2023-07-13T05:41:11.479Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230713T052649Z_20230715T170315Z_S2B_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230713T052649Z_20230715T170315Z_S2B_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230713T052649Z_20230715T170315Z_S2B_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230713T052649Z_20230715T170315Z_S2B_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RFM_20230719T052443Z_20230805T161453Z_L8_30_v1.0",
+      "time_start": "2023-07-19T05:24:43.852Z",
+      "time_end": "2023-07-19T05:24:43.852Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230719T052443Z_20230805T161453Z_L8_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230719T052443Z_20230805T161453Z_L8_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230719T052443Z_20230805T161453Z_L8_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RFM_20230719T052443Z_20230805T161453Z_L8_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RGM_20230719T052443Z_20230805T175529Z_L8_30_v1.0",
+      "time_start": "2023-07-19T05:24:43.852Z",
+      "time_end": "2023-07-19T05:24:43.852Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230719T052443Z_20230805T175529Z_L8_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230719T052443Z_20230805T175529Z_L8_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230719T052443Z_20230805T175529Z_L8_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230719T052443Z_20230805T175529Z_L8_30_v1.0_B04_DIAG.tif"
+      ]
+    },
+    {
+      "collection": "OPERA_L3_DSWX-HLS_V1",
+      "granule_id": "OPERA_L3_DSWx-HLS_T43RGM_20230720T051659Z_20230801T223503Z_S2B_30_v1.0",
+      "time_start": "2023-07-20T05:31:13.636Z",
+      "time_end": "2023-07-20T05:31:13.636Z",
+      "download_urls": [
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230720T051659Z_20230801T223503Z_S2B_30_v1.0_B01_WTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230720T051659Z_20230801T223503Z_S2B_30_v1.0_B02_BWTR.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230720T051659Z_20230801T223503Z_S2B_30_v1.0_B03_CONF.tif",
+        "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/OPERA_L3_DSWX-HLS_PROVISIONAL_V1/OPERA_L3_DSWx-HLS_T43RGM_20230720T051659Z_20230801T223503Z_S2B_30_v1.0_B04_DIAG.tif"
+      ]
+    }
+  ]
+}

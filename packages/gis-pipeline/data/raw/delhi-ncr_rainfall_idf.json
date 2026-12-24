@@ -1,0 +1,10 @@
+{
+  "slug": "delhi-ncr",
+  "station": "IMD Safdarjung",
+  "return_periods_mm_hr": {
+    "2yr": 35.0,
+    "5yr": 60.0,
+    "10yr": 100.0
+  },
+  "source_url": "https://imdpune.gov.in/"
+}

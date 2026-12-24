@@ -17,7 +17,7 @@
   "buffer_deg": 0.015,
   "crs_utm": "EPSG:32643",
   "authority": {
-    "fallback_name": "PWD Delhi — Arterial Road"
+    "fallback_name": "PWD Delhi \u2014 Arterial Road"
   },
   "geocode_hint": "Delhi NCR, India",
   "h3_resolution": 9,
@@ -82,7 +82,11 @@
     "park_search_radius_m": 350.0,
     "park_min_area_sqm": 2500.0,
     "park_storage_depth_m": 0.3,
-    "park_runoff_capture_coeff": 0.15
+    "park_runoff_capture_coeff": 0.15,
+    "storm_to_mm_source": {
+      "station": "IMD Safdarjung",
+      "source_url": "https://imdpune.gov.in/"
+    }
   },
   "sandbox": {
     "cell_size_m": 20.0,
