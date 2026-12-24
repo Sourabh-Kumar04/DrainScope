@@ -103,14 +103,16 @@ function HotspotsRegisterPage() {
     let high = 0;
     let underpasses = 0;
     const hotspotIds = new Set<string>();
-    for (const r of rows) {
+    const allFeatures = zonesFc?.features ?? [];
+    for (const feat of allFeatures) {
+      const r = feat.properties;
       hotspotIds.add(r.hotspot_id ?? r.zone_id);
       if (r.risk_tier === "Critical") critical += 1;
       else if (r.risk_tier === "High") high += 1;
       if (r.underpass_trap) underpasses += 1;
     }
-    return { total: rows.length, hotspots: hotspotIds.size, critical, high, underpasses };
-  }, [rows]);
+    return { total: rows.length, allZones: allFeatures.length, hotspots: hotspotIds.size, critical, high, underpasses };
+  }, [zonesFc, rows.length]);
 
   const toggleSort = (key: SortKey) => {
     if (sortBy === key) setSortAsc((v) => !v);
@@ -255,7 +257,9 @@ function HotspotsRegisterPage() {
           <dd className="mt-1 text-xl font-semibold tabular-nums text-white">
             {loading ? "—" : <AnimatedNumber value={kpis.hotspots} />}
           </dd>
-          <dd className="text-[10px] text-slate-400">{loading ? "" : `${kpis.total.toLocaleString()} severity zones`}</dd>
+          <dd className="text-[10px] text-slate-400">
+            {loading ? "" : `${kpis.total.toLocaleString()} shown · ${kpis.allZones.toLocaleString()} total`}
+          </dd>
         </SpotlightCard>
         <SpotlightCard tilt3d className="rounded-2xl border border-white/[0.08] bg-[#070B12]/90 p-4 backdrop-blur-xl">
           <dt className="font-sans text-[11px] text-slate-400">Critical</dt>

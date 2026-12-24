@@ -496,6 +496,11 @@ export default function StreetViewModal({ zone, initialRainfallMmHr = 60, onClos
                 <span className="text-xs font-semibold text-rose-300">{severityLabel}</span>
               </div>
               <p className="mt-1 text-[10px] text-slate-400">Relative monocular shader from zone screening estimate — not metric survey depth</p>
+              {imageMeta && imageMeta.distM > 500 && (
+                <p className="mt-1.5 rounded-lg border border-amber-400/35 bg-amber-500/12 px-2 py-1 font-mono text-[10px] text-amber-200">
+                  Nearest Mapillary photo is {(imageMeta.distM / 1000).toFixed(1)} km away ({imageMeta.capturedDate ?? "historical"}) — illustrative street frame only.
+                </p>
+              )}
             </div>
           )}
 
