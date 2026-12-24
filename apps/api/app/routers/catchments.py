@@ -91,6 +91,26 @@ def list_catchments(
 
 
 @router.get(
+    "/{slug}",
+    response_model=CatchmentMeta,
+    summary="Get metadata for a single catchment",
+    operation_id="get_catchment_meta",
+)
+def get_catchment(
+    slug: str,
+    response: Response,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        response.headers["Cache-Control"] = _STATIC_CACHE_HEADER
+        return engine.get_catchment_meta(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND_DETAIL) from None
+
+
+@router.get(
     "/{slug}/validation",
     response_model=ValidationReport,
     summary="Get catchment validation metrics",

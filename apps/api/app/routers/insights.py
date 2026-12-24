@@ -305,9 +305,47 @@ def search_catchment_features(
     if len(needle) < 2:
         raise HTTPException(status_code=400, detail="Search query must be at least 2 characters.")
 
-    results: list[SearchResultItem] = []
+    results: list[tuple[int, SearchResultItem]] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    def _match_rank(name_text: str, haystack_text: str) -> int | None:
+        nl = name_text.lower()
+        hl = haystack_text.lower()
+        if needle not in hl:
+            return None
+        if nl == needle:
+            return 0
+        if nl.startswith(needle):
+            return 1
+        if any(tok.startswith(needle) for tok in nl.replace("(", " ").replace("/", " ").replace("-", " ").split()):
+            return 2
+        return 3
+
     sources: list[tuple[Literal["underpass", "drain", "park", "incident"], list[dict]]] = []
     try:
+        meta = engine.get_catchment_meta(slug)
+        for idx, lm in enumerate(meta.landmarks):
+            haystack = f"{lm.label} {lm.subtitle}"
+            rank = _match_rank(lm.label, haystack)
+            if rank is None:
+                continue
+            dedup_key = ("underpass", lm.label.strip().lower())
+            if dedup_key in seen_keys:
+                continue
+            seen_keys.add(dedup_key)
+            results.append(
+                (
+                    rank,
+                    SearchResultItem(
+                        id=f"landmark-{idx}",
+                        layer="underpass",
+                        name=lm.label,
+                        subtitle=lm.subtitle or "Key Landmark",
+                        lat=round(float(lm.lat), 6),
+                        lng=round(float(lm.lng), 6),
+                    ),
+                )
+            )
         sources.append(("underpass", engine.get_underpasses_geojson(slug).features))
         sources.append(("drain", engine.get_drains_geojson(slug).features))
         sources.append(("park", engine.get_parks_geojson(slug).features))
@@ -323,28 +361,44 @@ def search_catchment_features(
             if not isinstance(feat, dict):
                 continue
             props = _props_dict(feat)
-            name = str(props.get("name") or props.get("location") or props.get("title") or props.get("id") or "")
+            raw_name = str(
+                props.get("name")
+                or props.get("park_name")
+                or props.get("location")
+                or props.get("title")
+                or props.get("id")
+                or ""
+            ).strip()
+            name = "Retention Pond" if raw_name == "water=pond" else raw_name
             subtitle = str(props.get("driver_tag") or props.get("drain_name") or props.get("source") or layer.title())
-            haystack = f"{name} {subtitle} {props.get('id', '')}".lower()
-            if needle not in haystack:
+            haystack = f"{name} {subtitle} {props.get('id', '')}"
+            rank = _match_rank(name, haystack)
+            if rank is None:
+                continue
+            dedup_key = (layer, name.lower())
+            if dedup_key in seen_keys:
                 continue
             pt = _geometry_point(feat.get("geometry"))
             if not pt:
                 continue
+            seen_keys.add(dedup_key)
             results.append(
-                SearchResultItem(
-                    id=str(props.get("id") or f"{layer}-{idx}"),
-                    layer=layer,
-                    name=name or f"{layer.title()} #{idx + 1}",
-                    subtitle=subtitle,
-                    lat=round(pt[0], 6),
-                    lng=round(pt[1], 6),
+                (
+                    rank,
+                    SearchResultItem(
+                        id=str(props.get("id") or f"{layer}-{idx}"),
+                        layer=layer,
+                        name=name or f"{layer.title()} #{idx + 1}",
+                        subtitle=subtitle,
+                        lat=round(pt[0], 6),
+                        lng=round(pt[1], 6),
+                    ),
                 )
             )
-            if len(results) >= limit:
-                return SearchResponse(catchment_slug=slug, query=cleaned, total=len(results), results=results)
 
-    return SearchResponse(catchment_slug=slug, query=cleaned, total=len(results), results=results)
+    results.sort(key=lambda pair: pair[0])
+    final_items = [item for _, item in results[:limit]]
+    return SearchResponse(catchment_slug=slug, query=cleaned, total=len(final_items), results=final_items)
 
 
 @router.get(

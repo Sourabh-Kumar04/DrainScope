@@ -814,6 +814,58 @@ def test_zone_history_finds_below_cutoff_zone(test_client):
     assert r.json()["zone_id"] == zid
 
 
+def test_single_catchment_meta_endpoint(test_client):
+    client, _ = test_client
+    r = client.get("/v1/catchments/barapullah")
+    assert r.status_code == 200
+    assert r.json()["slug"] == "barapullah"
+    assert client.get("/v1/catchments/does-not-exist").status_code == 404
+
+
+def test_search_finds_parks_landmarks_and_deduplicates(test_client):
+    import json
+
+    client, tmp_path = test_client
+    parks = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"park_name": "Deer Park", "park_area_sqm": 50000.0},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[77.19, 28.55], [77.20, 28.55], [77.20, 28.56], [77.19, 28.56], [77.19, 28.55]]],
+                },
+            },
+            {
+                "type": "Feature",
+                "properties": {"park_name": "Deer Park", "park_area_sqm": 12000.0},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[77.191, 28.551], [77.192, 28.551], [77.192, 28.552], [77.191, 28.552], [77.191, 28.551]]],
+                },
+            },
+        ],
+    }
+    (tmp_path / "barapullah_parks.geojson").write_text(json.dumps(parks))
+    cfg_path = tmp_path / "barapullah_config.json"
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+    cfg["landmarks"] = [
+        {"label": "ITO Crossing", "subtitle": "Ring Rd", "lat": 28.6289, "lng": 77.241, "zoom": 14.8},
+    ]
+    cfg_path.write_text(json.dumps(cfg))
+
+    r_park = client.get("/v1/catchments/barapullah/search?q=deer")
+    assert r_park.status_code == 200
+    assert r_park.json()["total"] == 1
+    assert r_park.json()["results"][0]["name"] == "Deer Park"
+    assert r_park.json()["results"][0]["layer"] == "park"
+
+    r_lm = client.get("/v1/catchments/barapullah/search?q=ito")
+    assert r_lm.status_code == 200
+    assert r_lm.json()["results"][0]["name"] == "ITO Crossing"
+
+
 def test_drain_clog_pct_increases_mean_wsi(test_client):
     client, _ = test_client
     base = client.post(
