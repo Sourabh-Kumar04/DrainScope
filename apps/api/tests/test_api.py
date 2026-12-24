@@ -916,3 +916,34 @@ def test_zone_history_sar_polygon_containment(test_client):
     assert r.status_code == 200
     assert r.json()["sar_mask_available"] is True
     assert r.json()["sar_overlap_detected"] is True
+
+
+def test_hyetographs_endpoint(test_client):
+    import json
+
+    client, tmp_path = test_client
+    empty_res = client.get("/v1/catchments/barapullah/hyetographs")
+    assert empty_res.status_code == 200
+    assert empty_res.json() == {"slug": "barapullah", "events": []}
+
+    payload = {
+        "slug": "barapullah",
+        "events": [
+            {
+                "label": "test_storm",
+                "start": "2024-06-28",
+                "end": "2024-06-29",
+                "steps_mm_hr": [9.5, 11.1, 6.7],
+                "step_times_utc": ["2024-06-28T00:00:00Z", "2024-06-28T00:30:00Z", "2024-06-28T01:00:00Z"],
+                "peak_1h_mm_hr": 10.3,
+            }
+        ],
+    }
+    (tmp_path / "barapullah_rainfall_hyetographs.json").write_text(json.dumps(payload))
+    res = client.get("/v1/catchments/barapullah/hyetographs")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["slug"] == "barapullah"
+    assert len(data["events"]) == 1
+    assert data["events"][0]["label"] == "test_storm"
+    assert data["events"][0]["peak_1h_mm_hr"] == 10.3

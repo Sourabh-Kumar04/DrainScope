@@ -195,8 +195,22 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
     rainInKl: 0, pondedKl: 0, drainedKl: 0, outflowKl: 0, bioswaleCount: 0, pumpCount: 0,
   });
 
-  const liveRef = useRef({ isPlaying, rainfallMmHr, drainClogPct, toolMode, surfaceMode });
-  liveRef.current = { isPlaying, rainfallMmHr, drainClogPct, toolMode, surfaceMode };
+  const liveRef = useRef({
+    isPlaying,
+    rainfallMmHr,
+    drainClogPct,
+    toolMode,
+    surfaceMode,
+    hyetographSteps: null as number[] | null,
+  });
+  liveRef.current = {
+    isPlaying,
+    rainfallMmHr,
+    drainClogPct,
+    toolMode,
+    surfaceMode,
+    hyetographSteps: liveRef.current.hyetographSteps,
+  };
 
   // Per-cell physics grids from terrain patch
   const ksatGridRef = useRef<Float32Array | null>(null);
@@ -253,6 +267,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
   }, [activeSlug]);
 
   const activeHyetograph = hyetographs.find((h) => h.label === selectedHyetographLabel) ?? null;
+  liveRef.current.hyetographSteps = activeHyetograph ? activeHyetograph.steps_mm_hr : null;
 
   useEffect(() => {
     const canvas = fallbackCanvasRef.current;
@@ -550,7 +565,12 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
     const stepFluid = () => {
       const isRaining = simElapsedSec < STORM_DURATION_SEC;
       if (isRaining) simElapsedSec = Math.min(STORM_DURATION_SEC, simElapsedSec + DT_SEC);
-      const rainStepM = isRaining ? (liveRef.current.rainfallMmHr / 3_600_000.0) * DT_SEC : 0.0;
+      const hyeto = liveRef.current.hyetographSteps;
+      const liveRainMmHr =
+        hyeto && hyeto.length > 0
+          ? hyeto[Math.min(hyeto.length - 1, Math.floor((simElapsedSec / STORM_DURATION_SEC) * hyeto.length))]
+          : liveRef.current.rainfallMmHr;
+      const rainStepM = isRaining ? (liveRainMmHr / 3_600_000.0) * DT_SEC : 0.0;
       const drainEff = 1.0 - liveRef.current.drainClogPct / 100.0;
 
       for (let i = 0; i < totalCells; i++) {
