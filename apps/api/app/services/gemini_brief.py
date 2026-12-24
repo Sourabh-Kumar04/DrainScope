@@ -106,101 +106,118 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
         return None
 
 
+_GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash")
+_NVIDIA_FALLBACK_MODELS = (
+    "meta/llama-3.1-70b-instruct",
+    "nvidia/llama-3.1-nemotron-70b-instruct",
+    "meta/llama-3.1-8b-instruct",
+)
+
+
 def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: str) -> dict[str, Any] | None:
     diag_out = _BRIEF_DIAG.get()
-    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    base_gen_cfg: dict[str, Any] = {
-        "temperature": 0.2,
-        "maxOutputTokens": 1536,
-    }
-    tcfg = _thinking_config(model)
-    if tcfg is not None:
-        base_gen_cfg["thinkingConfig"] = tcfg
+    candidate_models = list(dict.fromkeys([model, *_GEMINI_FALLBACK_MODELS]))
 
-    schema_gen_cfg = {
-        **base_gen_cfg,
-        "responseMimeType": "application/json",
-        "responseSchema": {
-            "type": "OBJECT",
-            "properties": {
-                "executive_summary": {"type": "STRING"},
-                "field_checklist": {"type": "ARRAY", "items": {"type": "STRING"}},
-                "cause_assessment": {"type": "ARRAY", "items": {"type": "STRING"}},
-                "prevention_actions": {"type": "ARRAY", "items": {"type": "STRING"}},
-                "historical_summary": {"type": "STRING"},
-                "documented_temporary_fixes": {"type": "STRING"},
-                "responsible_authority": {"type": "STRING"},
+    for cand_model in candidate_models:
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent?key={api_key}"
+        base_gen_cfg: dict[str, Any] = {
+            "temperature": 0.2,
+            "maxOutputTokens": 1536,
+        }
+        tcfg = _thinking_config(cand_model)
+        if tcfg is not None:
+            base_gen_cfg["thinkingConfig"] = tcfg
+
+        schema_gen_cfg = {
+            **base_gen_cfg,
+            "responseMimeType": "application/json",
+            "responseSchema": {
+                "type": "OBJECT",
+                "properties": {
+                    "executive_summary": {"type": "STRING"},
+                    "field_checklist": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "cause_assessment": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "prevention_actions": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "historical_summary": {"type": "STRING"},
+                    "documented_temporary_fixes": {"type": "STRING"},
+                    "responsible_authority": {"type": "STRING"},
+                },
+                "required": list(_BRIEF_FIELDS),
             },
-            "required": list(_BRIEF_FIELDS),
-        },
-    }
+        }
 
-    # Gemini v1beta disallows combining google_search grounding with responseSchema/responseMimeType.
-    attempts_cfg = [
-        (
-            "grounded",
-            {
-                "systemInstruction": {"parts": [{"text": system_instruction}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "tools": [{"google_search": {}}],
-                "generationConfig": base_gen_cfg,
-            },
-        ),
-        (
-            "structured",
-            {
-                "systemInstruction": {"parts": [{"text": system_instruction}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": schema_gen_cfg,
-            },
-        ),
-    ]
+        # Gemini v1beta disallows combining google_search grounding with responseSchema/responseMimeType.
+        attempts_cfg = [
+            (
+                "grounded",
+                {
+                    "systemInstruction": {"parts": [{"text": system_instruction}]},
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "tools": [{"google_search": {}}],
+                    "generationConfig": base_gen_cfg,
+                },
+            ),
+            (
+                "structured",
+                {
+                    "systemInstruction": {"parts": [{"text": system_instruction}]},
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": schema_gen_cfg,
+                },
+            ),
+        ]
 
-    for mode_name, payload in attempts_cfg:
-        try:
-            body = _request_json(endpoint, payload, {}, timeout=25.0)
-        except urllib.error.HTTPError as exc:
-            logger.warning("Gemini brief (%s/%s) returned HTTP %s", model, mode_name, exc.code)
-            if diag_out is not None:
-                diag_out.append(f"gemini_{mode_name}:HTTP_{exc.code}")
-            continue
-        except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
-            logger.warning("Gemini brief (%s/%s) failed: %s", model, mode_name, type(exc).__name__)
-            if diag_out is not None:
-                diag_out.append(f"gemini_{mode_name}:{type(exc).__name__}")
-            continue
+        model_gone = False
+        for mode_name, payload in attempts_cfg:
+            try:
+                body = _request_json(endpoint, payload, {}, timeout=25.0)
+            except urllib.error.HTTPError as exc:
+                logger.warning("Gemini brief (%s/%s) returned HTTP %s", cand_model, mode_name, exc.code)
+                if diag_out is not None:
+                    diag_out.append(f"{cand_model}/{mode_name}:HTTP_{exc.code}")
+                if exc.code in (404, 410):
+                    model_gone = True
+                    break
+                continue
+            except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
+                logger.warning("Gemini brief (%s/%s) failed: %s", cand_model, mode_name, type(exc).__name__)
+                if diag_out is not None:
+                    diag_out.append(f"{cand_model}/{mode_name}:{type(exc).__name__}")
+                continue
 
-        parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        text = "".join(
-            p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")
-        ).strip()
-        parsed = _extract_json_object(text)
-        if parsed is None:
-            logger.warning("Gemini brief (%s/%s) returned unparseable JSON payload", model, mode_name)
-            if diag_out is not None:
-                diag_out.append(f"gemini_{mode_name}:bad_json")
-            continue
-        result = _coerce_brief_payload(parsed)
-        if result is None:
-            logger.warning("Gemini brief (%s/%s) returned incomplete JSON payload", model, mode_name)
-            if diag_out is not None:
-                diag_out.append(f"gemini_{mode_name}:incomplete_json")
-            continue
+            parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            text = "".join(
+                p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")
+            ).strip()
+            parsed = _extract_json_object(text)
+            if parsed is None:
+                logger.warning("Gemini brief (%s/%s) returned unparseable JSON payload", cand_model, mode_name)
+                if diag_out is not None:
+                    diag_out.append(f"{cand_model}/{mode_name}:bad_json")
+                continue
+            result = _coerce_brief_payload(parsed)
+            if result is None:
+                logger.warning("Gemini brief (%s/%s) returned incomplete JSON payload", cand_model, mode_name)
+                if diag_out is not None:
+                    diag_out.append(f"{cand_model}/{mode_name}:incomplete_json")
+                continue
 
-        grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
-        result["search_suggestions_html"] = str(
-            (grounding.get("searchEntryPoint") or {}).get("renderedContent") or ""
-        )
-        web_sources: list[dict[str, str]] = []
-        for chunk in grounding.get("groundingChunks", []) or []:
-            web = chunk.get("web") or {}
-            uri = str(web.get("uri") or "").strip()
-            title = str(web.get("title") or "Web source").strip()
-            if uri.startswith(("https://", "http://")):
-                web_sources.append({"url": uri, "title": title})
-        result["web_sources"] = list({s["url"]: s for s in web_sources}.values())[:8]
-        result["grounded_result_text"] = text
-        return result
+            grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
+            result["search_suggestions_html"] = str(
+                (grounding.get("searchEntryPoint") or {}).get("renderedContent") or ""
+            )
+            web_sources: list[dict[str, str]] = []
+            for chunk in grounding.get("groundingChunks", []) or []:
+                web = chunk.get("web") or {}
+                uri = str(web.get("uri") or "").strip()
+                title = str(web.get("title") or "Web source").strip()
+                if uri.startswith(("https://", "http://")):
+                    web_sources.append({"url": uri, "title": title})
+            result["web_sources"] = list({s["url"]: s for s in web_sources}.values())[:8]
+            result["grounded_result_text"] = text
+            return result
+        if not model_gone:
+            return None
     return None
 
 
@@ -248,47 +265,53 @@ def _nvidia_generate(
     prompt: str,
 ) -> dict[str, Any] | None:
     diag_out = _BRIEF_DIAG.get()
-    try:
-        body = _request_json(
-            f"{base_url.rstrip('/')}/chat/completions",
-            {
-                "model": model,
-                "temperature": 0.2,
-                "max_tokens": 1536,
-                "messages": [
-                    {"role": "system", "content": system_instruction},
-                    {"role": "user", "content": prompt},
-                ],
-            },
-            {"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
-            timeout=30.0,
-        )
-    except urllib.error.HTTPError as exc:
-        logger.warning("NVIDIA NIM brief (%s) returned HTTP %s", model, exc.code)
-        if diag_out is not None:
-            diag_out.append(f"nvidia:HTTP_{exc.code}")
-        return None
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("NVIDIA NIM brief (%s) failed: %s", model, type(exc).__name__)
-        if diag_out is not None:
-            diag_out.append(f"nvidia:{type(exc).__name__}")
-        return None
+    candidate_models = list(dict.fromkeys([model, *_NVIDIA_FALLBACK_MODELS]))
 
-    text = str(
-        ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-    ).strip()
-    parsed = _extract_json_object(text)
-    if parsed is None:
-        logger.warning("NVIDIA NIM brief (%s) returned unparseable JSON payload", model)
-        if diag_out is not None:
-            diag_out.append("nvidia:bad_json")
-        return None
-    result = _coerce_brief_payload(parsed)
-    if result is None:
-        logger.warning("NVIDIA NIM brief (%s) returned incomplete JSON payload", model)
-        if diag_out is not None:
-            diag_out.append("nvidia:incomplete_json")
-    return result
+    for cand_model in candidate_models:
+        try:
+            body = _request_json(
+                f"{base_url.rstrip('/')}/chat/completions",
+                {
+                    "model": cand_model,
+                    "temperature": 0.2,
+                    "max_tokens": 1536,
+                    "messages": [
+                        {"role": "system", "content": system_instruction},
+                        {"role": "user", "content": prompt},
+                    ],
+                },
+                {"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+                timeout=30.0,
+            )
+        except urllib.error.HTTPError as exc:
+            logger.warning("NVIDIA NIM brief (%s) returned HTTP %s", cand_model, exc.code)
+            if diag_out is not None:
+                diag_out.append(f"{cand_model}:HTTP_{exc.code}")
+            if exc.code in (404, 410):
+                continue
+            return None
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("NVIDIA NIM brief (%s) failed: %s", cand_model, type(exc).__name__)
+            if diag_out is not None:
+                diag_out.append(f"{cand_model}:{type(exc).__name__}")
+            return None
+
+        text = str(
+            ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        ).strip()
+        parsed = _extract_json_object(text)
+        if parsed is None:
+            logger.warning("NVIDIA NIM brief (%s) returned unparseable JSON payload", cand_model)
+            if diag_out is not None:
+                diag_out.append(f"{cand_model}:bad_json")
+            return None
+        result = _coerce_brief_payload(parsed)
+        if result is None:
+            logger.warning("NVIDIA NIM brief (%s) returned incomplete JSON payload", cand_model)
+            if diag_out is not None:
+                diag_out.append(f"{cand_model}:incomplete_json")
+        return result
+    return None
 
 
 def _research_query(telemetry: dict[str, Any]) -> str:

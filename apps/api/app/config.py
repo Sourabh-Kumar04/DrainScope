@@ -29,10 +29,10 @@ class Settings(BaseSettings):
     forecast_shared_cache_ttl_seconds: int = Field(default=900, ge=0, le=86_400)
     forecast_fallback_cache_ttl_seconds: int = Field(default=60, ge=0, le=900)
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_model: str = "meta/llama-3.3-70b-instruct"
+    nvidia_model: str = "meta/llama-3.1-70b-instruct"
     llm_provider_priority: str = "gemini,nvidia"
     serpapi_api_key: str = ""
     search_provider_priority: str = "gemini,serpapi,none"
