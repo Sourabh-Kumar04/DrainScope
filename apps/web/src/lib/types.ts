@@ -547,6 +547,20 @@ export interface MicroDrainProperties {
 /** Alias for Hydro2DSnapshot — used by FlowSandbox hyetograph playback */
 export type Simulate2DSnapshot = Hydro2DSnapshot;
 
+export interface HyetographEvent {
+  label: string;
+  start: string;
+  end: string;
+  steps_mm_hr: number[];
+  step_times_utc: string[];
+  peak_1h_mm_hr: number;
+}
+
+export interface CatchmentHyetographsResponse {
+  slug: string;
+  events: HyetographEvent[];
+}
+
 export interface LandmarkTarget {
   label: string;
   subtitle: string;

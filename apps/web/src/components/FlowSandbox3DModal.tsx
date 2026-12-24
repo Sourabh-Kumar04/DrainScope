@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { BarChart3, Box, CloudRain, Droplets, Gauge, Move3d, Pause, Play, RotateCcw, Sprout, Wrench, X } from "lucide-react";
 import { motion } from "motion/react";
-import { fetchTerrainPatch, simulateZone2D } from "@/lib/api";
+import { fetchCatchmentHyetographs, fetchTerrainPatch, simulateZone2D } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
-import type { Hydro2DSnapshot, TerrainPatchResponse, ZoneProperties } from "@/lib/types";
+import type { Hydro2DSnapshot, HyetographEvent, TerrainPatchResponse, ZoneProperties } from "@/lib/types";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Slider } from "@/components/ui/Slider";
 
@@ -207,6 +207,8 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
   const pumpSetRef = useRef<Set<number>>(new Set());
 
   // Backend solver (simulate-2d) state
+  const [hyetographs, setHyetographs] = useState<HyetographEvent[]>([]);
+  const [selectedHyetographLabel, setSelectedHyetographLabel] = useState<string>("uniform");
   const [backendSnapshots, setBackendSnapshots] = useState<Hydro2DSnapshot[]>([]);
   const [backendSolverLoading, setBackendSolverLoading] = useState(false);
   const [backendSolverError, setBackendSolverError] = useState<string | null>(null);
@@ -237,6 +239,20 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
       .catch((err: Error) => { if (err.name !== "AbortError") setError(err.message); });
     return () => controller.abort();
   }, [activeSlug, zone.zone_id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCatchmentHyetographs(activeSlug, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setHyetographs(res.events ?? []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHyetographs([]);
+      });
+    return () => controller.abort();
+  }, [activeSlug]);
+
+  const activeHyetograph = hyetographs.find((h) => h.label === selectedHyetographLabel) ?? null;
 
   useEffect(() => {
     const canvas = fallbackCanvasRef.current;
@@ -728,7 +744,9 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
       if (!patch) return;
       setBackendSolverLoading(true);
       simulateZone2D(activeSlug, zone.zone_id, {
-        rainfall_mm_hr: rainfallMmHr, duration_sec: patch.storm_duration_sec ?? sbCfg?.storm_duration_sec ?? 3600, grid_size: patch.grid_size,
+        rainfall_mm_hr: rainfallMmHr,
+        hyetograph_mm_hr: activeHyetograph ? activeHyetograph.steps_mm_hr : null,
+        duration_sec: patch.storm_duration_sec ?? sbCfg?.storm_duration_sec ?? 3600, grid_size: patch.grid_size,
         boundary_mode: "open", drain_clog_pct: drainClogPct, antecedent_moisture: 0,
         bioswale_cells: Array.from(bioswaleSetRef.current),
         pump_cells: Array.from(pumpSetRef.current), snapshot_interval_sec: 900,
@@ -738,7 +756,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
         .finally(() => setBackendSolverLoading(false));
     }, 500);
     return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); };
-  }, [drainClogPct, rainfallMmHr, editNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drainClogPct, rainfallMmHr, editNonce, selectedHyetographLabel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div
@@ -897,7 +915,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   <span className="font-mono font-bold text-[#22D3EE]">{rainfallMmHr} mm/hr</span>
                 </div>
                 <Slider
-                  disabled={webglUnavailable}
+                  disabled={webglUnavailable || Boolean(activeHyetograph)}
                   min={hyCfg?.rainfall_min_mm_hr ?? 10}
                   max={hyCfg?.rainfall_max_mm_hr ?? 150}
                   step={hyCfg?.rainfall_step_mm_hr ?? 5}
@@ -905,6 +923,49 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   onValueChange={setRainfallMmHr}
                   ariaLabel="3D simulation rainfall rate mm per hour"
                 />
+                {hyetographs.length > 0 && (
+                  <div className="mt-2">
+                    <p className="mb-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                      NASA GPM IMERG Profile
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedHyetographLabel("uniform")}
+                        className={`rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition ${
+                          selectedHyetographLabel === "uniform"
+                            ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-100"
+                            : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        Uniform
+                      </button>
+                      {hyetographs.map((ev) => (
+                        <button
+                          key={ev.label}
+                          type="button"
+                          onClick={() => setSelectedHyetographLabel(ev.label)}
+                          className={`rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition ${
+                            selectedHyetographLabel === ev.label
+                              ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-100"
+                              : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25"
+                          }`}
+                        >
+                          {ev.label === "yamuna_2023"
+                            ? "Yamuna Jul '23"
+                            : ev.label === "delhi_2024_june"
+                              ? "Delhi Jun '24"
+                              : ev.label}
+                        </button>
+                      ))}
+                    </div>
+                    {activeHyetograph && (
+                      <p className="mt-1 font-mono text-[9px] text-cyan-300/90">
+                        Peak 1h: {activeHyetograph.peak_1h_mm_hr.toFixed(1)} mm/hr · {activeHyetograph.start}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -938,6 +999,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                   setBackendSolverError(null);
                   simulateZone2D(activeSlug, zone.zone_id, {
                     rainfall_mm_hr: rainfallMmHr,
+                    hyetograph_mm_hr: activeHyetograph ? activeHyetograph.steps_mm_hr : null,
                     duration_sec: patch.storm_duration_sec ?? sbCfg?.storm_duration_sec ?? 3600,
                     antecedent_moisture: 0,
                     grid_size: patch.grid_size,

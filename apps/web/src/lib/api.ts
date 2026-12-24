@@ -5,6 +5,7 @@ import type {
   CatchmentAlertsResponse,
   CatchmentForecastResponse,
   CatchmentHexResponse,
+  CatchmentHyetographsResponse,
   CatchmentMeta,
   FieldIncidentCreatePayload,
   FieldIncidentRecord,
@@ -426,6 +427,17 @@ export async function simulateZone2D(
     signal,
   });
   return handleJson<Simulate2DResponse>(res);
+}
+
+export async function fetchCatchmentHyetographs(
+  slug: string,
+  signal?: AbortSignal
+): Promise<CatchmentHyetographsResponse> {
+  const res = await fetch(catchmentPath(slug, "/hyetographs"), {
+    signal,
+    headers: await getApiAuthHeaders(),
+  });
+  return handleJson<CatchmentHyetographsResponse>(res);
 }
 
 export async function fetchZoneBrief(

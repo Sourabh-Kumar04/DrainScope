@@ -18,6 +18,7 @@ from app.schemas import (
     CalibrateWeightsRequest,
     CalibrateWeightsResponse,
     CatchmentForecastResponse,
+    CatchmentHyetographsResponse,
     CatchmentMeta,
     CatchmentResponse,
     CatchmentSummary,
@@ -29,6 +30,7 @@ from app.schemas import (
     GeoJSONFeatureCollection,
     HexFeature,
     Hydro2DSnapshot,
+    HyetographEvent,
     InspectedAuthority,
     InspectedIncidentRecord,
     InspectedProjection,
@@ -2923,6 +2925,18 @@ class CatchmentEngine:
     def get_sar_flood_mask_geojson(self, slug: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)
         return GeoJSONFeatureCollection(type="FeatureCollection", features=self._sar_mask_features(slug))
+
+    def get_hyetographs(self, slug: str) -> CatchmentHyetographsResponse:
+        slug = _validate_slug(slug)
+        path = self.data_dir / f"{slug}_rainfall_hyetographs.json"
+        if not path.is_file():
+            return CatchmentHyetographsResponse(slug=slug, events=[])
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return CatchmentHyetographsResponse(slug=slug, events=[])
+        events = [HyetographEvent(**ev) for ev in raw.get("events", []) if isinstance(ev, dict)]
+        return CatchmentHyetographsResponse(slug=slug, events=events)
 
     def _sar_mask_features(self, slug: str) -> list[dict]:
         path = self.data_dir / f"{slug}_sar_flood_mask.geojson"

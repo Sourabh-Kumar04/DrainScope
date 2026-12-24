@@ -25,6 +25,8 @@ interface HydroTelemetryPaneProps {
   onProjectionChange: (yr: ProjectionYear) => void;
   nbsPct: number;
   onNbsPctChange: (pct: number) => void;
+  drainClogPct: number;
+  onDrainClogPctChange: (pct: number) => void;
   parkDetention: boolean;
   onToggleParkDetention: () => void;
   zoneOnlyFix: boolean;
@@ -60,6 +62,8 @@ export default function HydroTelemetryPane({
   onProjectionChange,
   nbsPct,
   onNbsPctChange,
+  drainClogPct,
+  onDrainClogPctChange,
   parkDetention,
   onToggleParkDetention,
   zoneOnlyFix,
@@ -513,7 +517,7 @@ export default function HydroTelemetryPane({
                 <Bookmark className="h-3 w-3" /> Saved
               </button>
 
-              {(projectionYears !== 0 || nbsPct !== 0 || parkDetention || zoneOnlyFix || rainfallMmHr !== defaultRainfall) && (
+              {(projectionYears !== 0 || nbsPct !== 0 || drainClogPct !== 0 || parkDetention || zoneOnlyFix || rainfallMmHr !== defaultRainfall) && (
                 <button
                   type="button"
                   onClick={onResetScenario}
@@ -539,6 +543,21 @@ export default function HydroTelemetryPane({
               className="flex-1"
             />
             <span className="w-16 text-right font-mono font-semibold text-emerald-400">-{nbsPct}% paved</span>
+          </div>
+
+          <div className="mt-2 flex items-center gap-3 text-[10px]">
+            <span className="shrink-0 font-mono text-slate-400">DRAIN CLOG</span>
+            <Slider
+              value={drainClogPct}
+              onValueChange={onDrainClogPctChange}
+              min={0}
+              max={100}
+              step={10}
+              tone="amber"
+              ariaLabel="Stormwater drain blockage percent"
+              className="flex-1"
+            />
+            <span className="w-16 text-right font-mono font-semibold text-amber-300">{drainClogPct}% clogged</span>
           </div>
 
           {savedOpen && (

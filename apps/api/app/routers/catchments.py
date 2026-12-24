@@ -20,6 +20,7 @@ from app.schemas import (
     CalibrateWeightsRequest,
     CalibrateWeightsResponse,
     CatchmentForecastResponse,
+    CatchmentHyetographsResponse,
     CatchmentMeta,
     CatchmentResponse,
     FieldIncidentCreate,
@@ -662,6 +663,28 @@ def get_sar_flood_mask_overlay(
     try:
         response.headers["Cache-Control"] = _OVERLAY_CACHE_HEADER
         return _apply_overlay_bbox(engine.get_sar_flood_mask_geojson(slug), bbox, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        logger.warning("Catchment data asset unavailable for slug=%s: %s", slug, exc)
+        raise HTTPException(status_code=503, detail=_DATA_UNAVAILABLE_DETAIL) from None
+
+
+@router.get(
+    "/{slug}/hyetographs",
+    response_model=CatchmentHyetographsResponse,
+    tags=["Overlays"],
+    summary="Get NASA GPM IMERG storm hyetograph presets",
+    operation_id="get_catchment_hyetographs",
+)
+def get_catchment_hyetographs(
+    slug: str,
+    response: Response,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        response.headers["Cache-Control"] = _OVERLAY_CACHE_HEADER
+        return engine.get_hyetographs(slug)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except FileNotFoundError as exc:

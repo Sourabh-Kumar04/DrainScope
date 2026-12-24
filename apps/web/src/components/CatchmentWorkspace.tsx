@@ -128,6 +128,7 @@ export default function CatchmentWorkspace() {
   const initialRain = Math.min(150, Math.max(10, Number(searchParams.get("rain")) || 60));
   const initialYr = parseYear(searchParams.get("yr"));
   const initialNbs = Math.min(40, Math.max(0, Number(searchParams.get("nbs")) || 0));
+  const initialClog = Math.min(100, Math.max(0, Number(searchParams.get("clog")) || 0));
   const initialPark = searchParams.get("park") === "1";
   const styleParam = searchParams.get("style");
   const initialBasemap: BasemapMode =
@@ -163,6 +164,7 @@ export default function CatchmentWorkspace() {
   const [rainfallMmHr, setRainfallMmHr] = useState<number>(initialRain);
   const [projectionYears, setProjectionYears] = useState<ProjectionYear>(initialYr);
   const [nbsPct, setNbsPct] = useState<number>(initialNbs);
+  const [drainClogPct, setDrainClogPct] = useState<number>(initialClog);
   const [parkDetention, setParkDetention] = useState<boolean>(initialPark);
   const [zoneOnlyFix, setZoneOnlyFix] = useState<boolean>(false);
   const [showDrains, setShowDrains] = useState<boolean>(true);
@@ -212,6 +214,7 @@ export default function CatchmentWorkspace() {
   const requestRain = useDebouncedValue(rainfallMmHr);
   const requestProjectionYears = useDebouncedValue(projectionYears);
   const requestNbsPct = useDebouncedValue(nbsPct);
+  const requestDrainClogPct = useDebouncedValue(drainClogPct);
   const requestParkDetention = useDebouncedValue(parkDetention);
   const requestTargetZoneId = useDebouncedValue(zoneOnlyFix ? selectedZoneId : null);
 
@@ -378,6 +381,7 @@ export default function CatchmentWorkspace() {
       rainfall_mm_hr: requestRain,
       projection_years: requestProjectionYears,
       nbs_impervious_reduction_pct: requestNbsPct,
+      drain_clog_pct: requestDrainClogPct,
       park_detention_enabled: requestParkDetention,
       target_zone_ids: requestTargetZoneId ? [requestTargetZoneId] : null,
     };
@@ -443,7 +447,7 @@ export default function CatchmentWorkspace() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
 
     return () => controller.abort();
-  }, [SLUG, displayMode, requestRain, requestProjectionYears, requestNbsPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId, viewportBbox, activeCatchment?.area_km2, activeCatchment?.viewport?.max_zones_per_viewport, activeCatchment?.viewport?.max_hexes_per_viewport]);
+  }, [SLUG, displayMode, requestRain, requestProjectionYears, requestNbsPct, requestDrainClogPct, requestParkDetention, requestTargetZoneId, pendingZoneId, workspaceId, viewportBbox, activeCatchment?.area_km2, activeCatchment?.viewport?.max_zones_per_viewport, activeCatchment?.viewport?.max_hexes_per_viewport]);
 
   useEffect(() => {
     setViewportBbox(null);
@@ -454,6 +458,8 @@ export default function CatchmentWorkspace() {
     params.set("rain", String(rainfallMmHr));
     params.set("yr", String(projectionYears));
     params.set("nbs", String(nbsPct));
+    if (drainClogPct > 0) params.set("clog", String(drainClogPct));
+    else params.delete("clog");
     if (parkDetention) params.set("park", "1");
     else params.delete("park");
     const urlZoneId = selectedZoneId ?? pendingZoneId;
@@ -469,13 +475,14 @@ export default function CatchmentWorkspace() {
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [rainfallMmHr, projectionYears, nbsPct, parkDetention, selectedZoneId, pendingZoneId, basemap]);
+  }, [rainfallMmHr, projectionYears, nbsPct, drainClogPct, parkDetention, selectedZoneId, pendingZoneId, basemap]);
 
   const handleCopyShareLink = () => {
     const qs = new URLSearchParams();
     qs.set("rain", String(rainfallMmHr));
     qs.set("yr", String(projectionYears));
     qs.set("nbs", String(nbsPct));
+    if (drainClogPct > 0) qs.set("clog", String(drainClogPct));
     if (parkDetention) qs.set("park", "1");
     if (selectedZoneId) qs.set("zone", selectedZoneId);
     if (basemap !== "dark") qs.set("style", basemap);
@@ -1024,6 +1031,8 @@ export default function CatchmentWorkspace() {
             onProjectionChange={setProjectionYears}
             nbsPct={nbsPct}
             onNbsPctChange={setNbsPct}
+            drainClogPct={drainClogPct}
+            onDrainClogPctChange={setDrainClogPct}
             parkDetention={parkDetention}
             onToggleParkDetention={() => setParkDetention((v) => !v)}
             zoneOnlyFix={zoneOnlyFix}
@@ -1040,6 +1049,7 @@ export default function CatchmentWorkspace() {
               setRainfallMmHr(activeCatchment?.default_rainfall_mm_hr ?? 60);
               setProjectionYears(0);
               setNbsPct(0);
+              setDrainClogPct(0);
               setParkDetention(false);
               setZoneOnlyFix(false);
               setStormMinute(0);

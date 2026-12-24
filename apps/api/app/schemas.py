@@ -293,6 +293,20 @@ class TerrainPatchResponse(BaseModel):
 
 
 
+class HyetographEvent(BaseModel):
+    label: str
+    start: str
+    end: str
+    steps_mm_hr: list[float]
+    step_times_utc: list[str]
+    peak_1h_mm_hr: float
+
+
+class CatchmentHyetographsResponse(BaseModel):
+    slug: str
+    events: list[HyetographEvent]
+
+
 class Simulate2DRequest(BaseModel):
     rainfall_mm_hr: float = Field(default=60.0, ge=0.0, le=300.0)
     hyetograph_mm_hr: list[float] | None = Field(default=None, max_length=120)
