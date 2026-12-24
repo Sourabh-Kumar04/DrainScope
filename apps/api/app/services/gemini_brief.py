@@ -548,7 +548,3 @@ def _persist(store: Any, slug: str, hotspot_id: str, query_hash: str, payload: d
         )
     except Exception as exc:  # noqa: BLE001 - cache write failures must not break a successful brief.
         logger.warning("Web research cache write failed: %s", type(exc).__name__)
-
-
-# Backwards-compatible alias for earlier call sites.
-synthesize_gemini_brief = synthesize_zone_brief

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { fetchCatchments } from "./api";
 import type { CatchmentMeta } from "./types";
 
@@ -8,7 +8,6 @@ interface CatchmentContextValue {
   catchments: CatchmentMeta[];
   activeCatchment: CatchmentMeta | null;
   slug: string;
-  setCatchmentSlug: (nextSlug: string) => void;
   loading: boolean;
 }
 
@@ -39,12 +38,9 @@ export function CatchmentProvider({ children }: { children: React.ReactNode }) {
 
   const slug = activeCatchment?.slug || DEFAULT_SLUG;
 
-  // Unified Delhi NCR ("Option A") studio: retain setter signature for backwards compatibility.
-  const setCatchmentSlug = useCallback(() => {}, []);
-
   const value = useMemo<CatchmentContextValue>(
-    () => ({ catchments, activeCatchment, slug, setCatchmentSlug, loading }),
-    [catchments, activeCatchment, slug, setCatchmentSlug, loading],
+    () => ({ catchments, activeCatchment, slug, loading }),
+    [catchments, activeCatchment, slug, loading],
   );
 
   return <CatchmentContext.Provider value={value}>{children}</CatchmentContext.Provider>;
