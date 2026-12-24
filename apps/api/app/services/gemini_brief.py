@@ -87,11 +87,37 @@ def _coerce_brief_payload(parsed: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _extract_json_object(text: str) -> dict[str, Any] | None:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`").removeprefix("json").strip()
+    try:
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            try:
+                parsed = json.loads(cleaned[start : end + 1])
+                return parsed if isinstance(parsed, dict) else None
+            except json.JSONDecodeError:
+                return None
+        return None
+
+
 def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: str) -> dict[str, Any] | None:
     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    gen_cfg: dict[str, Any] = {
+    base_gen_cfg: dict[str, Any] = {
         "temperature": 0.2,
         "maxOutputTokens": 1536,
+    }
+    tcfg = _thinking_config(model)
+    if tcfg is not None:
+        base_gen_cfg["thinkingConfig"] = tcfg
+
+    schema_gen_cfg = {
+        **base_gen_cfg,
         "responseMimeType": "application/json",
         "responseSchema": {
             "type": "OBJECT",
@@ -107,55 +133,66 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
             "required": list(_BRIEF_FIELDS),
         },
     }
-    tcfg = _thinking_config(model)
-    if tcfg is not None:
-        gen_cfg["thinkingConfig"] = tcfg
 
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "tools": [{"google_search": {}}],
-        "generationConfig": gen_cfg,
-    }
-    try:
-        body = _request_json(endpoint, payload, {}, timeout=25.0)
-    except urllib.error.HTTPError as exc:
-        logger.warning("Gemini brief (%s) returned HTTP %s", model, exc.code)
-        return None
-    except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
-        logger.warning("Gemini brief (%s) failed: %s", model, type(exc).__name__)
-        return None
+    # Gemini v1beta disallows combining google_search grounding with responseSchema/responseMimeType.
+    attempts_cfg = [
+        (
+            "grounded",
+            {
+                "systemInstruction": {"parts": [{"text": system_instruction}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "tools": [{"google_search": {}}],
+                "generationConfig": base_gen_cfg,
+            },
+        ),
+        (
+            "structured",
+            {
+                "systemInstruction": {"parts": [{"text": system_instruction}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": schema_gen_cfg,
+            },
+        ),
+    ]
 
-    parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-    text = "".join(
-        p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")
-    ).strip()
-    if text.startswith("```"):
-        text = text.strip("`").removeprefix("json").strip()
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        logger.warning("Gemini brief (%s) returned unparseable JSON payload", model)
-        return None
-    result = _coerce_brief_payload(parsed if isinstance(parsed, dict) else {})
-    if result is None:
-        logger.warning("Gemini brief (%s) returned incomplete JSON payload", model)
-        return None
+    for mode_name, payload in attempts_cfg:
+        try:
+            body = _request_json(endpoint, payload, {}, timeout=25.0)
+        except urllib.error.HTTPError as exc:
+            logger.warning("Gemini brief (%s/%s) returned HTTP %s", model, mode_name, exc.code)
+            continue
+        except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
+            logger.warning("Gemini brief (%s/%s) failed: %s", model, mode_name, type(exc).__name__)
+            continue
 
-    grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
-    result["search_suggestions_html"] = str(
-        (grounding.get("searchEntryPoint") or {}).get("renderedContent") or ""
-    )
-    web_sources: list[dict[str, str]] = []
-    for chunk in grounding.get("groundingChunks", []) or []:
-        web = chunk.get("web") or {}
-        uri = str(web.get("uri") or "").strip()
-        title = str(web.get("title") or "Web source").strip()
-        if uri.startswith(("https://", "http://")):
-            web_sources.append({"url": uri, "title": title})
-    result["web_sources"] = list({s["url"]: s for s in web_sources}.values())[:8]
-    result["grounded_result_text"] = text
-    return result
+        parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        text = "".join(
+            p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought")
+        ).strip()
+        parsed = _extract_json_object(text)
+        if parsed is None:
+            logger.warning("Gemini brief (%s/%s) returned unparseable JSON payload", model, mode_name)
+            continue
+        result = _coerce_brief_payload(parsed)
+        if result is None:
+            logger.warning("Gemini brief (%s/%s) returned incomplete JSON payload", model, mode_name)
+            continue
+
+        grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
+        result["search_suggestions_html"] = str(
+            (grounding.get("searchEntryPoint") or {}).get("renderedContent") or ""
+        )
+        web_sources: list[dict[str, str]] = []
+        for chunk in grounding.get("groundingChunks", []) or []:
+            web = chunk.get("web") or {}
+            uri = str(web.get("uri") or "").strip()
+            title = str(web.get("title") or "Web source").strip()
+            if uri.startswith(("https://", "http://")):
+                web_sources.append({"url": uri, "title": title})
+        result["web_sources"] = list({s["url"]: s for s in web_sources}.values())[:8]
+        result["grounded_result_text"] = text
+        return result
+    return None
 
 
 def _serpapi_search(api_key: str, query: str) -> list[dict[str, str]]:
@@ -222,14 +259,11 @@ def _nvidia_generate(
     text = str(
         ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
     ).strip()
-    if text.startswith("```"):
-        text = text.strip("`").removeprefix("json").strip()
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
+    parsed = _extract_json_object(text)
+    if parsed is None:
         logger.warning("NVIDIA NIM brief (%s) returned unparseable JSON payload", model)
         return None
-    result = _coerce_brief_payload(parsed if isinstance(parsed, dict) else {})
+    result = _coerce_brief_payload(parsed)
     if result is None:
         logger.warning("NVIDIA NIM brief (%s) returned incomplete JSON payload", model)
     return result
