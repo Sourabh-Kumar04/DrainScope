@@ -3514,8 +3514,8 @@ class CatchmentEngine:
             citations=self._get_brief_citations(slug),
             provenance_disclaimer=(
                 (
-                    "Deterministic local screening brief generated from model telemetry only "
-                    "(no live LLM or web-search provider responded; no external web claims added). "
+                    f"Deterministic local screening brief generated from model telemetry only "
+                    f"({result.get('fallback_diag') or 'no live LLM response'}; no external web claims added). "
                 )
                 if provider == "deterministic_local"
                 else ""

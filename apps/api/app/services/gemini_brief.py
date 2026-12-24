@@ -19,9 +19,11 @@ import json
 import logging
 import urllib.error
 import urllib.request
+from contextvars import ContextVar
 from typing import Any
 
 logger = logging.getLogger(__name__)
+_BRIEF_DIAG: ContextVar[list[str] | None] = ContextVar("_BRIEF_DIAG", default=None)
 
 _BRIEF_FIELDS = (
     "executive_summary",
@@ -60,8 +62,14 @@ def _request_json(url: str, payload: dict[str, Any], headers: dict[str, str], ti
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _coerce_text(val: Any) -> str:
+    if isinstance(val, list):
+        return "; ".join(str(x).strip() for x in val if str(x).strip())
+    return str(val or "").strip()
+
+
 def _coerce_brief_payload(parsed: dict[str, Any]) -> dict[str, Any] | None:
-    summary = str(parsed.get("executive_summary") or "").strip()
+    summary = _coerce_text(parsed.get("executive_summary"))
     checklist = [str(i).strip() for i in (parsed.get("field_checklist") or []) if str(i).strip()]
     causes = [str(i).strip() for i in (parsed.get("cause_assessment") or []) if str(i).strip()]
     prevention = [str(i).strip() for i in (parsed.get("prevention_actions") or []) if str(i).strip()]
@@ -70,19 +78,11 @@ def _coerce_brief_payload(parsed: dict[str, Any]) -> dict[str, Any] | None:
         "field_checklist": checklist[:5],
         "cause_assessment": causes[:4],
         "prevention_actions": prevention[:5],
-        "historical_summary": str(parsed.get("historical_summary") or "").strip(),
-        "documented_temporary_fixes": str(parsed.get("documented_temporary_fixes") or "").strip(),
-        "responsible_authority": str(parsed.get("responsible_authority") or "").strip(),
+        "historical_summary": _coerce_text(parsed.get("historical_summary")) or "Not recorded in available sources.",
+        "documented_temporary_fixes": _coerce_text(parsed.get("documented_temporary_fixes")) or "Not found in available sources.",
+        "responsible_authority": _coerce_text(parsed.get("responsible_authority")) or "Not identified in available sources.",
     }
-    if (
-        len(summary) >= 30
-        and len(checklist) >= 2
-        and causes
-        and prevention
-        and result["historical_summary"]
-        and result["documented_temporary_fixes"]
-        and result["responsible_authority"]
-    ):
+    if len(summary) >= 30 and len(checklist) >= 2 and causes and prevention:
         return result
     return None
 
@@ -107,6 +107,7 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
 
 
 def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: str) -> dict[str, Any] | None:
+    diag_out = _BRIEF_DIAG.get()
     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     base_gen_cfg: dict[str, Any] = {
         "temperature": 0.2,
@@ -160,9 +161,13 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
             body = _request_json(endpoint, payload, {}, timeout=25.0)
         except urllib.error.HTTPError as exc:
             logger.warning("Gemini brief (%s/%s) returned HTTP %s", model, mode_name, exc.code)
+            if diag_out is not None:
+                diag_out.append(f"gemini_{mode_name}:HTTP_{exc.code}")
             continue
         except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
             logger.warning("Gemini brief (%s/%s) failed: %s", model, mode_name, type(exc).__name__)
+            if diag_out is not None:
+                diag_out.append(f"gemini_{mode_name}:{type(exc).__name__}")
             continue
 
         parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
@@ -172,10 +177,14 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
         parsed = _extract_json_object(text)
         if parsed is None:
             logger.warning("Gemini brief (%s/%s) returned unparseable JSON payload", model, mode_name)
+            if diag_out is not None:
+                diag_out.append(f"gemini_{mode_name}:bad_json")
             continue
         result = _coerce_brief_payload(parsed)
         if result is None:
             logger.warning("Gemini brief (%s/%s) returned incomplete JSON payload", model, mode_name)
+            if diag_out is not None:
+                diag_out.append(f"gemini_{mode_name}:incomplete_json")
             continue
 
         grounding = body.get("candidates", [{}])[0].get("groundingMetadata", {}) or {}
@@ -232,8 +241,13 @@ def _serpapi_suggestions_html(snippets: list[dict[str, str]]) -> str:
 
 
 def _nvidia_generate(
-    api_key: str, base_url: str, model: str, system_instruction: str, prompt: str
+    api_key: str,
+    base_url: str,
+    model: str,
+    system_instruction: str,
+    prompt: str,
 ) -> dict[str, Any] | None:
+    diag_out = _BRIEF_DIAG.get()
     try:
         body = _request_json(
             f"{base_url.rstrip('/')}/chat/completions",
@@ -251,9 +265,13 @@ def _nvidia_generate(
         )
     except urllib.error.HTTPError as exc:
         logger.warning("NVIDIA NIM brief (%s) returned HTTP %s", model, exc.code)
+        if diag_out is not None:
+            diag_out.append(f"nvidia:HTTP_{exc.code}")
         return None
     except Exception as exc:  # noqa: BLE001
         logger.warning("NVIDIA NIM brief (%s) failed: %s", model, type(exc).__name__)
+        if diag_out is not None:
+            diag_out.append(f"nvidia:{type(exc).__name__}")
         return None
 
     text = str(
@@ -262,10 +280,14 @@ def _nvidia_generate(
     parsed = _extract_json_object(text)
     if parsed is None:
         logger.warning("NVIDIA NIM brief (%s) returned unparseable JSON payload", model)
+        if diag_out is not None:
+            diag_out.append("nvidia:bad_json")
         return None
     result = _coerce_brief_payload(parsed)
     if result is None:
         logger.warning("NVIDIA NIM brief (%s) returned incomplete JSON payload", model)
+        if diag_out is not None:
+            diag_out.append("nvidia:incomplete_json")
     return result
 
 
@@ -433,48 +455,55 @@ def synthesize_zone_brief(
 
     system_instruction = _brief_system_instruction()
     attempts: list[str] = []
-
-    if "gemini" in settings.llm_provider_order and settings.gemini_api_key:
-        attempts.append("gemini")
-        result = _gemini_generate(
-            settings.gemini_api_key, settings.gemini_model, system_instruction,
-            _brief_prompt(telemetry, []),
-        )
-        if result is not None:
-            result["provider"] = "gemini_grounded"
-            _persist(store, slug, hotspot_id, query_hash, result, settings)
-            return result
-
-    if "nvidia" in settings.llm_provider_order and settings.nvidia_api_key:
-        attempts.append("nvidia")
-        snippets: list[dict[str, str]] = []
-        if "serpapi" in settings.search_provider_order and settings.serpapi_api_key:
-            attempts.append("serpapi")
-            snippets = _serpapi_search(settings.serpapi_api_key, research_query)
-        result = _nvidia_generate(
-            settings.nvidia_api_key, settings.nvidia_base_url, settings.nvidia_model,
-            system_instruction, _brief_prompt(telemetry, snippets),
-        )
-        if result is not None:
-            result["provider"] = (
-                "nvidia_serpapi_grounded" if snippets else "nvidia_grounded"
+    diag: list[str] = []
+    tok = _BRIEF_DIAG.set(diag)
+    try:
+        if "gemini" in settings.llm_provider_order and settings.gemini_api_key:
+            attempts.append("gemini")
+            result = _gemini_generate(
+                settings.gemini_api_key, settings.gemini_model, system_instruction,
+                _brief_prompt(telemetry, []),
             )
-            result["web_sources"] = [
-                {"url": s["url"], "title": s["title"], "snippet": s.get("snippet", ""), "date": s.get("date", "")}
-                for s in snippets
-            ]
-            result["search_suggestions_html"] = _serpapi_suggestions_html(snippets)
-            result["grounded_result_text"] = result.get("executive_summary", "")
-            _persist(store, slug, hotspot_id, query_hash, result, settings)
-            return result
+            if result is not None:
+                result["provider"] = "gemini_grounded"
+                _persist(store, slug, hotspot_id, query_hash, result, settings)
+                return result
+
+        if "nvidia" in settings.llm_provider_order and settings.nvidia_api_key:
+            attempts.append("nvidia")
+            snippets: list[dict[str, str]] = []
+            if "serpapi" in settings.search_provider_order and settings.serpapi_api_key:
+                attempts.append("serpapi")
+                snippets = _serpapi_search(settings.serpapi_api_key, research_query)
+            result = _nvidia_generate(
+                settings.nvidia_api_key, settings.nvidia_base_url, settings.nvidia_model,
+                system_instruction, _brief_prompt(telemetry, snippets),
+            )
+            if result is not None:
+                result["provider"] = (
+                    "nvidia_serpapi_grounded" if snippets else "nvidia_grounded"
+                )
+                result["web_sources"] = [
+                    {"url": s["url"], "title": s["title"], "snippet": s.get("snippet", ""), "date": s.get("date", "")}
+                    for s in snippets
+                ]
+                result["search_suggestions_html"] = _serpapi_suggestions_html(snippets)
+                result["grounded_result_text"] = result.get("executive_summary", "")
+                _persist(store, slug, hotspot_id, query_hash, result, settings)
+                return result
+    finally:
+        _BRIEF_DIAG.reset(tok)
 
     if allow_deterministic_fallback:
         logger.info(
-            "Falling back to deterministic local brief for zone=%s (attempts=%s)",
+            "Falling back to deterministic local brief for zone=%s (attempts=%s, diag=%s)",
             hotspot_id,
             ",".join(attempts) or "none",
+            ",".join(diag) or "unconfigured",
         )
-        return build_deterministic_brief(telemetry)
+        det = build_deterministic_brief(telemetry)
+        det["fallback_diag"] = ", ".join(diag) if diag else "no_provider_keys_configured"
+        return det
 
     raise BriefUnavailableError(
         "No brief provider succeeded"
