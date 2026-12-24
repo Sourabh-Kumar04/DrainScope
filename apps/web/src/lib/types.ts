@@ -1,4 +1,4 @@
-import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { FeatureCollection, Geometry } from "geojson";
 
 export type MetricMode = "ips_score" | "wsi_score";
 export type DisplayMode = "contours" | "h3";
@@ -60,7 +60,6 @@ export interface ZoneProperties {
   recommended_actions: string[];
 }
 
-export type ZoneGeoJSONFeature = Feature<Geometry, ZoneProperties>;
 export type ZoneFeatureCollection = FeatureCollection<Geometry, ZoneProperties>;
 export type GenericFeatureCollection = FeatureCollection<Geometry, Record<string, unknown>>;
 
@@ -271,18 +270,6 @@ export interface MethodologyReport {
     string,
     { label: string; imp_creep: number; rain_mult: number; drain_decay: number; rationale: string }
   >;
-}
-
-export interface DataSourceCitation {
-  supports: string;
-  source_name: string;
-  url?: string | null;
-  note: string;
-  source_file?: string | null;
-  source_sha256?: string | null;
-  product_year?: number | null;
-  retrieved_at_utc?: string | null;
-  source_timestamp_utc?: string | null;
 }
 
 export interface SimulationParams {
@@ -544,9 +531,6 @@ export interface MicroDrainProperties {
   detector?: string;
 }
 
-/** Alias for Hydro2DSnapshot — used by FlowSandbox hyetograph playback */
-export type Simulate2DSnapshot = Hydro2DSnapshot;
-
 export interface HyetographEvent {
   label: string;
   start: string;
@@ -614,16 +598,6 @@ export interface CatchmentForecastResponse {
     precip_mm: number;
     soil_moisture?: number | null;
   }>;
-}
-
-export interface BasinRegistryEntry {
-  slug: string;
-  name: string;
-  city: string;
-  area_km2: number;
-  status: "active_pilot" | "schema_ready" | "active";
-  dem_source: string;
-  notes: string;
 }
 
 export interface ScenarioZoneDiff {

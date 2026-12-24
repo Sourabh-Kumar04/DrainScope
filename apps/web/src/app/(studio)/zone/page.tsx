@@ -75,6 +75,7 @@ function ZoneDossierInner() {
         include_below_cutoff_zones: true,
       },
       controller.signal,
+      requestedId ? undefined : { limit: 10 },
     )
       .then((res) => {
         if (!controller.signal.aborted) {
@@ -93,7 +94,7 @@ function ZoneDossierInner() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [slug, rain, yr]);
+  }, [slug, rain, yr, requestedId]);
 
   const zoneNotFound = useMemo(() => {
     if (!requestedId || zones.length === 0) return false;
