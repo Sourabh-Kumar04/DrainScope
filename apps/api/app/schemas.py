@@ -732,7 +732,7 @@ class ScenarioCompareResponse(BaseModel):
 
 class SearchResultItem(BaseModel):
     id: str
-    layer: Literal["underpass", "drain", "park", "incident"]
+    layer: Literal["zone", "underpass", "drain", "park", "incident"]
     name: str
     subtitle: str
     lat: float

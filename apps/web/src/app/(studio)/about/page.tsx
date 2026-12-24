@@ -83,7 +83,7 @@ export default function AboutDataPage() {
     "Road Dip Pooling",
   ];
   const calPresets = activeCatchment?.ui?.calibration_presets ?? [
-    { label: "Equal Weights", w_terrain: 0.35, w_impervious: 0.25, w_drain_gap: 0.25, w_underpass: 0.15 },
+    { label: "Equal Weights", w_terrain: 0.25, w_impervious: 0.25, w_drain_gap: 0.25, w_underpass: 0.25 },
     { label: "Impervious + Underpass Focus", w_terrain: 0.10, w_impervious: 0.45, w_drain_gap: 0.10, w_underpass: 0.35 },
   ];
   const [repDepth, setRepDepth] = useState(activeCatchment?.ui?.default_incident_depth_cm ?? 35);

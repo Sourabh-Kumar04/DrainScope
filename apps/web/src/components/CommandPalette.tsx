@@ -240,7 +240,11 @@ export function CommandPalette({
                     type="button"
                     onMouseEnter={() => setActiveIndex(globalIdx)}
                     onClick={() =>
-                      go(`/map?lat=${item.lat}&lng=${item.lng}&zoom=14.5&label=${encodeURIComponent(item.name)}`)
+                      go(
+                        item.layer === "zone"
+                          ? `/map?zone=${encodeURIComponent(item.id)}`
+                          : `/map?lat=${item.lat}&lng=${item.lng}&zoom=14.5&label=${encodeURIComponent(item.name)}`
+                      )
                     }
                     className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
                       isSelected

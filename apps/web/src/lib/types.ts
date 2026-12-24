@@ -658,7 +658,7 @@ export interface ScenarioCompareResponse {
 
 export interface SearchResultItem {
   id: string;
-  layer: "underpass" | "drain" | "park" | "incident";
+  layer: "zone" | "underpass" | "drain" | "park" | "incident";
   name: string;
   subtitle: string;
   lat: number;

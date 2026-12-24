@@ -70,11 +70,11 @@ function AnalyticsRoiPage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
+      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal, { limit: 1 }),
       simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: 0, park_detention_enabled: false }, controller.signal),
-      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: requestNbsPct, park_detention_enabled: requestParkDetention }, controller.signal),
+      simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: requestNbsPct, park_detention_enabled: requestParkDetention }, controller.signal, { limit: 1 }),
       ...sensitivityReductions.map((reductionPct) =>
-        simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: reductionPct, park_detention_enabled: requestParkDetention }, controller.signal),
+        simulateOrganicZones(slug, { rainfall_mm_hr: requestRain, projection_years: requestStressYr, nbs_impervious_reduction_pct: reductionPct, park_detention_enabled: requestParkDetention }, controller.signal, { limit: 1 }),
       ),
     ])
       .then(([b, s, n, ...sensitivity]) => {

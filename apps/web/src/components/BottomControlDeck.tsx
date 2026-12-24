@@ -140,7 +140,7 @@ export default function BottomControlDeck({
           <div className="flex items-center justify-between font-mono text-[10px]">
             <span className="flex items-center gap-1 text-slate-400">
               <CloudLightning className="h-3 w-3 text-sky-400" />
-              72H RAIN
+              OPEN-METEO 72H
             </span>
             <span className="truncate font-semibold text-slate-200">
               {forecast ? `${forecast.antecedent_72h_mm} mm past · ${forecast.forecast_72h_total_mm} mm next` : "Syncing…"}
@@ -154,10 +154,11 @@ export default function BottomControlDeck({
           <button
             type="button"
             onClick={() => onRainfallChange(forecast.recommended_sim_rain_mm_hr)}
-            title="Apply Open-Meteo recommended storm rate"
+            title="Apply Open-Meteo 72h storm rate (25 mm/hr minimum floor on dry days)"
             className="shrink-0 rounded-lg border border-amber-400/50 bg-amber-500/16 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/28 hover:text-white"
           >
             Live {forecast.recommended_sim_rain_mm_hr}mm
+            {forecast.recommended_sim_rain_mm_hr <= 25 ? " (floor)" : ""}
           </button>
         )}
       </div>

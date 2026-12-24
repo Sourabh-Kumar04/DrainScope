@@ -321,8 +321,10 @@ def search_catchment_features(
             return 2
         return 3
 
-    sources: list[tuple[Literal["underpass", "drain", "park", "incident"], list[dict]]] = []
+    sources: list[tuple[Literal["zone", "underpass", "drain", "park", "incident"], list[dict]]] = []
     try:
+        from app.schemas import SimulationRequest
+
         meta = engine.get_catchment_meta(slug)
         for idx, lm in enumerate(meta.landmarks):
             haystack = f"{lm.label} {lm.subtitle}"
@@ -343,6 +345,40 @@ def search_catchment_features(
                         subtitle=lm.subtitle or "Key Landmark",
                         lat=round(float(lm.lat), 6),
                         lng=round(float(lm.lng), 6),
+                    ),
+                )
+            )
+        baseline_zones = engine.simulate_zones(slug, SimulationRequest()).zones_geojson.features
+        for feat in baseline_zones:
+            props = feat.get("properties") if isinstance(feat, dict) else {}
+            if not isinstance(props, dict):
+                continue
+            zid = str(props.get("zone_id") or "").strip()
+            hid = str(props.get("hotspot_id") or "").strip()
+            headline = str(props.get("diagnosis_headline") or "").strip()
+            drain = str(props.get("nearest_drain_name") or "").strip()
+            haystack = f"{zid} {hid} {headline} {drain}"
+            rank = _match_rank(zid, haystack)
+            if rank is None or not zid:
+                continue
+            dedup_key = ("zone", zid.lower())
+            if dedup_key in seen_keys:
+                continue
+            lat = props.get("centroid_lat")
+            lng = props.get("centroid_lng")
+            if lat is None or lng is None:
+                continue
+            seen_keys.add(dedup_key)
+            results.append(
+                (
+                    rank,
+                    SearchResultItem(
+                        id=zid,
+                        layer="zone",
+                        name=f"{zid} · {headline}" if headline else zid,
+                        subtitle=f"{props.get('risk_tier', 'Zone')} · {drain}" if drain else str(props.get("risk_tier", "Zone")),
+                        lat=round(float(lat), 6),
+                        lng=round(float(lng), 6),
                     ),
                 )
             )
