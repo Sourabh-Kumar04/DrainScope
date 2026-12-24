@@ -65,7 +65,6 @@ def _write_fixture(root: Path, *, with_boundaries: bool) -> tuple[Path, dict, Pa
         json.dumps({"slug": "fixture", "bbox_wgs84": [77.0, 28.5, 77.4, 28.7], "crs_utm": "EPSG:32643"}),
         encoding="utf-8",
     )
-    config = json.loads(config_path.read_text(encoding="utf-8"))
     out_dir = root / "data" / "out"
     raw_dir = root / "data" / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)

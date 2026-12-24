@@ -12,7 +12,7 @@ from typing import Any
 
 import geopandas as gpd
 import osmnx as ox
-from shapely.geometry import mapping, shape
+from shapely.geometry import mapping
 from shapely.ops import unary_union
 
 

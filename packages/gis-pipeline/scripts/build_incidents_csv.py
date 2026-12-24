@@ -31,7 +31,6 @@ def main() -> None:
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     slug = cfg["slug"]
-    bbox = cfg["bbox_wgs84"]
     region = cfg.get("region_label") or cfg.get("display_name") or slug
     landmarks = cfg.get("landmarks") or []
 

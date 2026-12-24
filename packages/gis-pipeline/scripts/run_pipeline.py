@@ -30,7 +30,6 @@ from rasterio.features import rasterize, shapes
 from rasterio.warp import Resampling, reproject
 from rasterstats import zonal_stats
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
-from shapely import make_valid
 from shapely.geometry import GeometryCollection, Polygon, box, shape
 from shapely.ops import unary_union
 from validate_artifacts import validate_and_manifest
