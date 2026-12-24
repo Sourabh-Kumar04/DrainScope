@@ -808,7 +808,9 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                {patch ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · Imagery © Esri` : "Preparing real terrain & satellite map"}
+                {patch
+                  ? `${patch.dem_source} · Relief ${(patch.max_elev_m - patch.min_elev_m).toFixed(1)}m · ${patch.cell_size_m} m cell peak vs ${zone.est_ponding_cm} cm zone-mean screening`
+                  : "Preparing real terrain & satellite map"}
               </p>
             </div>
           </div>

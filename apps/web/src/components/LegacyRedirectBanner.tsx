@@ -7,19 +7,24 @@ import { Info, X } from "lucide-react";
 export function LegacyRedirectBanner() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const [visible, setVisible] = useState(false);
+  const [mode, setMode] = useState<"legacy" | "barapullah" | null>(null);
 
   useEffect(() => {
-    setVisible(searchParams.get("from") === "legacy");
+    const from = searchParams.get("from");
+    const catchment = searchParams.get("catchment");
+    if (from === "barapullah" || catchment === "barapullah") setMode("barapullah");
+    else if (from === "legacy") setMode("legacy");
+    else setMode(null);
   }, [searchParams]);
 
-  if (!visible) return null;
+  if (!mode) return null;
 
   const dismiss = () => {
-    setVisible(false);
+    setMode(null);
     if (typeof window !== "undefined") {
       const next = new URLSearchParams(window.location.search);
       next.delete("from");
+      next.delete("catchment");
       const qs = next.toString();
       try {
         window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
@@ -37,7 +42,15 @@ export function LegacyRedirectBanner() {
       <div className="flex items-center gap-2">
         <Info className="h-3.5 w-3.5 shrink-0 text-sky-300" />
         <span>
-          This page moved to a shorter DrainScope URL (<code className="font-mono text-sky-200">{pathname}</code>). Please update your bookmark.
+          {mode === "barapullah" ? (
+            <>
+              The legacy Barapullah-only view has been superseded by the unified <strong className="text-sky-200">Delhi NCR (3,600 km²)</strong> catchment.
+            </>
+          ) : (
+            <>
+              This page moved to a shorter DrainScope URL (<code className="font-mono text-sky-200">{pathname}</code>). Please update your bookmark.
+            </>
+          )}
         </span>
       </div>
       <button
