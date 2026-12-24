@@ -561,6 +561,21 @@ export interface CatchmentHyetographsResponse {
   events: HyetographEvent[];
 }
 
+export interface SarGranuleItem {
+  collection: string;
+  granule_id: string;
+  time_start: string;
+  time_end: string;
+}
+
+export interface SarManifestResponse {
+  slug: string;
+  temporal_window: string[];
+  granule_count: number;
+  polygon_mask_ready: boolean;
+  granules: SarGranuleItem[];
+}
+
 export interface LandmarkTarget {
   label: string;
   subtitle: string;

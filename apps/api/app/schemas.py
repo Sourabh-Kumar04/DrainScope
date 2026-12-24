@@ -307,6 +307,21 @@ class CatchmentHyetographsResponse(BaseModel):
     events: list[HyetographEvent]
 
 
+class SarGranuleItem(BaseModel):
+    collection: str
+    granule_id: str
+    time_start: str
+    time_end: str
+
+
+class SarManifestResponse(BaseModel):
+    slug: str
+    temporal_window: list[str]
+    granule_count: int
+    polygon_mask_ready: bool
+    granules: list[SarGranuleItem]
+
+
 class Simulate2DRequest(BaseModel):
     rainfall_mm_hr: float = Field(default=60.0, ge=0.0, le=300.0)
     hyetograph_mm_hr: list[float] | None = Field(default=None, max_length=120)

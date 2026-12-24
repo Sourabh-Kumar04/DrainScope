@@ -40,6 +40,8 @@ from app.schemas import (
     OrganicZonesResponse,
     PortfolioScreenResponse,
     RiskTier,
+    SarGranuleItem,
+    SarManifestResponse,
     ScreenedSiteResult,
     ScreenRequest,
     Simulate2DRequest,
@@ -2925,6 +2927,46 @@ class CatchmentEngine:
     def get_sar_flood_mask_geojson(self, slug: str) -> GeoJSONFeatureCollection:
         slug = _validate_slug(slug)
         return GeoJSONFeatureCollection(type="FeatureCollection", features=self._sar_mask_features(slug))
+
+    def get_sar_manifest(self, slug: str) -> SarManifestResponse:
+        slug = _validate_slug(slug)
+        mask_ready = bool(self._sar_mask_features(slug))
+        path = self.data_dir / f"{slug}_opera_sar_manifest.json"
+        if not path.is_file():
+            return SarManifestResponse(
+                slug=slug,
+                temporal_window=[],
+                granule_count=0,
+                polygon_mask_ready=mask_ready,
+                granules=[],
+            )
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return SarManifestResponse(
+                slug=slug,
+                temporal_window=[],
+                granule_count=0,
+                polygon_mask_ready=mask_ready,
+                granules=[],
+            )
+        granules = [
+            SarGranuleItem(
+                collection=str(g.get("collection") or ""),
+                granule_id=str(g.get("granule_id") or ""),
+                time_start=str(g.get("time_start") or ""),
+                time_end=str(g.get("time_end") or ""),
+            )
+            for g in raw.get("granules", [])
+            if isinstance(g, dict)
+        ]
+        return SarManifestResponse(
+            slug=slug,
+            temporal_window=[str(t) for t in raw.get("temporal_window", [])],
+            granule_count=len(granules),
+            polygon_mask_ready=mask_ready,
+            granules=granules,
+        )
 
     def get_hyetographs(self, slug: str) -> CatchmentHyetographsResponse:
         slug = _validate_slug(slug)

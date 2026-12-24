@@ -17,9 +17,9 @@ import {
   Share2,
   Trees,
 } from "lucide-react";
-import { fetchZoneHistory, simulateOrganicZones } from "@/lib/api";
+import { fetchSarManifest, fetchZoneHistory, simulateOrganicZones } from "@/lib/api";
 import { useCatchment } from "@/lib/catchment-context";
-import type { ProjectionYear, RiskTier, ZoneHistoryResponse, ZoneProperties } from "@/lib/types";
+import type { ProjectionYear, RiskTier, SarManifestResponse, ZoneHistoryResponse, ZoneProperties } from "@/lib/types";
 import { FadeIn, SpotlightCard } from "@/components/ui/MotionPrimitives";
 import { PageHeader } from "@/components/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -56,6 +56,7 @@ function ZoneDossierInner() {
   const [briefOpen, setBriefOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<ZoneHistoryResponse | null>(null);
+  const [sarManifest, setSarManifest] = useState<SarManifestResponse | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
@@ -131,6 +132,19 @@ function ZoneDossierInner() {
       });
     return () => controller.abort();
   }, [slug, activeZone]);
+
+  useEffect(() => {
+    if (!slug) return;
+    const controller = new AbortController();
+    fetchSarManifest(slug, controller.signal)
+      .then((m) => {
+        if (!controller.signal.aborted) setSarManifest(m);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSarManifest(null);
+      });
+    return () => controller.abort();
+  }, [slug]);
 
   const handleCopy = () => {
     if (!activeZone || typeof window === "undefined") return;
@@ -358,7 +372,9 @@ function ZoneDossierInner() {
                       ? "SAR Flood Overlap"
                       : history.sar_mask_available
                         ? "No SAR Overlap"
-                        : "SAR Mask Unavailable"}
+                        : sarManifest && sarManifest.granule_count > 0
+                          ? `${sarManifest.granule_count} OPERA DSWx Scenes Indexed (Unrasterized)`
+                          : "SAR Mask Unavailable"}
                   </span>
                   <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-slate-300">
                     {history.nearby_incidents.length} within 1.5 km

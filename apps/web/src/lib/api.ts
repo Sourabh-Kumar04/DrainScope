@@ -17,6 +17,7 @@ import type {
   MethodologyReport,
   OrganicZonesResponse,
   PortfolioScreenResponse,
+  SarManifestResponse,
   SavedScenarioItem,
   ScenarioCompareResponse,
   ScreenRequest,
@@ -438,6 +439,17 @@ export async function fetchCatchmentHyetographs(
     headers: await getApiAuthHeaders(),
   });
   return handleJson<CatchmentHyetographsResponse>(res);
+}
+
+export async function fetchSarManifest(
+  slug: string,
+  signal?: AbortSignal
+): Promise<SarManifestResponse> {
+  const res = await fetch(catchmentPath(slug, "/sar/manifest"), {
+    signal,
+    headers: await getApiAuthHeaders(),
+  });
+  return handleJson<SarManifestResponse>(res);
 }
 
 export async function fetchZoneBrief(

@@ -34,6 +34,7 @@ from app.schemas import (
     MethodologyReport,
     OrganicZonesResponse,
     PortfolioScreenResponse,
+    SarManifestResponse,
     ScreenRequest,
     Simulate2DRequest,
     Simulate2DResponse,
@@ -668,6 +669,25 @@ def get_sar_flood_mask_overlay(
     except FileNotFoundError as exc:
         logger.warning("Catchment data asset unavailable for slug=%s: %s", slug, exc)
         raise HTTPException(status_code=503, detail=_DATA_UNAVAILABLE_DETAIL) from None
+
+
+@router.get(
+    "/{slug}/sar/manifest",
+    response_model=SarManifestResponse,
+    tags=["Overlays"],
+    summary="Get NASA OPERA DSWx-HLS SAR granule manifest",
+    operation_id="get_sar_granule_manifest",
+)
+def get_sar_granule_manifest(
+    slug: str,
+    response: Response,
+    engine: CatchmentEngine = Depends(get_engine),
+):
+    try:
+        response.headers["Cache-Control"] = _OVERLAY_CACHE_HEADER
+        return engine.get_sar_manifest(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get(

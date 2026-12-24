@@ -947,3 +947,34 @@ def test_hyetographs_endpoint(test_client):
     assert len(data["events"]) == 1
     assert data["events"][0]["label"] == "test_storm"
     assert data["events"][0]["peak_1h_mm_hr"] == 10.3
+
+
+def test_sar_manifest_endpoint(test_client):
+    import json
+
+    client, tmp_path = test_client
+    empty_res = client.get("/v1/catchments/barapullah/sar/manifest")
+    assert empty_res.status_code == 200
+    assert empty_res.json()["granule_count"] == 0
+    assert empty_res.json()["polygon_mask_ready"] is False
+
+    manifest = {
+        "catchment": "barapullah",
+        "temporal_window": ["2023-07-08", "2023-07-20"],
+        "granule_count": 1,
+        "granules": [
+            {
+                "collection": "OPERA_L3_DSWX-HLS_V1",
+                "granule_id": "OPERA_L3_DSWx-HLS_T43RFM_20230708",
+                "time_start": "2023-07-08T05:41:12Z",
+                "time_end": "2023-07-08T05:41:12Z",
+            }
+        ],
+    }
+    (tmp_path / "barapullah_opera_sar_manifest.json").write_text(json.dumps(manifest))
+    res = client.get("/v1/catchments/barapullah/sar/manifest")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["granule_count"] == 1
+    assert data["temporal_window"] == ["2023-07-08", "2023-07-20"]
+    assert data["granules"][0]["collection"] == "OPERA_L3_DSWX-HLS_V1"
