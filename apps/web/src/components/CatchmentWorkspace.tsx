@@ -759,7 +759,7 @@ export default function CatchmentWorkspace() {
                       : "border border-transparent text-slate-300 hover:bg-white/[0.05] hover:text-white"
                   }`}
                 >
-                  <Box className="h-3 w-3 text-sky-300" /> 3D Basins
+                  <Box className="h-3 w-3 text-sky-300" /> 3D Zones
                 </button>
                 <button
                   type="button"

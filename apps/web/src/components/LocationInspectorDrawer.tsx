@@ -215,7 +215,7 @@ export default function LocationInspectorDrawer({
                       onClick={() => onOpen3DFluidSim(inspection.matched_zone_id!)}
                       className="inline-flex items-center gap-1 rounded-lg border border-sky-400/55 bg-sky-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-100 transition hover:border-sky-300 hover:bg-sky-500/30 hover:text-white"
                     >
-                      <Box className="h-3 w-3" /> 2D Physics 3D
+                      <Box className="h-3 w-3" /> 2D Flow Sim
                     </button>
                   )}
                   {onOpenStreet3D && (

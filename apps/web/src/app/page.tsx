@@ -43,11 +43,14 @@ export default function LandingPage() {
       slug,
       { rainfall_mm_hr: previewRain, projection_years: 0, nbs_impervious_reduction_pct: 0, park_detention_enabled: false },
       controller.signal,
+      { limit: 1 },
     )
       .then((res) => {
         if (!controller.signal.aborted) setSummary(res.summary);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Keep landing hero responsive if preview telemetry is temporarily unavailable.
+      });
     return () => controller.abort();
   }, [slug, previewRain]);
 
@@ -194,7 +197,7 @@ export default function LandingPage() {
             { icon: Box, title: "2D Solver + 3D Map", tag: "WebGL + Manning", href: "/map" },
             { icon: Layers, title: "Click-Anywhere Pin", tag: "DEM + Authority", href: "/map" },
             { icon: Trees, title: "Park Detention", tag: "NbS Costing", href: "/impact" },
-            { icon: ShieldCheck, title: "Spatial Audit", tag: "Ablation & ROC", href: "/about" },
+            { icon: ShieldCheck, title: "Validation Audit", tag: "Ablation & ROC", href: "/about" },
           ].map((card) => {
             const Icon = card.icon;
             return (

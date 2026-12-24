@@ -442,19 +442,48 @@ async def get_catchment_alerts(
         action = "Continue scheduled pre-monsoon desilting and grate inspection."
 
     monitored: list[RainfallAlertItem] = []
-    for idx, feat in enumerate(underpasses[:12]):
+    seen_names: set[str] = set()
+    reason = (
+        f"Peak {peak:.1f} mm/hr on {forecast.moisture_regime.lower()} soil ({ant:.0f} mm / 72h antecedent)"
+        if level != "normal"
+        else "Below threshold; routine monitoring"
+    )
+    try:
+        meta = engine.get_catchment_meta(slug)
+        for idx, lm in enumerate(meta.landmarks):
+            key = lm.label.strip().lower()
+            if key in seen_names:
+                continue
+            seen_names.add(key)
+            monitored.append(
+                RainfallAlertItem(
+                    id=f"lm-{idx}",
+                    name=lm.label,
+                    severity=level,
+                    lat=round(float(lm.lat), 6),
+                    lng=round(float(lm.lng), 6),
+                    trigger_reason=reason,
+                )
+            )
+            if len(monitored) >= 12:
+                break
+    except (FileNotFoundError, ValueError):
+        pass
+
+    for idx, feat in enumerate(underpasses):
+        if len(monitored) >= 12:
+            break
         if not isinstance(feat, dict):
             continue
         props = _props_dict(feat)
         pt = _geometry_point(feat.get("geometry"))
         if not pt:
             continue
-        name = str(props.get("name") or props.get("title") or f"Underpass #{idx + 1}")
-        reason = (
-            f"Peak {peak:.1f} mm/hr on {forecast.moisture_regime.lower()} soil ({ant:.0f} mm / 72h antecedent)"
-            if level != "normal"
-            else "Below threshold; routine monitoring"
-        )
+        name = str(props.get("name") or props.get("title") or f"Underpass #{idx + 1}").strip()
+        key = name.lower()
+        if key in seen_names or key in {"road underpass dip", "underpass"}:
+            continue
+        seen_names.add(key)
         monitored.append(
             RainfallAlertItem(
                 id=str(props.get("id") or f"up-{idx}"),
