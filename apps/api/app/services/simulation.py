@@ -2435,7 +2435,12 @@ class CatchmentEngine:
         hcfg = self._hydro_cfg(slug)
         default_rain = float(hcfg.get("default_rainfall_mm_hr", cfg_patch.get("default_rainfall_mm_hr", 60.0)))
         sim = self.simulate_zones(
-            slug, SimulationRequest(rainfall_mm_hr=default_rain, projection_years=0)
+            slug,
+            SimulationRequest(
+                rainfall_mm_hr=default_rain,
+                projection_years=0,
+                include_below_cutoff_zones=True,
+            ),
         )
         target = next(
             (
