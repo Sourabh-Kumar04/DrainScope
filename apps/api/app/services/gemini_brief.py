@@ -89,6 +89,8 @@ def _coerce_brief_payload(parsed: dict[str, Any]) -> dict[str, Any] | None:
 
 def _extract_json_object(text: str) -> dict[str, Any] | None:
     cleaned = text.strip()
+    if "<think>" in cleaned and "</think>" in cleaned:
+        cleaned = cleaned.split("</think>", 1)[1].strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.strip("`").removeprefix("json").strip()
     try:
@@ -108,7 +110,6 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
 
 _GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash")
 _NVIDIA_FALLBACK_MODELS = (
-    "nvidia/nemotron-3-ultra-550b-a55b",
     "nvidia/nemotron-3.5-lightning-30b-a3b",
     "qwen/qwen2.5-coder-32b-instruct",
 )
@@ -176,9 +177,11 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
                 logger.warning("Gemini brief (%s/%s) returned HTTP %s", cand_model, mode_name, exc.code)
                 if diag_out is not None:
                     diag_out.append(f"{cand_model}/{mode_name}:HTTP_{exc.code}")
-                if exc.code in _RETRYABLE_MODEL_HTTP_CODES:
+                if exc.code in (404, 410):
                     model_gone = True
                     break
+                if exc.code in (429, 503):
+                    model_gone = True
                 continue
             except Exception as exc:  # noqa: BLE001 - provider failure must fail loud at the chain level.
                 logger.warning("Gemini brief (%s/%s) failed: %s", cand_model, mode_name, type(exc).__name__)
@@ -280,7 +283,8 @@ def _nvidia_generate(
                 {
                     "model": cand_model,
                     "temperature": 0.2,
-                    "max_tokens": 1536,
+                    "max_tokens": 2048,
+                    "response_format": {"type": "json_object"},
                     "messages": [
                         {"role": "system", "content": system_instruction},
                         {"role": "user", "content": prompt},
@@ -310,12 +314,13 @@ def _nvidia_generate(
             logger.warning("NVIDIA NIM brief (%s) returned unparseable JSON payload", cand_model)
             if diag_out is not None:
                 diag_out.append(f"{cand_model}:bad_json")
-            return None
+            continue
         result = _coerce_brief_payload(parsed)
         if result is None:
             logger.warning("NVIDIA NIM brief (%s) returned incomplete JSON payload", cand_model)
             if diag_out is not None:
                 diag_out.append(f"{cand_model}:incomplete_json")
+            continue
         return result
     return None
 
