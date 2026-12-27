@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import time
 import urllib.error
 import urllib.request
 from contextvars import ContextVar
@@ -24,6 +25,15 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 _BRIEF_DIAG: ContextVar[list[str] | None] = ContextVar("_BRIEF_DIAG", default=None)
+_BRIEF_DEADLINE: ContextVar[float | None] = ContextVar("_BRIEF_DEADLINE", default=None)
+_CHAIN_BUDGET_SEC = 42.0
+
+
+def _remaining_timeout(cap: float) -> float:
+    deadline = _BRIEF_DEADLINE.get()
+    if deadline is None:
+        return cap
+    return max(0.0, min(cap, deadline - time.monotonic()))
 
 _BRIEF_FIELDS = (
     "executive_summary",
@@ -171,8 +181,13 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
 
         model_gone = False
         for mode_name, payload in attempts_cfg:
+            req_timeout = _remaining_timeout(12.0)
+            if req_timeout < 2.0:
+                if diag_out is not None:
+                    diag_out.append("budget_exhausted")
+                return None
             try:
-                body = _request_json(endpoint, payload, {}, timeout=25.0)
+                body = _request_json(endpoint, payload, {}, timeout=req_timeout)
             except urllib.error.HTTPError as exc:
                 logger.warning("Gemini brief (%s/%s) returned HTTP %s", cand_model, mode_name, exc.code)
                 if diag_out is not None:
@@ -277,6 +292,11 @@ def _nvidia_generate(
     candidate_models = list(dict.fromkeys([model, *_NVIDIA_FALLBACK_MODELS]))
 
     for cand_model in candidate_models:
+        req_timeout = _remaining_timeout(15.0)
+        if req_timeout < 2.0:
+            if diag_out is not None:
+                diag_out.append("budget_exhausted")
+            return None
         try:
             body = _request_json(
                 f"{base_url.rstrip('/')}/chat/completions",
@@ -291,7 +311,7 @@ def _nvidia_generate(
                     ],
                 },
                 {"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
-                timeout=30.0,
+                timeout=req_timeout,
             )
         except urllib.error.HTTPError as exc:
             logger.warning("NVIDIA NIM brief (%s) returned HTTP %s", cand_model, exc.code)
@@ -491,6 +511,7 @@ def synthesize_zone_brief(
     attempts: list[str] = []
     diag: list[str] = []
     tok = _BRIEF_DIAG.set(diag)
+    deadline_tok = _BRIEF_DEADLINE.set(time.monotonic() + _CHAIN_BUDGET_SEC)
     try:
         if "gemini" in settings.llm_provider_order and settings.gemini_api_key:
             attempts.append("gemini")
@@ -529,6 +550,7 @@ def synthesize_zone_brief(
                 _persist(store, slug, hotspot_id, query_hash, result, settings)
                 return result
     finally:
+        _BRIEF_DEADLINE.reset(deadline_tok)
         _BRIEF_DIAG.reset(tok)
 
     if allow_deterministic_fallback:
