@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_model: str = "meta/llama-3.1-70b-instruct"
+    nvidia_model: str = "nvidia/nemotron-3-ultra-550b-a55b"
     llm_provider_priority: str = "gemini,nvidia"
     serpapi_api_key: str = ""
     search_provider_priority: str = "gemini,serpapi,none"

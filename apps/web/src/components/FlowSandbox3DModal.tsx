@@ -983,7 +983,7 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
                     </div>
                     {activeHyetograph && (
                       <p className="mt-1 font-mono text-[9px] text-cyan-300/90">
-                        Peak 1h: {activeHyetograph.peak_1h_mm_hr.toFixed(1)} mm/hr · {activeHyetograph.start}
+                        Peak 1h: {activeHyetograph.peak_1h_mm_hr.toFixed(1)} mm/hr · {activeHyetograph.start}. Regional IMERG rate; mostly absorbed where rain &lt; soil K<sub>sat</sub> (~{Math.round(sbCfg?.k_sat_pervious_mm_hr ?? 12)} mm/hr).
                       </p>
                     )}
                   </div>
@@ -1013,6 +1013,9 @@ export default function FlowSandbox3DModal({ catchmentSlug, zone, initialRainfal
             <div className="mt-3 rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-3 text-[10px]">
               <p className="mb-2 flex items-center gap-1.5 font-bold uppercase tracking-wider text-cyan-300">
                 <BarChart3 className="h-3 w-3" />Backend Solver
+              </p>
+              <p className="mb-2 text-[9px] leading-snug text-slate-400">
+                20 m depression cells can peak much deeper than the zone-mean screening estimate (~{zone.est_ponding_cm} cm).
               </p>
               <button type="button"
                 onClick={() => {

@@ -10,6 +10,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 const PROVIDER_LABELS: Record<BriefSynthesisProvider, string> = {
   gemini_grounded: "Gemini grounded",
+  gemini_structured: "Gemini (structured JSON)",
   nvidia_serpapi_grounded: "NVIDIA NIM + SerpAPI",
   nvidia_grounded: "NVIDIA NIM",
   cached: "Cached research",
@@ -62,6 +63,7 @@ export default function ZoneBriefModal({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"screening" | "web">("screening");
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const handleDownloadPdf = async () => {
     if (!brief) return;
@@ -112,7 +114,7 @@ export default function ZoneBriefModal({
       }
     })();
     return () => controller.abort();
-  }, [activeSlug, zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention]);
+  }, [activeSlug, zone.zone_id, rainfallMmHr, projectionYears, nbsPct, parkDetention, retryNonce]);
 
   return (
     <div
@@ -172,8 +174,15 @@ export default function ZoneBriefModal({
         )}
 
         {error && (
-          <div className="rounded-md border border-rose-500/40 bg-rose-950/40 p-4 text-xs text-rose-200">
-            {error}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-500/40 bg-rose-950/40 p-4 text-xs text-rose-200">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setRetryNonce((n) => n + 1)}
+              className="rounded-lg border border-rose-400/50 bg-rose-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-rose-100 transition hover:bg-rose-500/30"
+            >
+              Retry AI Brief
+            </button>
           </div>
         )}
 
@@ -195,6 +204,16 @@ export default function ZoneBriefModal({
             />
             {!brief.gemini_web_research_text && (
               <span className="text-[10px] text-slate-400">Web research unavailable</span>
+            )}
+            {brief.synthesis_mode === "deterministic_local" && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setRetryNonce((n) => n + 1)}
+                className="rounded-lg border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
+              >
+                Retry AI Brief
+              </button>
             )}
           </div>
 

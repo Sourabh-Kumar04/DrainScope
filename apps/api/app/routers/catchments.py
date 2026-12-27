@@ -407,6 +407,7 @@ async def simulate_organic_zones(
     req: SimulationRequest,
     bbox: str | None = Query(default=None),
     limit: int | None = Query(default=None, ge=1, le=5000),
+    include_geometry: bool = Query(default=True),
     engine: CatchmentEngine = Depends(get_engine),
     workspace_id: str = Depends(get_workspace_id),
 ):
@@ -420,7 +421,7 @@ async def simulate_organic_zones(
             response_model=OrganicZonesResponse,
             compute=lambda: engine.simulate_zones(slug, req, workspace_id=workspace_id),
         )
-        if parsed_bbox is None and limit is None:
+        if parsed_bbox is None and limit is None and include_geometry:
             return Response(
                 content=res.model_dump_json(),
                 media_type="application/json",
@@ -429,6 +430,11 @@ async def simulate_organic_zones(
         filtered = filter_features_by_bbox(
             res.zones_geojson.features, parsed_bbox, limit=limit, sort_key="ips_score"
         )
+        if not include_geometry:
+            filtered = [
+                {"type": "Feature", "geometry": None, "properties": f["properties"]}
+                for f in filtered
+            ]
         return res.model_copy(
             update={"zones_geojson": res.zones_geojson.model_copy(update={"features": filtered})}
         )

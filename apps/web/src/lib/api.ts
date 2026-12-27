@@ -90,6 +90,7 @@ async function handleJson<T>(res: Response): Promise<T> {
 export interface ViewportQuery {
   bbox?: [number, number, number, number];
   limit?: number;
+  includeGeometry?: boolean;
 }
 
 function buildViewportQueryString(vp?: ViewportQuery): string {
@@ -97,6 +98,7 @@ function buildViewportQueryString(vp?: ViewportQuery): string {
   const q = new URLSearchParams();
   if (vp.bbox) q.set("bbox", vp.bbox.map((v) => v.toFixed(5)).join(","));
   if (vp.limit !== undefined) q.set("limit", String(vp.limit));
+  if (vp.includeGeometry === false) q.set("include_geometry", "false");
   const s = q.toString();
   return s ? `?${s}` : "";
 }

@@ -467,11 +467,21 @@ function SiteScreenerPage() {
                       {s.est_ponding_cm > 0 ? `~${s.est_ponding_cm} cm` : "0 cm"}
                     </td>
                     <td className="px-3 py-3 font-mono tabular-nums text-[#5BB4F8]">
-                      {s.rain_to_flood_mm ? `>=${s.rain_to_flood_mm} mm/hr` : "—"}
+                      {s.rain_to_flood_mm === null || s.rain_to_flood_mm === undefined
+                        ? "—"
+                        : s.rain_to_flood_mm >= 150
+                          ? ">150 mm/hr"
+                          : `>=${s.rain_to_flood_mm} mm/hr`}
                     </td>
                     <td className="px-3 py-3 text-slate-300">{s.top_driver}</td>
                     <td className="px-3 py-3 text-slate-300">
-                      {s.nearest_drain_name ? `${s.nearest_drain_name} (${s.nearest_drain_m}m)` : "—"}
+                      {s.nearest_drain_name
+                        ? `${s.nearest_drain_name} (${
+                            s.nearest_drain_m !== null && s.nearest_drain_m !== undefined && s.nearest_drain_m >= 2000
+                              ? `${(s.nearest_drain_m / 1000).toFixed(1)} km distant`
+                              : `${s.nearest_drain_m ?? "—"} m`
+                          })`
+                        : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {s.matched_zone_id ? (

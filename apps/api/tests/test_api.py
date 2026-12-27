@@ -978,3 +978,55 @@ def test_sar_manifest_endpoint(test_client):
     assert data["granule_count"] == 1
     assert data["temporal_window"] == ["2023-07-08", "2023-07-20"]
     assert data["granules"][0]["collection"] == "OPERA_L3_DSWX-HLS_V1"
+
+
+def test_zones_include_geometry_false(test_client):
+    client, _ = test_client
+    res = client.post(
+        "/v1/catchments/barapullah/zones?include_geometry=false",
+        json={"rainfall_mm_hr": 60.0},
+    )
+    assert res.status_code == 200
+    feats = res.json()["zones_geojson"]["features"]
+    assert len(feats) > 0
+    assert all(f["geometry"] is None for f in feats)
+    assert all("zone_id" in f["properties"] for f in feats)
+
+
+def test_gemini_429_retries_fallback_and_marks_structured(monkeypatch):
+    import json
+    import urllib.error
+
+    from app.services import gemini_brief
+
+    seen_urls: list[str] = []
+    valid_text = json.dumps(
+        {
+            "executive_summary": "Zone Z-1 screens as High risk under the 60 mm/hr rainfall scenario.",
+            "field_checklist": ["Inspect storm grates", "Verify outfall clearance"],
+            "cause_assessment": ["Low-lying road trap"],
+            "prevention_actions": ["Pre-monsoon desilting"],
+            "historical_summary": "No incidents recorded.",
+            "documented_temporary_fixes": "Not found.",
+            "responsible_authority": "Not identified.",
+        }
+    )
+
+    def fake_request(url, payload, headers, timeout):
+        seen_urls.append(url)
+        if "gemini-3.5-flash-lite" in url:
+            raise urllib.error.HTTPError(url, 429, "Rate Limited", None, None)
+        return {
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": valid_text}]},
+                    "groundingMetadata": {},
+                }
+            ]
+        }
+
+    monkeypatch.setattr(gemini_brief, "_request_json", fake_request)
+    res = gemini_brief._gemini_generate("fake-key", "gemini-3.5-flash-lite", "sys", "prompt")
+    assert res is not None
+    assert any("gemini-3.8-flash" in u for u in seen_urls)
+    assert res["synthesis_mode"] == "gemini_structured"

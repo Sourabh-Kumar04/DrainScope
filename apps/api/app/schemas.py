@@ -432,6 +432,7 @@ class ZoneBriefResponse(BaseModel):
     provenance_disclaimer: str
     synthesis_mode: Literal[
         "gemini_grounded",
+        "gemini_structured",
         "nvidia_serpapi_grounded",
         "nvidia_grounded",
         "cached",
@@ -439,6 +440,7 @@ class ZoneBriefResponse(BaseModel):
     ]
     synthesis_provider: Literal[
         "gemini_grounded",
+        "gemini_structured",
         "nvidia_serpapi_grounded",
         "nvidia_grounded",
         "cached",

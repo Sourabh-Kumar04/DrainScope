@@ -842,6 +842,11 @@ export default function CatchmentMap(props: CatchmentMapProps) {
       <div ref={containerRef} className="h-full w-full" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#06090F]/75 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#06090F]/65 to-transparent" />
+      {styleVersion === 0 && (
+        <div role="status" className="pointer-events-none absolute bottom-[112px] left-3.5 z-20 rounded-xl border border-white/[0.1] bg-[#06090F]/90 px-2.5 py-1 font-mono text-[9px] text-slate-300 backdrop-blur-xl">
+          Initializing 3D map &amp; click inspector…
+        </div>
+      )}
       {is3D && (
         <div className="pointer-events-none absolute bottom-[78px] left-3.5 z-20 hidden items-center gap-2 rounded-xl border border-sky-400/20 bg-[#06090F]/85 px-2.5 py-1 font-mono text-[9px] text-slate-300 backdrop-blur-xl sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />

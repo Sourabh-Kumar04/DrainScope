@@ -452,6 +452,7 @@ export interface StreetDepthResponse {
 
 export type BriefSynthesisProvider =
   | "gemini_grounded"
+  | "gemini_structured"
   | "nvidia_serpapi_grounded"
   | "nvidia_grounded"
   | "cached"

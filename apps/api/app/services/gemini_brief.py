@@ -108,10 +108,11 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
 
 _GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash")
 _NVIDIA_FALLBACK_MODELS = (
-    "meta/llama-3.1-70b-instruct",
-    "nvidia/llama-3.1-nemotron-70b-instruct",
-    "meta/llama-3.1-8b-instruct",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "qwen/qwen2.5-coder-32b-instruct",
 )
+_RETRYABLE_MODEL_HTTP_CODES = (404, 410, 429, 503)
 
 
 def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: str) -> dict[str, Any] | None:
@@ -175,7 +176,7 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
                 logger.warning("Gemini brief (%s/%s) returned HTTP %s", cand_model, mode_name, exc.code)
                 if diag_out is not None:
                     diag_out.append(f"{cand_model}/{mode_name}:HTTP_{exc.code}")
-                if exc.code in (404, 410):
+                if exc.code in _RETRYABLE_MODEL_HTTP_CODES:
                     model_gone = True
                     break
                 continue
@@ -215,6 +216,11 @@ def _gemini_generate(api_key: str, model: str, system_instruction: str, prompt: 
                     web_sources.append({"url": uri, "title": title})
             result["web_sources"] = list({s["url"]: s for s in web_sources}.values())[:8]
             result["grounded_result_text"] = text
+            result["synthesis_mode"] = (
+                "gemini_grounded"
+                if (mode_name == "grounded" and result["web_sources"])
+                else "gemini_structured"
+            )
             return result
         if not model_gone:
             return None
@@ -287,7 +293,7 @@ def _nvidia_generate(
             logger.warning("NVIDIA NIM brief (%s) returned HTTP %s", cand_model, exc.code)
             if diag_out is not None:
                 diag_out.append(f"{cand_model}:HTTP_{exc.code}")
-            if exc.code in (404, 410):
+            if exc.code in _RETRYABLE_MODEL_HTTP_CODES:
                 continue
             return None
         except Exception as exc:  # noqa: BLE001
@@ -488,7 +494,10 @@ def synthesize_zone_brief(
                 _brief_prompt(telemetry, []),
             )
             if result is not None:
-                result["provider"] = "gemini_grounded"
+                mode_label = result.pop("synthesis_mode", None) or (
+                    "gemini_grounded" if result.get("web_sources") else "gemini_structured"
+                )
+                result["provider"] = mode_label
                 _persist(store, slug, hotspot_id, query_hash, result, settings)
                 return result
 
