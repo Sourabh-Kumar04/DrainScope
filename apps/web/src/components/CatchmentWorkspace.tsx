@@ -209,8 +209,91 @@ export default function CatchmentWorkspace() {
   const [jumpOpen, setJumpOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const zonesRef = useRef<ZoneFeatureCollection | null>(null);
+  const lastUrlNavKeyRef = useRef<string>(
+    initialZoneParam
+      ? `zone:${initialZoneParam}`
+      : initialFlyTarget
+        ? `fly:${initialFlyTarget.lat},${initialFlyTarget.lng},${initialFlyTarget.label}`
+        : "",
+  );
+  zonesRef.current = zones;
 
   const selectedZoneId = selectedZone?.zone_id ?? null;
+
+  const applyMapNavParams = useCallback((params: URLSearchParams) => {
+    const zoneParam = params.get("zone");
+    if (zoneParam) {
+      setDisplayMode("contours");
+      setFlyTarget(null);
+      setSelectedMicroDrain(null);
+      setZoneOnlyFix(false);
+      const hit = zonesRef.current?.features.find((f) => f.properties.zone_id === zoneParam)?.properties;
+      if (hit) {
+        setSelectedZone(hit);
+        setPendingZoneId(null);
+      } else {
+        setPendingZoneId(zoneParam);
+      }
+      return `zone:${zoneParam}`;
+    }
+    const lat = Number(params.get("lat"));
+    const lng = Number(params.get("lng"));
+    const zoom = Number(params.get("zoom"));
+    const label = params.get("label");
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+      const target: LandmarkTarget = {
+        label: label || "Target Location",
+        subtitle: "Linked coordinate",
+        lat,
+        lng,
+        zoom: Number.isFinite(zoom) && zoom >= 8 ? zoom : 14.2,
+      };
+      setSelectedZone(null);
+      setZoneOnlyFix(false);
+      setSelectedMicroDrain(null);
+      setPendingZoneId(null);
+      setFlyTarget((prev) =>
+        prev && prev.lat === target.lat && prev.lng === target.lng && prev.label === target.label ? prev : target,
+      );
+      return `fly:${lat},${lng},${target.label}`;
+    }
+    return "";
+  }, []);
+
+  useEffect(() => {
+    const zoneParam = searchParams.get("zone");
+    const latParam = searchParams.get("lat");
+    const lngParam = searchParams.get("lng");
+    const labelParam = searchParams.get("label");
+    const navKey = zoneParam
+      ? `zone:${zoneParam}`
+      : latParam && lngParam
+        ? `fly:${Number(latParam)},${Number(lngParam)},${labelParam || "Target Location"}`
+        : "";
+    if (!navKey || navKey === lastUrlNavKeyRef.current) return;
+    if (zoneParam && zoneParam === selectedZoneId) {
+      lastUrlNavKeyRef.current = navKey;
+      return;
+    }
+    lastUrlNavKeyRef.current = applyMapNavParams(new URLSearchParams(searchParams.toString()));
+  }, [searchParams, selectedZoneId, applyMapNavParams]);
+
+  useEffect(() => {
+    const onMapNav = (ev: Event) => {
+      const href = (ev as CustomEvent<string>).detail;
+      if (typeof href !== "string") return;
+      try {
+        const parsed = new URL(href, window.location.origin);
+        const key = applyMapNavParams(parsed.searchParams);
+        if (key) lastUrlNavKeyRef.current = key;
+      } catch {
+        // Ignore malformed navigation events.
+      }
+    };
+    window.addEventListener("drainscope:map-nav", onMapNav);
+    return () => window.removeEventListener("drainscope:map-nav", onMapNav);
+  }, [applyMapNavParams]);
   const requestRain = useDebouncedValue(rainfallMmHr);
   const requestProjectionYears = useDebouncedValue(projectionYears);
   const requestNbsPct = useDebouncedValue(nbsPct);
@@ -468,15 +551,22 @@ export default function CatchmentWorkspace() {
     else params.delete("zone");
     if (basemap !== "dark") params.set("style", basemap);
     else params.delete("style");
-    params.delete("lat");
-    params.delete("lng");
-    params.delete("zoom");
-    params.delete("label");
+    if (!urlZoneId && flyTarget) {
+      params.set("lat", String(flyTarget.lat));
+      params.set("lng", String(flyTarget.lng));
+      params.set("zoom", String(flyTarget.zoom));
+      params.set("label", flyTarget.label);
+    } else {
+      params.delete("lat");
+      params.delete("lng");
+      params.delete("zoom");
+      params.delete("label");
+    }
     const next = `${window.location.pathname}?${params.toString()}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [rainfallMmHr, projectionYears, nbsPct, drainClogPct, parkDetention, selectedZoneId, pendingZoneId, basemap]);
+  }, [rainfallMmHr, projectionYears, nbsPct, drainClogPct, parkDetention, selectedZoneId, pendingZoneId, flyTarget, basemap]);
 
   const handleCopyShareLink = () => {
     const qs = new URLSearchParams();
@@ -486,6 +576,12 @@ export default function CatchmentWorkspace() {
     if (drainClogPct > 0) qs.set("clog", String(drainClogPct));
     if (parkDetention) qs.set("park", "1");
     if (selectedZoneId) qs.set("zone", selectedZoneId);
+    else if (flyTarget) {
+      qs.set("lat", String(flyTarget.lat));
+      qs.set("lng", String(flyTarget.lng));
+      qs.set("zoom", String(flyTarget.zoom));
+      qs.set("label", flyTarget.label);
+    }
     if (basemap !== "dark") qs.set("style", basemap);
     const relativeUrl = `/map?${qs.toString()}`;
     const fullUrl = `${window.location.origin}${relativeUrl}`;
@@ -645,6 +741,10 @@ export default function CatchmentWorkspace() {
                   <span className="text-white">
                     <strong className="text-sky-400">{selectedZone.zone_id}</strong> · {selectedZone.centroid_lat.toFixed(4)}°N, {selectedZone.centroid_lng.toFixed(4)}°E
                   </span>
+                ) : flyTarget ? (
+                  <span className="text-white">
+                    <strong className="text-amber-400">{flyTarget.label}</strong> · {flyTarget.lat.toFixed(4)}°N, {flyTarget.lng.toFixed(4)}°E
+                  </span>
                 ) : (
                   <span className="text-slate-300">
                     <strong className="text-white">
@@ -657,13 +757,14 @@ export default function CatchmentWorkspace() {
                 )}
               </div>
 
-              {selectedZoneId && (
+              {(selectedZoneId || flyTarget) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedZone(null);
                     setZoneOnlyFix(false);
                     setFlyTarget(null);
+                    setPendingZoneId(null);
                   }}
                   className="inline-flex items-center gap-1 rounded-xl border border-white/[0.1] bg-[#06090F]/85 px-2.5 py-1.5 font-mono text-[10px] text-slate-200 backdrop-blur-xl transition hover:border-sky-400/50 hover:text-white"
                 >
@@ -685,7 +786,7 @@ export default function CatchmentWorkspace() {
           {/* Top-Right Floating Map Toolbar (Streamlined) + 1-Click Map Versions */}
           <div className="pointer-events-none absolute right-3.5 top-3.5 z-30 flex flex-col items-end gap-2">
             <div className="pointer-events-auto relative z-40 flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#060B13]/90 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
-              <div className="relative hidden w-44 xl:block">
+              <div className="relative hidden w-44 2xl:block">
                 <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs focus-within:border-sky-400/70">
                   <Search className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   <input

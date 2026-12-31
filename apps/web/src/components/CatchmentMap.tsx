@@ -789,6 +789,30 @@ export default function CatchmentMap(props: CatchmentMapProps) {
   }, [flyTarget]);
 
   useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyTarget || styleVersion === 0) return;
+
+    const el = document.createElement("div");
+    el.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:none;transform:translateY(-6px)";
+    const pill = document.createElement("div");
+    pill.textContent = flyTarget.label;
+    pill.style.cssText =
+      "padding:3px 8px;border-radius:9999px;background:rgba(6,11,19,0.92);border:1px solid rgba(251,191,36,0.75);color:#fef3c7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,0.65);margin-bottom:4px";
+    const dot = document.createElement("div");
+    dot.style.cssText =
+      "width:12px;height:12px;border-radius:9999px;background:#f59e0b;border:2px solid #fef3c7;box-shadow:0 0 0 4px rgba(245,158,11,0.28)";
+    el.appendChild(pill);
+    el.appendChild(dot);
+
+    const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
+      .setLngLat([flyTarget.lng, flyTarget.lat])
+      .addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [flyTarget, styleVersion]);
+
+  useEffect(() => {
     if (displayMode !== "h3") {
       setDeckLoadError(null);
       return;

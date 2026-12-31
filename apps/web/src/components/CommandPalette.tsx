@@ -43,6 +43,11 @@ const COMMANDS: PaletteCommand[] = [
   { id: "storm-140", label: "Simulate 140 mm/hr Cloudburst", hint: "Preset", href: "/map?rain=140&yr=5", icon: Compass },
 ];
 
+const featureHref = (item: SearchResultItem) =>
+  item.layer === "zone"
+    ? `/map?zone=${encodeURIComponent(item.id)}`
+    : `/map?lat=${item.lat}&lng=${item.lng}&zoom=14.5&label=${encodeURIComponent(item.name)}`;
+
 export function CommandPalette({
   open,
   onOpenChange,
@@ -122,9 +127,7 @@ export function CommandPalette({
   const allTargets = useMemo(
     () => [
       ...filteredCommands.map((c) => c.href),
-      ...geoResults.map(
-        (item) => `/map?lat=${item.lat}&lng=${item.lng}&zoom=14.5&label=${encodeURIComponent(item.name)}`,
-      ),
+      ...geoResults.map(featureHref),
     ],
     [filteredCommands, geoResults],
   );
@@ -137,6 +140,9 @@ export function CommandPalette({
 
   const go = (href: string) => {
     onOpenChange(false);
+    if (typeof window !== "undefined" && window.location.pathname === "/map" && href.startsWith("/map?")) {
+      window.dispatchEvent(new CustomEvent("drainscope:map-nav", { detail: href }));
+    }
     router.push(href);
   };
 
@@ -239,13 +245,7 @@ export function CommandPalette({
                     key={`${item.layer}-${item.id}`}
                     type="button"
                     onMouseEnter={() => setActiveIndex(globalIdx)}
-                    onClick={() =>
-                      go(
-                        item.layer === "zone"
-                          ? `/map?zone=${encodeURIComponent(item.id)}`
-                          : `/map?lat=${item.lat}&lng=${item.lng}&zoom=14.5&label=${encodeURIComponent(item.name)}`
-                      )
-                    }
+                    onClick={() => go(featureHref(item))}
                     className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
                       isSelected
                         ? "bg-sky-500/18 text-white ring-1 ring-sky-400/35"
