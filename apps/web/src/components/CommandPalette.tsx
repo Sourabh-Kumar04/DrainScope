@@ -140,8 +140,13 @@ export function CommandPalette({
 
   const go = (href: string) => {
     onOpenChange(false);
-    if (typeof window !== "undefined" && window.location.pathname === "/map" && href.startsWith("/map?")) {
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname === "/map" &&
+      (href.startsWith("/map?zone=") || href.startsWith("/map?lat="))
+    ) {
       window.dispatchEvent(new CustomEvent("drainscope:map-nav", { detail: href }));
+      return;
     }
     router.push(href);
   };

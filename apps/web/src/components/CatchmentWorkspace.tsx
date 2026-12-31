@@ -210,6 +210,7 @@ export default function CatchmentWorkspace() {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
   const zonesRef = useRef<ZoneFeatureCollection | null>(null);
+  const selectedZoneIdRef = useRef<string | null>(null);
   const lastUrlNavKeyRef = useRef<string>(
     initialZoneParam
       ? `zone:${initialZoneParam}`
@@ -220,6 +221,7 @@ export default function CatchmentWorkspace() {
   zonesRef.current = zones;
 
   const selectedZoneId = selectedZone?.zone_id ?? null;
+  selectedZoneIdRef.current = selectedZoneId;
 
   const applyMapNavParams = useCallback((params: URLSearchParams) => {
     const zoneParam = params.get("zone");
@@ -272,12 +274,12 @@ export default function CatchmentWorkspace() {
         ? `fly:${Number(latParam)},${Number(lngParam)},${labelParam || "Target Location"}`
         : "";
     if (!navKey || navKey === lastUrlNavKeyRef.current) return;
-    if (zoneParam && zoneParam === selectedZoneId) {
+    if (zoneParam && zoneParam === selectedZoneIdRef.current) {
       lastUrlNavKeyRef.current = navKey;
       return;
     }
     lastUrlNavKeyRef.current = applyMapNavParams(new URLSearchParams(searchParams.toString()));
-  }, [searchParams, selectedZoneId, applyMapNavParams]);
+  }, [searchParams, applyMapNavParams]);
 
   useEffect(() => {
     const onMapNav = (ev: Event) => {
@@ -556,11 +558,13 @@ export default function CatchmentWorkspace() {
       params.set("lng", String(flyTarget.lng));
       params.set("zoom", String(flyTarget.zoom));
       params.set("label", flyTarget.label);
+      lastUrlNavKeyRef.current = `fly:${flyTarget.lat},${flyTarget.lng},${flyTarget.label}`;
     } else {
       params.delete("lat");
       params.delete("lng");
       params.delete("zoom");
       params.delete("label");
+      lastUrlNavKeyRef.current = urlZoneId ? `zone:${urlZoneId}` : "";
     }
     const next = `${window.location.pathname}?${params.toString()}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
